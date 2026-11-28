@@ -55,6 +55,7 @@ stage cn-news -- node scripts/sync/sync-cn-news.mjs
 # (scripts/sync/sync-official-bulletins.mjs).
 stage official-bulletins -- node scripts/sync/sync-official-bulletins.mjs
 stage catalogue -- node scripts/sync/sync-catalogue.mjs
+stage cn-outfit-shops --needs catalogue,upstream-cn -- node scripts/sync/sync-cn-outfit-shops.mjs
 # Publishes the media plan the catalogue stage wrote in this run, never an older one.
 stage catalogue-assets --needs catalogue -- bash scripts/sync/publish-catalogue-assets.sh
 stage media-pins -- node scripts/sync/refresh-media-pins.mjs
