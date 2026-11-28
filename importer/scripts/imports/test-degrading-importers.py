@@ -12,6 +12,7 @@ import http.server
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -528,7 +529,10 @@ class WikiImportersDegrade(unittest.TestCase):
         # The art is a stage of its own (upstream-cn-art); on a day it fails, cn-resource has
         # no map/ at all, and the stages are still named and labelled, published renders kept.
         with tempfile.TemporaryDirectory() as root:
-            published = next(f[len('stages-images/'):-len('.webp')] for f in PUBLISHED if f.startswith('stages-images/crisis_v2_'))
+            published = next(
+                Path(file).stem for file in PUBLISHED
+                if re.fullmatch(r'stages-images/crisis_v2_\d+-\d+\.webp', file)
+            )
             write(root, 'data/stages/ccb-a.json', {'slug': 'ccb-a', 'stage_type': 'contingency_contract', 'id': f'obt/crisis/v2/level_{published}'})
             write(root, 'data/stages/ccb-9-2.json', {'slug': 'ccb-9-2', 'stage_type': 'contingency_contract', 'id': 'obt/crisis/v2/level_crisis_v2_09-02'})
             write(root, 'data/stages-content.json', {'crisis_v2_s9': {'kind': 'contingency_contract', 'label': 'CC#9'}})
