@@ -83,15 +83,14 @@ test('imports priced CN outfits and full rotations, preserving curated shops and
   assert.deepEqual(first, { priced: 1, changed: 1, holds: [] });
 
   const skins = await read('data/skins.json');
-  assert.equal(skins[0].howToObtain, 'Outfit Store ( 21 Originite Prime )');
-  assert.equal(decodeURIComponent(skins[0].cnPriceSource), `${source}/测试#测试甲`);
-  assert.deepEqual(skins.slice(1), starters.slice(1));
-
+  assert.deepEqual(skins, starters);
   const rotations = await read('data/skin-shop-rotations.json');
-  assert.deepEqual(rotations.entries[0], oldEntry);
-  assert.equal(rotations.entries[1].event, '[Side Story] Main event');
-  assert.equal(rotations.entries[1].source, post.url);
-  assert.deepEqual(rotations.entries[1].rotations, [
+  assert.deepEqual(rotations.entries, [oldEntry]);
+  assert.equal(rotations.cnReview.prices[0].op, 21);
+  assert.equal(decodeURIComponent(rotations.cnReview.prices[0].source), `${source}/测试#测试甲`);
+  assert.equal(rotations.cnReview.entries[0].event, '[Side Story] Main event');
+  assert.equal(rotations.cnReview.entries[0].source, post.url);
+  assert.deepEqual(rotations.cnReview.entries[0].rotations, [
     { label: 'New outfits', start: '2026-12-31', end: '2027-01-14', dateBasis: 'shop', new: ['A / New outfit'], returning: [] },
     { label: 'Returning outfits', start: '2027-01-03', end: '2027-01-16', dateBasis: 'shop', new: [], returning: ['B / Returning outfit'] },
   ]);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -232,6 +233,7 @@ function updateRotations(posts, events, skins, resolve, ledger, alerts) {
 
 export async function syncCnOutfitShops(root, {
   fetcher = globalThis.fetch,
+  now = new Date(),
   tableRoot = path.resolve(root, process.env.ARKPEDIA_CN || COMPOSED, 'gamedata/excel'),
 } = {}) {
   const data = path.join(root, 'data');
@@ -241,13 +243,31 @@ export async function syncCnOutfitShops(root, {
   const eventsDir = path.join(data, 'events');
   const skins = read(skinFile);
   const rotations = read(rotationFile);
+  const prior = rotations.cnReview;
+  const priorPrices = new Map((prior?.prices ?? []).map(price => [price.skinId, price]));
+  for (const skin of skins) {
+    const price = priorPrices.get(skin.skinId);
+    if (skin.howToObtain !== 'Outfit Store' || !price) continue;
+    skin.howToObtain = `Outfit Store ( ${price.op} Originite Prime )`;
+    skin.cnPriceSource = price.source;
+  }
+  const working = { entries: [...rotations.entries, ...(prior?.entries ?? [])] };
   const events = fs.readdirSync(eventsDir).filter(file => /^events_\d{4}\.json$/.test(file)).flatMap(file => read(path.join(eventsDir, file)));
   const { byTitle, resolve } = outfitLookup(read(path.join(tableRoot, 'skin_table.json')), read(path.join(tableRoot, 'character_table.json')));
   const alerts = beginStage(root, STAGE);
   const priced = await enrichPrices(skins, byTitle, alerts, fetcher);
-  const changed = updateRotations(readCnNews(root), events, skins, resolve, rotations, alerts);
-  if (priced) fs.writeFileSync(skinFile, `${JSON.stringify(skins, null, 2)}\n`);
-  if (changed) fs.writeFileSync(rotationFile, `${JSON.stringify(rotations, null, 2)}\n`);
+  const changed = updateRotations(readCnNews(root), events, skins, resolve, working, alerts);
+  const prices = skins.filter(skin => skin.cnPriceSource && paid(skin)).map(skin => ({
+    skinId: skin.skinId,
+    op: Number(skin.howToObtain.match(/(\d+)\s+Originite Prime/i)[1]),
+    source: skin.cnPriceSource,
+  })).sort((a, b) => a.skinId.localeCompare(b.skinId));
+  const entries = working.entries.filter(entry => entry.cnNoticeId);
+  const dataChanged = createHash('sha256').update(JSON.stringify({ prices, entries })).digest('hex');
+  if ((prices.length || entries.length || prior) && dataChanged !== prior?.id) {
+    rotations.cnReview = { id: dataChanged, preparedAt: now.toISOString(), prices, entries };
+    fs.writeFileSync(rotationFile, `${JSON.stringify(rotations, null, 2)}\n`);
+  }
   const holds = alerts.commit();
   console.log(`${STAGE}: ${priced} OP prices added, ${changed} notices updated, ${holds.length} held`);
   return { priced, changed, holds };

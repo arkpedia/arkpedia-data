@@ -100,12 +100,15 @@ instead of silently publishing a partial batch. Historical confirmed windows sur
 a temporary notice-feed outage. Original runs and reruns retain separate activity IDs.
 
 The `cn-outfit-shops` stage runs after the catalogue and the pinned CN tables.
-PRTS outfit gallery entries fill missing Originite Prime prices in `skins.json`
-and retain a link to the specific outfit. The official CN activity notices supply
+PRTS outfit gallery entries supply missing Originite Prime prices and a link
+to the specific outfit. The official CN activity notices supply
 direct-purchase windows and lineups for `skin-shop-rotations.json` after the reviewed
 Persona 3 archive. They are matched by the client outfit IDs and schedule event,
-then exported with the existing planner keys. Unresolved batches are retried on
-subsequent imports. Fashion Review lottery draws are outside this feed. A CN
+then exported with the existing planner keys. Prices and rotations are packaged
+in the `cnReview` candidate in the rotation file. The public skin records and
+curated rotations retain their existing values. Admin may hold or publish the
+checked candidate, which is otherwise scheduled for noon in Europe/Zurich.
+Unresolved batches are retried on subsequent imports. Fashion Review lottery draws are outside this feed. A CN
 rotation is a planning estimate when a Global event window exists, and a priced
 outfit with no upcoming Global shop window belongs under **Shop date unknown**.
 
