@@ -102,6 +102,18 @@ export function parseStores(wikitext) {
   return stores;
 }
 
+/** Publish an outfit's canonical name for icon lookups in the current content reader. */
+export function canonicalStoreOutfits(entries, skins) {
+  const names = new Map(skins.filter(skin => skin.skinId && skin.name).map(skin => [skin.skinId, skin.name]));
+  return Object.fromEntries(Object.entries(entries).map(([event, entry]) => [event, {
+    ...entry,
+    stores: entry.stores.map(store => ({ ...store, items: store.items.map(item => {
+      const name = item.type === 'skin' ? names.get(item.id) : null;
+      return name && name !== item.name ? { ...item, name } : item;
+    }) })),
+  }]));
+}
+
 /* Why a page cannot be used today, in words that stay the same while the problem does: they go
    into data/quarantine.json, a release input, so an outage that answers 502 one day and refuses
    the connection the next reads as one problem (wiki-pages.mjs words it the same way). The
@@ -199,7 +211,9 @@ export async function syncEventStores(root, { fetcher = globalThis.fetch, now = 
     if (stores[name]?.region === 'CN' && stores[name].page !== details.page) continue;
     report(name, details);
   }
-  return { stores, fetched };
+  const skinFile = path.join(root, 'data/skins.json');
+  const skins = fs.existsSync(skinFile) ? JSON.parse(fs.readFileSync(skinFile, 'utf8')) : [];
+  return { stores: canonicalStoreOutfits(stores, skins), fetched };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

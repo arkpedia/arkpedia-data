@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 // @ts-expect-error Node scripts are plain JavaScript.
-import { CACHE, parseStores, storeCacheFile, storePage, syncEventStores } from '../sync/sync-event-stores.mjs';
+import { CACHE, canonicalStoreOutfits, parseStores, storeCacheFile, storePage, syncEventStores } from '../sync/sync-event-stores.mjs';
 // @ts-expect-error Node scripts are plain JavaScript.
 import { eventTitle, eventWindow, isRerun } from '../lib/event-records.mjs';
 
@@ -23,6 +23,18 @@ test('an original run\'s store is on its page, a rerun\'s on its /Rerun page', (
   assert.equal(eventTitle('[Side Story – Festival] Invitation to Wine'), 'Invitation to Wine');
   // The cache file keeps wikiCacheFile's rule: '/' as '-'.
   assert.equal(path.basename(storeCacheFile('/r', 'Path of Life/Rerun')), 'Path of Life-Rerun.json');
+});
+
+test('a shop publishes its canonical outfit name without changing currency, price or stock', () => {
+  const outfit = { id: 'char_151_myrtle@epoque#12', name: 'Myrtle / Light Gold Celebration', type: 'skin', quantity: 1, price: 500, stock: '1' };
+  const unknown = { ...outfit, id: 'unresolved', name: 'Another outfit' };
+  const store = { name: 'Shop', currency: 'Tokens', items: [outfit, unknown] };
+  const entries = { Vremya: { region: 'CN', stores: [store] } };
+  const skins = [{ skinId: outfit.id, name: 'Light Gold Celebration' }];
+  const canonical = canonicalStoreOutfits(entries, skins);
+  assert.deepEqual(canonical, { Vremya: { region: 'CN', stores: [{ ...store, items: [{ ...outfit, name: skins[0].name }, unknown] }] } });
+  assert.deepEqual(canonicalStoreOutfits(canonical, skins), canonical);
+  assert.equal(entries.Vremya.stores[0].items[0].name, 'Myrtle / Light Gold Celebration');
 });
 
 test('an event\'s window, in milliseconds, from its exact instants or else the region\'s days', () => {

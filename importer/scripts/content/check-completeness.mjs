@@ -8,7 +8,6 @@ import { unconfirmedOutfitSales } from './outfit-windows.mjs';
 import { checkMaterialCatalogue, uncataloguedCosts } from '../../lib/farming/materialCatalogue.mjs';
 import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { furnitureKey } from '../../lib/events/furnitureName.mjs';
-import { outfitRewardName } from '../../lib/events/outfitRewardName.mjs';
 import { reviewKernelPool, STANDARD, KERNEL } from '../sync/kernel-pool.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
 
@@ -75,7 +74,7 @@ export function eventRewardIcons(event, { eventStores, eventRewards, outfitNames
     else if (/^furni_/.test(item.id ?? '')) named(name, `material-icons/${safe(item.id)}.webp`);
     else if (/^avatar_/.test(item.id ?? '')) named(name, `profile-avatars/${item.id.toLowerCase()}.webp`);
     else if (item.type === 'furniture' && furniture.has(furnitureKey(item.name))) named(name, `material-icons/${safe(furniture.get(furnitureKey(item.name)))}.webp`);
-    else if (item.type === 'skin') icons.push({ name, outfit: outfitNames.get(item.id) ?? outfitRewardName(name) });
+    else if (item.type === 'skin') icons.push({ name, outfit: name });
     else byName(name, item.iconName ?? name);
   }
   for (const group of groups) {
@@ -91,7 +90,7 @@ export function eventRewardIcons(event, { eventStores, eventRewards, outfitNames
         // By its skin id where the outfit records have it (outfitNames: skinId -> English name, as
         // the page reads it): a CN reward names the outfit in Chinese ("阿罗玛 / 舒心野趣"), and
         // the icon is under its English name (Aroma - Picnic Times.webp; issue #59, 2026-10-13).
-        else if (item?.kind === 'outfit') icons.push({ name: item.name, outfit: outfitNames.get(id) ?? outfitRewardName(String(item.name)) });
+        else if (item?.kind === 'outfit') icons.push({ name: item.name, outfit: outfitNames.get(id) ?? String(item.name).split(' / ').pop() });
         else if (item?.kind !== 'other' || item?.iconName) byName(item?.name, item?.iconName ?? item?.name);
       }
     }

@@ -2,7 +2,6 @@ import { artFile } from '@/lib/art/publishedArt';
 import { profileArtPath } from '@/lib/account/portraits';
 import { getMaterialIconPath } from '@/lib/operators/operatorIconPaths';
 import type { RewardItem } from './loadEventsData';
-import { outfitRewardName } from './outfitRewardName.mjs';
 
 /**
  * The icon an event page shows beside a store or reward item: null until the image
@@ -31,12 +30,12 @@ import { outfitRewardName } from './outfitRewardName.mjs';
  */
 export function rewardIconPath(
   item: Pick<RewardItem, 'name' | 'type' | 'iconName'> & { id: string | null },
-  outfitIcon: (name: string, id: string | null) => string | null,
+  outfitIcon: (name: string) => string | null,
   isPublished: (file: string) => boolean,
 ): string | null {
   const src = item.id && /^avatar_/.test(item.id) ? profileArtPath('profile-avatars', item.id)
     : item.id && /^furni_/.test(item.id) ? getMaterialIconPath(item.id)
-    : item.type === 'skin' ? outfitIcon(outfitRewardName(item.name), item.id) : getMaterialIconPath(item.iconName ?? item.name);
+    : item.type === 'skin' ? outfitIcon(item.name) : getMaterialIconPath(item.iconName ?? item.name);
   if (!src) return null;
   // A path the image repository serves is checked against its index; any other
   // address (none today) cannot be, and renders as it always has.
