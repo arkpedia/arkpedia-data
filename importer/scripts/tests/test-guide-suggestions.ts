@@ -99,8 +99,9 @@ test('the guide suggestions step opens its issue, edits nothing while the list i
     const registry = (dismissed: string[]) => fs.writeFileSync(path.join(importer, 'data/guide-creators.json'),
       JSON.stringify({ version: 1, creators: [{ name: 'DragonGJY', channelId: 'UC4kAu36j1X8qGXys4ZEc77Q' }], dismissed }));
     registry([]);
+    const firstSeen = new Date().toISOString().slice(0, 10);
     fs.writeFileSync(path.join(importer, 'data/guide-videos-state.json'), JSON.stringify({ version: 1, creators: {}, pending: [
-      { videoId: 'S5m6sXaH0V8', creator: 'DragonGJY', title: 'Chiave Siracusa Guide - Stronghold Protocol Alliance Part II', operators: ['Chiave'], reason: 'reads as another kind of video', firstSeen: '2026-10-15' }] }));
+      { videoId: 'S5m6sXaH0V8', creator: 'DragonGJY', title: 'Chiave Siracusa Guide - Stronghold Protocol Alliance Part II', operators: ['Chiave'], reason: 'reads as another kind of video', firstSeen }] }));
     // The step reads the tree it runs in; the scripts it calls come from this checkout (the
     // importer's, and the repository's alert script), and tsx from the importer's node_modules.
     const script = stepScript('Report guide suggestions')
