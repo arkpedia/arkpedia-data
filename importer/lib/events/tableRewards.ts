@@ -13,7 +13,7 @@ export interface PackContents { name: string; count: number; kind: string }
 export interface EventPack { region?: string; name: string; start?: string; end?: string | null; contents: PackContents[]; limit?: number; notes?: string[] }
 export interface FurniturePiece { name: string; id: string; obtain: string | null; comfort: number | null }
 export interface TableRewardGroup {
-  kind: 'login' | 'banner-gift' | 'free-rolls' | 'missions' | 'milestones' | 'first-clear' | 'pray' | 'packs' | 'notice' | 'news' | 'board' | 'furniture-set';
+  kind: 'login' | 'banner-gift' | 'free-rolls' | 'missions' | 'milestones' | 'first-clear' | 'pray' | 'packs' | 'notice' | 'mail' | 'news' | 'board' | 'furniture-set';
   title: string;
   source: string;
   start?: string;
@@ -29,6 +29,8 @@ export interface TableRewardGroup {
   /** notice: the section's DURATION/DETAILS/REWARDS lines as the post words them; news: all of the
    *  section's lines (build-event-rewards.mjs NEWS_LINES). */
   lines?: string[];
+  /** The same mail inventory is already included in a matching login reward group. */
+  includedInLogin?: boolean;
   /** news: when the official post was published (ISO); board: the day the in-game board showed it. */
   published?: string;
   /** news: the post's pictures in this section, each above the line `at` (at the end when `at` is
@@ -75,6 +77,7 @@ export const EVENTS_STORE = 'Events Store';
 /** The tab each kind of group is listed under. A draw login has no fixed payout to list. */
 export const TABLE_REWARD_LABEL: Record<TableRewardGroup['kind'], string | null> = {
   login: 'Login event',
+  mail: 'Mail',
   // The limited banner's gifts, its ten-roll permit and its daily free rolls, in one place: a
   // community compilation counts them together ("10x HH + 14 dailies").
   'banner-gift': 'Headhunting',
@@ -141,10 +144,11 @@ export function tableRewardStores(groups: TableRewardGroup[], iconFor: (item: Ta
   return groups.flatMap(group => {
     const label = TABLE_REWARD_LABEL[group.kind];
     const items = group.items.filter(item => !LEFT_OUT.has(item.kind));
-    if (!label || !items.length) return [];
+    if (!label || (!items.length && group.kind !== 'mail')) return [];
     return [{
       type: label,
       name: group.title,
+      ...(group.kind === 'mail' ? { mail: { region: group.region ?? 'Global', source: group.source, lines: group.lines ?? [], ...(group.includedInLogin ? { includedInLogin: true } : {}) } } : {}),
       items: items.map(item => ({ name: item.name, quantity: item.count, price: null, currency: '', stock: '1', iconPath: iconFor(item) })),
     }];
   });

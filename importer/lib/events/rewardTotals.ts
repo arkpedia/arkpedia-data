@@ -14,6 +14,7 @@ export interface ResolvedRewardStore {
   type: string;
   name: string;
   items: ResolvedRewardItem[];
+  mail?: { region: string; source: string; lines: string[]; includedInLogin?: boolean };
 }
 
 export interface RewardTotal {
@@ -82,6 +83,7 @@ export function sortByMaterialOrder<T extends { name: string }>(items: T[], orde
 export function totalRewards(stores: ResolvedRewardStore[]): RewardTotal[] {
   const totals = new Map<string, RewardTotal>();
   for (const store of stores) {
+    if (store.mail?.includedInLogin) continue;
     for (const item of store.items) {
       const limit = stockLimit(item.stock);
       if (limit === null) continue;
