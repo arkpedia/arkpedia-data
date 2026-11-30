@@ -19,7 +19,7 @@ const list = x => Array.isArray(x) ? x : [];
 /** The kinds of data/event-rewards.json group an event page lists as rewards, with an icon each:
  *  the kinds TABLE_REWARD_LABEL (lib/events/tableRewards.ts) gives a tab. A test keeps the two in
  *  step. */
-export const LISTED_REWARD_KINDS = ['login', 'banner-gift', 'free-rolls', 'missions', 'milestones', 'first-clear'];
+export const LISTED_REWARD_KINDS = ['login', 'banner-gift', 'free-rolls', 'missions', 'milestones', 'first-clear', 'mail'];
 /**
  * Every icon an event page shows beside a reward that some stage can source, as rewardIconPath
  * (lib/events/rewardIcons.ts) asks for it, row by row: { name, file } for a file in the asset

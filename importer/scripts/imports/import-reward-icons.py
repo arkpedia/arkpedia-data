@@ -286,7 +286,7 @@ store_names = event_rewards.get('storeNames', {})
 # The kinds of group an event page lists as rewards, each row with an icon: check-completeness.mjs's
 # LISTED_REWARD_KINDS, the tabs TABLE_REWARD_LABEL (lib/events/tableRewards.ts) gives. A notice is
 # prose, a furniture set a checklist; the packs are walked on their own.
-LISTED_REWARD_KINDS = {'login', 'banner-gift', 'free-rolls', 'missions', 'milestones', 'first-clear'}
+LISTED_REWARD_KINDS = {'login', 'banner-gift', 'free-rolls', 'missions', 'milestones', 'first-clear', 'mail'}
 # Rows with art of their own, or none: an operator's portrait, an outfit's icon in a rarity folder
 # (the skins dataset), and an event token, which the page leaves out (tableRewards.ts LEFT_OUT).
 OWN_ART = {'operator', 'outfit', 'event-item'}
