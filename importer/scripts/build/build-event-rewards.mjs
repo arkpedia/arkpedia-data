@@ -20,7 +20,8 @@
  *
  *   packs          the packs sold for real money during the event, with their stated CONTENTS
  *   free-rolls     the limited banner's daily free roll: one a day over the section's DURATION
- *   notice         a gift, mail, free-headhunting or draw section, or a login no table details,
+ *   mail           event mail from official Global or CN notices, with documented quantities
+ *   notice         a gift, free-headhunting or draw section, or a login no table details,
  *                  as the post words it (prose, never counted)
  *
  * And from building_data:
@@ -63,6 +64,7 @@ import { decodeEntities, leftoverEntity, newsSections, parseNoticeWindow, parseP
 import { eventTitle, eventWindow, isRerun } from '../lib/event-records.mjs';
 import { cnTables } from '../content/pin-upstream.mjs';
 import { cnPackGroups, applyCnPacks } from './cn-packs.mjs';
+import { applyEventMail, isEventMailSection } from './event-mail.mjs';
 import { readCnNews } from '../sync/sync-cn-news.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
 import { readOfficialBulletins } from '../sync/sync-official-bulletins.mjs';
@@ -87,7 +89,7 @@ const MILESTONE_LISTS = ['milestoneList', 'mileStoneList', 'mileStoneItemList', 
 const KIND = {
   MATERIAL: 'material', CARD_EXP: 'material', GOLD: 'currency', DIAMOND: 'currency', DIAMOND_SHD: 'currency',
   TKT_GACHA: 'permit', TKT_RECRUIT: 'permit', TKT_INST_FIN: 'permit', LIMITED_TKT_GACHA_10: 'permit',
-  LINKAGE_TKT_GACHA_10: 'permit', CLASSIC_TKT_GACHA: 'permit', AP_SUPPLY: 'sanity', FURN: 'furniture',
+  LINKAGE_TKT_GACHA: 'permit', LINKAGE_TKT_GACHA_10: 'permit', CLASSIC_TKT_GACHA: 'permit', AP_SUPPLY: 'sanity', FURN: 'furniture',
   CHAR: 'operator', CHAR_SKIN: 'outfit', ACTIVITY_ITEM: 'event-item', VOUCHER_MGACHA: 'voucher',
   ITEM_PACK: 'material',
 };
@@ -311,16 +313,13 @@ const RERUN_REPEATS = new Set(['missions', 'first-clear', 'furniture-set']);
  *   event Global has not had yet is built from them, in the CN client's words where Global has no
  *   name for an item (2026-10-03: "CN only stuff you can keep in CN till global release").
  */
-export function buildEventRewards(events, tables, posts, cn) {
-  if (!Array.isArray(posts) || cn === undefined) throw new Error('buildEventRewards needs the posts ([] for none) and the CN tables (null for none)');
-  // A post cached before its entities were decoded twice keeps "&apos;" in its lines: decoded here.
-  posts = posts.map(post => ({ ...post, lines: (post.lines ?? []).map(decodeEntities) }));
-  const name = rewardNamer(tables);
+export function globalRewardPosts(events, posts) {
   // The official announcements, each matched to the event it announces: the one opening on the
   // post's first DURATION whose name the post's title carries. Each login section's DURATION
   // claims the login opening then for that event.
   const dated = events.map(event => ({ event, start: globalStart(event), title: fold(eventTitle(event.name)) })).filter(entry => entry.start != null);
-  const announced = posts.map(post => {
+  return posts.map(raw => {
+    const post = { ...raw, lines: (raw.lines ?? []).map(decodeEntities) };
     const window = postWindow(post.lines ?? [], post.publishTime);
     if (!window) return null;
     const start = Date.parse(window.start) / 1000;
@@ -328,6 +327,12 @@ export function buildEventRewards(events, tables, posts, cn) {
     const entry = dated.find(candidate => Math.abs(candidate.start - start) <= 1.5 * 86400 && named && (candidate.title.includes(named) || named.includes(candidate.title)));
     return entry ? { post, event: entry.event, sections: newsSections(post.lines ?? []), art: post.art ?? [] } : null;
   }).filter(Boolean);
+}
+
+export function buildEventRewards(events, tables, posts, cn) {
+  if (!Array.isArray(posts) || cn === undefined) throw new Error('buildEventRewards needs the posts ([] for none) and the CN tables (null for none)');
+  const announced = globalRewardPosts(events, posts);
+  const name = rewardNamer(tables);
   const sectionStart = (section, publishTime) => {
     const line = section.lines.map(l => l.match(/^DURATION:\s*(.*)$/)).find(Boolean);
     const window = line && parseNoticeWindow(line[1], publishTime);
@@ -412,6 +417,8 @@ export function buildEventRewards(events, tables, posts, cn) {
         ...(pictures.length ? { art: pictures } : {}), ...(postArt ? { postArt } : {}) });
     };
     for (const section of sections) {
+      // The dedicated Mail group owns explicit event-mail sections.
+      if (isEventMailSection(section, 'Global')) continue;
       const when = sectionStart(section, post.publishTime);
       const lines = section.lines.filter(line => /^(DURATION|DETAILS|REWARDS?|NOTE|HOW TO OBTAIN):/.test(line)).slice(0, 8);
       if (isLogin(section.title) && !/PACK/.test(section.title)) {
@@ -722,6 +729,7 @@ async function main() {
   const operators = fs.readdirSync(path.join(root, 'data')).filter(dir => /^operators-[1-6]star$/.test(dir))
     .flatMap(dir => fs.readdirSync(path.join(root, 'data', dir)).filter(file => file.endsWith('.json'))
       .map(file => JSON.parse(fs.readFileSync(path.join(root, 'data', dir, file), 'utf8'))));
+  buildEventMail(rewards, events, posts, readCnNews(root), en, cn, operators);
   localizeRewardOperators(rewards, operators);
   const storeNames = storeNameTranslations(events, cn, en);
   const storeFurniture = storeFurnitureNames(events, cn, en);
@@ -730,6 +738,28 @@ async function main() {
   assertEventRewards(rewards, text);
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
   console.log(`Event rewards: ${Object.keys(rewards).length} events, ${Object.values(rewards).reduce((n, e) => n + e.groups.length, 0)} groups.`);
+}
+
+export function buildEventMail(rewards, events, posts, cnPosts, en, cn, operators) {
+  const normalized = value => String(value ?? '').normalize('NFKC').trim().toLowerCase();
+  const lookup = tables => {
+    const resolve = rewardNamer(tables);
+    return new Map(Object.entries(tables.items?.items ?? {}).map(([id, item]) => [
+      normalized(item.name), resolve({ id, type: item.itemType, count: 1 }),
+    ]));
+  };
+  const enNames = lookup(en);
+  const cnNames = lookup(cn);
+  for (const operator of operators) {
+    if (operator.name && operator.internalName) enNames.set(normalized(operator.name), { name: operator.name, kind: 'operator', id: operator.internalName });
+  }
+  const localize = cnPackNamer(cn, en);
+  return applyEventMail(rewards, events, globalRewardPosts(events, posts), cnPosts,
+    name => enNames.get(normalized(name)),
+    name => {
+      const named = cnNames.get(normalized(name));
+      return named && { ...named, ...localize(name) };
+    });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
