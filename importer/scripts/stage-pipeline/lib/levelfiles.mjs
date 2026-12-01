@@ -5,10 +5,12 @@
 // The EN folder only, deliberately. A level file here becomes a stage record even
 // without a stage_table row (synthetic.mjs), so listing the CN mirror too would mint
 // CN-only stages Global has not got. The CN fallback in gamedata.mjs (levelFile) is
-// for stages the EN tables already name. cnSeasonLevels() below is the one exception.
+// for stages the EN tables already name. Two families are declared exceptions, both
+// below: cnSeasonLevels() (a Battleplan season CN has run and Global has not) and
+// matrixLevels() (the Holographic Combat Matrix, which a mode table lists level by level).
 import fs from 'node:fs';
 import path from 'node:path';
-import { cnExcel, cnLevelsDir, excel, levelsDir } from './gamedata.mjs';
+import { cnExcel, cnLevelsDir, excel, levelFile, levelKey, levelsDir } from './gamedata.mjs';
 
 export function levelIds(dir = levelsDir) {
   const out = new Set();
@@ -79,4 +81,86 @@ export function cnSeasonLevels(enLevels, {
     if (!enLevels.has(key)) out.push(key);
   }
   return out.sort();
+}
+
+// The Holographic Combat Matrix (client name recalRune): obt/recalrune/level_recalrune_<batch>-<n>.
+export const MATRIX_KIND = 'holographic_combat_matrix';
+export const MATRIX_NAME = 'Holographic Combat Matrix';
+const MATRIX_LEVEL = /^obt\/recalrune\/(level_recalrune_\d+-\d+)$/;
+
+/** A batch's number: the table's own sortId, else the digits of 'recalRune_season_2'. */
+function batchNumber(seasonId, season) {
+  const sort = Number(season?.sortId);
+  if (Number.isInteger(sort) && sort > 0) return sort;
+  const match = /season_(\d+)/.exec(seasonId);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * The batches of the Holographic Combat Matrix, each from ONE table: a server's own table
+ * where it lists the batch, in the order given (Global first), so the first server that
+ * has run a batch names it. `tables` is [[source, recalRuneData], ...]; a server added
+ * later (JP, KR) is one more pair, ahead of CN.
+ *
+ * Only a stage whose id is its level file's name, under obt/recalrune/, is kept: that is
+ * the shape every row has, and anything else is not a Matrix level this build knows how
+ * to file. `name` is the stage's English name and is null from the CN table, because the
+ * site names a thing in English or not at all; `code` (7-18, LS-4) is the code of the
+ * story stage the level recreates, which reads the same on every server.
+ */
+export function matrixBatches({
+  tables = [['en', excel('crisis_v2_table').recalRuneData], ['cn', cnExcel('crisis_v2_table')?.recalRuneData]],
+} = {}) {
+  const byId = new Map();
+  for (const [table, data] of tables) {
+    const seasons = data?.seasons || {};
+    for (const seasonId of Object.keys(seasons).sort()) {
+      if (byId.has(seasonId)) continue;
+      const season = seasons[seasonId];
+      const number = batchNumber(seasonId, season);
+      if (number == null) continue;
+      const stages = [];
+      for (const stageId of Object.keys(season?.stages || {}).sort()) {
+        const row = season.stages[stageId];
+        const level = levelKey(row?.levelId);
+        const match = MATRIX_LEVEL.exec(level);
+        if (!match || match[1] !== stageId.toLowerCase()) continue;
+        const display = (value) => (typeof value === 'string' && value.replace(/^#/, '').trim()) || null;
+        stages.push({
+          id: match[1],
+          level,
+          code: display(row.levelCode),
+          name: table === 'en' ? display(row.levelName) : null,
+        });
+      }
+      if (stages.length) byId.set(seasonId, { id: seasonId, number, startTs: season.startTs || 0, table, stages });
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.number - b.number || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The Matrix levels that become stages: every stage a batch lists whose level file a
+ * mirror carries, EN first and CN otherwise (levelFile). One row per level:
+ * {level, id, code, name, batch, table, file}, where `table` and `file` say which server's
+ * table listed the stage and which mirror its level file was read from.
+ *
+ * This is a declared family like cnSeasonLevels(), and as narrow: a level is admitted
+ * only because recalRuneData lists it, never for sitting in obt/recalrune/, and a listed
+ * level no mirror carries gets no record (there would be no map and no enemies to show).
+ * The mode is a re-run of story stages under fixed rules, on a table of its own, so its
+ * levels have no stage_table row on any server; Global ran the first batch and the EN
+ * mirror carries those four files, while later batches exist on CN alone until Global
+ * runs them. Without the CN tables on disk only what the EN table lists is admitted.
+ */
+export function matrixLevels({ batches = matrixBatches(), find = levelFile } = {}) {
+  const out = [];
+  for (const batch of batches) {
+    for (const stage of batch.stages) {
+      const found = find(stage.level);
+      if (!found) continue;
+      out.push({ ...stage, batch, table: batch.table, file: found.source });
+    }
+  }
+  return out.sort((a, b) => (a.level < b.level ? -1 : a.level > b.level ? 1 : 0));
 }

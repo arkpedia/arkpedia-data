@@ -132,6 +132,9 @@ export function releaseDates(entries) {
       out.set(key(entry), iso(sandbox[entry.id]?.topicStartTime) || activityDate.get(entry.id) || null);
     } else if (entry.kind === 'contingency_contract') {
       out.set(key(entry), iso(crisis[entry.id]?.startTs));
+    } else if (entry.kind === 'holographic_combat_matrix') {
+      // The EN table's own start, so a batch only CN lists has no Global date.
+      out.set(key(entry), iso(excel('crisis_v2_table').recalRuneData?.seasons?.[entry.id]?.startTs));
     }
   }
 

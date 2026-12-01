@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
-import { cnSeasonLevels, levelIds } from './lib/levelfiles.mjs';
+import { cnSeasonLevels, levelIds, matrixLevels } from './lib/levelfiles.mjs';
 import { identityFields, stageSlugs, tableOrder, variantParents, hardModeLevels, bossRushTrials, threeStarBonus } from './lib/records.mjs';
 import { readActs } from './lib/story.mjs';
 import { collect, contentBlocks, contentForStage, levelOwner } from './lib/contents.mjs';
@@ -45,10 +45,14 @@ const stages = stageTable.stages;
 const zoneTable = excel('zone_table');
 const activityTable = excel('activity_table');
 const levels = levelIds();
-// The one CN-only exception: operations of a Battleplan season Global has not run yet.
+// A declared CN-only exception: operations of a Battleplan season Global has not run yet.
 for (const levelId of cnSeasonLevels(levels)) levels.add(levelId);
+// The Holographic Combat Matrix: the levels its own table lists, from whichever mirror
+// carries each (lib/levelfiles.mjs, matrixLevels).
+const matrix = new Map(matrixLevels().map((row) => [row.level, row]));
+for (const levelId of matrix.keys()) levels.add(levelId);
 
-const registry = collect(levels);
+const registry = collect(levels, [...matrix.values()]);
 const blocks = contentBlocks(registry, releaseDates(registry.all()));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
@@ -193,6 +197,15 @@ for (const level of missing) {
     levelReader.of(level), perContent.get(entry.id) || 0, blocks.get(entry.id));
   record.geometry = geometryOfLevel.get(level) ?? null;
   record.geometryKey = record.geometry;
+  const matrixRow = matrix.get(level);
+  if (matrixRow) {
+    // The app finds a Matrix stage by its stage id, so the slug may not drift to a code.
+    if (stem !== matrixRow.id) throw new Error(`Matrix level ${level} was named ${stem}, not ${matrixRow.id}`);
+    record.code = matrixRow.code;
+    record.name = matrixRow.name;
+    // Which server's table listed the stage and which mirror its level file came from.
+    record.source_servers = { table: matrixRow.table, level: matrixRow.file };
+  }
   perContent.set(entry.id, (perContent.get(entry.id) || 0) + 1);
   records.push(record);
 }
