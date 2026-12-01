@@ -4,6 +4,7 @@
 // of, and it is where the joins are least obvious -- see the notes per kind.
 import { cnExcel, excel, levelKey } from './gamedata.mjs';
 import { list } from './text.mjs';
+import { MATRIX_KIND, MATRIX_NAME, matrixLevels } from './levelfiles.mjs';
 
 // A THIRD markup regex, and deliberately not the record one: this excludes < and
 // > from a tag body where build_stages' allows them. They are not interchangeable.
@@ -289,6 +290,21 @@ function addContingencyContract(reg, levelIds) {
   }
 }
 
+/**
+ * The Holographic Combat Matrix, one entry per batch (levelfiles.mjs, matrixLevels). A
+ * kind of its own: its levels recreate story stages and share a table with the Battleplan,
+ * and filed under either they would read as that content's stages. Every batch carries
+ * the mode's name and is told apart by its label, 'Batch #1'. No stage code is
+ * registered: the code is the recreated story stage's (7-18), and a synthetic stage is
+ * named after its code when it has one, where these must be named after their stage id.
+ */
+function addMatrix(reg, levels = matrixLevels()) {
+  for (const row of levels) {
+    reg.entry(MATRIX_KIND, row.batch.id, MATRIX_NAME, `Batch #${row.batch.number}`, row.batch.startTs)
+      .add(row.level);
+  }
+}
+
 /** levelId (lowercased) -> stage code, for levels no stage row names. */
 function activityNamedLevels(activityTable) {
   const out = new Map();
@@ -330,13 +346,14 @@ function addMinigameLevels(reg, activityInfo, levelIds, activityTable) {
 }
 
 /** Every content entry, resolved. `levelIds` is what is on disk. */
-export function collect(levelIds) {
+export function collect(levelIds, matrix = matrixLevels()) {
   const activity = excel('activity_table');
   const reg = new Registry();
   addStageTable(reg, activity);
   addIntegratedStrategies(reg);
   addReclamation(reg);
   addContingencyContract(reg, levelIds);
+  addMatrix(reg, matrix);
   addMinigameLevels(reg, activity.basicInfo, levelIds, activity);
   addReclamationV1(reg, activity.basicInfo);
 

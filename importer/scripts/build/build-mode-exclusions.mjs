@@ -36,8 +36,11 @@ import { beginStage } from '../lib/quarantine.mjs';
 const EN = `${process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata/en'}/gamedata/excel`;
 
 /** Content kinds dropped whole. `guide` is the two "???" tutorial stages, which
- *  have no code, no name and nothing to read. */
-const MODE_KINDS = new Set(['guide']);
+ *  have no code, no name and nothing to read. `holographic_combat_matrix` is the
+ *  Holographic Combat Matrix: its levels recreate story stages under their codes (7-18,
+ *  LS-4), so in the list they would read as second copies of those, and the mode has a
+ *  page of its own that reads the records by stage id. The records are kept. */
+const MODE_KINDS = new Set(['guide', 'holographic_combat_matrix']);
 
 const root = process.cwd();
 const modes = checkGameModes(JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-modes.json'), 'utf-8')));

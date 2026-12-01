@@ -54,7 +54,7 @@ Only a stage the EN tables already name reads a CN level. `levelIds()` lists the
 folder alone, because a level file there becomes a stage record even without a
 stage_table row (`synthetic.mjs`), and CN-only stages never arrive by design.
 
-There is one declared exception, `cnSeasonLevels()` in `levelfiles.mjs`: the operations
+There are two declared exceptions, both in `levelfiles.mjs`. The first is `cnSeasonLevels()`: the operations
 of a Contingency Contract Battleplan season the CN season table lists and the EN one does
 not yet (CCB #5 in 2026-11). CN runs a season about half a year ahead on maps readers
 prepare for, and its contracts are already published from CN snapshots. A level is
@@ -64,6 +64,33 @@ an EN one, and the EN mirror has no such file. The season is filed as `Battlepla
 `source: "cn"`, and when Global runs the season the EN files and EN season row take over
 with nothing to remove. `scripts/tests/test-cn-battleplan-levels.ts` holds the rule to
 that width.
+
+The second is `matrixLevels()`: the Holographic Combat Matrix (client name `recalRune`),
+a mode that re-runs story stages under fixed rules. Its stages are the rows of
+`recalRuneData` in `crisis_v2_table`, with no stage_table row on any server, so the family
+is driven by that table and by nothing else: a batch is read from the EN table where EN
+lists it and from the CN table otherwise, and each listed level is read from the EN
+mirror where it has the file and the CN mirror otherwise. A file in `obt/recalrune/` that
+no table lists is not admitted, and a listed level no mirror carries gets no record.
+On the 2026-12-01 pins the EN table lists no batch (the EN mirror carries the four level
+files of batch 1 all the same), so both batches come from the CN table, batch 1's maps
+from EN and batch 2's from CN.
+
+The records are filed under a content kind of their own, `holographic_combat_matrix`, one
+entry per batch (`recalRune_season_1`, name `Holographic Combat Matrix`, label
+`Batch #1`), so they mix neither with the Battleplan seasons that share the table nor
+with the story stages they recreate. A record's slug is its stage id
+(`level_recalrune_01-01`): the build refuses to write one named anything else, because
+the mode's page finds it by that. Its `code` is the recreated stage's (`7-18`), its `name`
+is the EN table's or null (no Chinese name is published), and `source_servers` says which
+server's table listed it and which mirror its level file came from; a CN map also carries
+`source: "cn"` like any other. The Global release date is the EN table's batch start, so
+it is empty until EN lists the batch. `build-mode-exclusions.mjs` keeps the kind out of
+the stage list (the records stay), which also means the index-driven steps (devices,
+enemy appearances) skip it; every enemy in the eight records already has an enemy record.
+There is no render: the CN art's `map/` has none for these levels, and
+`import-stage-renders.mjs` plans renders for stage_table rows only, so no fallback is asked
+for a mode level. `scripts/tests/test-matrix-levels.ts` holds the rule to that width.
 
 Rehearsed on the 2026-09-25 pins: 186 more maps, 321 stage records gaining a map, and
 mapless contents down from 15 to 1 (Operational Intelligence, which no mirror carries).
