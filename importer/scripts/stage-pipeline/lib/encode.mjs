@@ -58,6 +58,17 @@ export function dedupeRoutes(geo) {
       }
     }
   }
+  // The conditional spawns are written to their own file but walk the same routes.
+  // They were left on the level file's own numbering until 2026-12-02, so a hidden
+  // group's spawn pointed at whichever route held that number after deduplication,
+  // or past the end of the list.
+  for (const spawn of geo.conditional_spawns || []) {
+    if (Number.isInteger(spawn.route) && remap.has(spawn.route)) {
+      const before = original[spawn.route];
+      spawn.route = remap.get(spawn.route);
+      if (sig(out[spawn.route]) !== sig(before)) throw new Error('conditional spawn now points at a different route');
+    }
+  }
   for (const field of ['spawn_tiles', 'objective_tiles']) {
     for (const tile of geo[field] || []) {
       const before = (tile.routes || []).filter((i) => i < original.length).map((i) => original[i]);
