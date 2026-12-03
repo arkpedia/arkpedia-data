@@ -26,8 +26,7 @@ on:
         type: string
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: import
@@ -35,22 +34,28 @@ concurrency:
 
 jobs:
   import:
-    # GitHub's runners: this repository is public, so they cost nothing, and the NAS keeps its
-    # one runner for the application's Checks.
+    # Public repository: GitHub-hosted runners are free and avoid self-hosted runner exposure.
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    permissions:
+      contents: write
+      issues: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: importer/package-lock.json
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            importer/scripts/content/requirements.txt
+            importer/scripts/requirements.txt
       - name: Install the importer's dependencies
         working-directory: importer
         run: |
@@ -119,11 +124,12 @@ jobs:
           bash importer/scripts/content/publish-imports.sh
       - name: Keep the stage report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: import-stage-report-${{ github.run_id }}
           path: source/data/stage-report.json
           if-no-files-found: ignore
+          retention-days: 7
       # One open issue while the guide-videos stage has suggestions waiting for a person: videos by
       # the trusted creators that name an operator but were not added to its guides by themselves
       # (importer/scripts/sync/sync-guide-videos.mjs). Rewritten by every run from
