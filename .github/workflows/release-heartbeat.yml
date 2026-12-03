@@ -20,8 +20,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release-heartbeat
-  cancel-in-progress: false
+  group: release-heartbeat-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest

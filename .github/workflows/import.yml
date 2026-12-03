@@ -53,6 +53,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            importer/scripts/content/requirements.txt
+            importer/scripts/requirements.txt
       - name: Install the importer's dependencies
         working-directory: importer
         run: |
@@ -126,6 +130,7 @@ jobs:
           name: import-stage-report-${{ github.run_id }}
           path: source/data/stage-report.json
           if-no-files-found: ignore
+          retention-days: 7
       # One open issue while the guide-videos stage has suggestions waiting for a person: videos by
       # the trusted creators that name an operator but were not added to its guides by themselves
       # (importer/scripts/sync/sync-guide-videos.mjs). Rewritten by every run from
