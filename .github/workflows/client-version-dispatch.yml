@@ -39,19 +39,20 @@ jobs:
       contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           sparse-checkout: |
             importer/scripts/content
             importer/scripts/lib
             importer/scripts/sync
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
       # The last dispatch (when, and for which versions), so one is started at most every six
       # hours and not again for the same versions. Saved under a new key after each dispatch.
       - name: Load the last dispatch
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: importer/.cache/client-version-dispatch
           key: client-version-dispatch-${{ github.run_id }}
@@ -69,7 +70,7 @@ jobs:
           node scripts/content/client-version-dispatch.mjs $DRY_RUN --data-branch "$DATA_BRANCH"
       - name: Remember the last dispatch
         if: steps.dispatch.outputs.dispatched == 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: importer/.cache/client-version-dispatch
           key: client-version-dispatch-${{ github.run_id }}
