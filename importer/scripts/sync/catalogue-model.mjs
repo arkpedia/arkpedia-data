@@ -583,6 +583,11 @@ function clientSixStars(pool, roster) {
   const names = ids.filter(Boolean).map(id => roster.get(id)?.name);
   return names.length && names.every(Boolean) ? names : null;
 }
+// A seasonal notice can omit entire rarity groups. Only a published six-star pair
+// and explicit boosted returners establish both six-star groups.
+const announcedSixStarGroups = (six, returning) => six?.length === 2 && returning?.length > 0;
+const hasAnnouncedSixStarGroups = banner => banner.pull_type === 'limited' && banner.lineupSource === 'announcement'
+  && announcedSixStarGroups(banner.six_stars, banner.rate_up_six_stars);
 const andList = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0];
 // A banner named after its pool (a Joint Operation from the client) is not named twice.
 const withPool = (name, poolId) => (name.includes(poolId) ? name : `${name} (${poolId})`);
@@ -619,7 +624,7 @@ const ANNOUNCED_BANNERS = {
  * still running names it, or the client's activity) is left as it is, save an official window
  * and the post's event (linked_event) it lacks. The lineup is the post's once every operator it
  * names has a record (by name, alias or Chinese name); until then it is pending, the names kept
- * in announcedLineup. It never replaces a lineup the wiki or the client gave. The post's key art
+ * in announcedLineup. Resolved seasonal six-star groups supersede wiki roles. The post's key art
  * for each (planArt) is asked for while its post runs. Returns the banners left pending, with
  * what to report for each once the wiki rows have had their turn (reconcileCalendars).
  */
@@ -693,10 +698,21 @@ function applyAnnouncements({ events, banners, announced, operators, cn, nowSeco
     // A Joint Operation's or an Orienteering's CN art shows CN's operators, which Global's will
     // not have (GLOBAL_ART_KINDS).
     if (!GLOBAL_ART_KINDS.has(kind)) planArt(banner, 'banner_image', 'headhunting-banner-images', notice);
-    if (!['pending', 'announcement'].includes(banner.lineupSource)) continue;
+    const record = names => names.map(name => named(name)?.name);
+    const resolvedSix = record(notice.six), resolvedReturning = record(notice.rateUpSix);
+    if (notice.kind === 'limited' && announcedSixStarGroups(resolvedSix, resolvedReturning)
+      && [...resolvedSix, ...resolvedReturning].every(Boolean)) {
+      banner.six_stars = resolvedSix;
+      banner.rate_up_six_stars = resolvedReturning;
+      const five = record(notice.five);
+      if (five.length && five.every(Boolean)) banner.five_stars = five;
+      banner.lineupSource = 'announcement';
+      delete banner.announcedLineup;
+      continue;
+    }
+    if (!['pending', 'announcement'].includes(banner.lineupSource) || hasAnnouncedSixStarGroups(banner)) continue;
     const listed = [...notice.six, ...notice.five, ...notice.rateUpSix], found = listed.map(named);
     if (listed.length && found.every(Boolean)) {
-      const record = names => names.map(name => named(name).name);
       Object.assign(banner, { six_stars: record(notice.six), five_stars: record(notice.five), rate_up_six_stars: record(notice.rateUpSix), lineupSource: 'announcement' });
       delete banner.announcedLineup;
     } else {
@@ -913,15 +929,29 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
         reason: `${withPool(banner.name, client.gachaPoolId)}: ${why}, so ${partial ? `it is published with ${clientSix ? 'the six-stars the client names' : 'its lineup pending'}` : 'its previous lineup is kept'}.` });
     } else {
       const limited = (row.limited || '').split(',');
-      // The client's own six-stars are exact: they are featured whatever the row says.
       const rowSix = lineup.filter((op, i) => op.rarity === 6 && limited[i]?.trim() !== '2').map(op => op.name);
       const rateUpSix = lineup.filter((op, i) => op.rarity === 6 && limited[i]?.trim() === '2').map(op => op.name);
-      banner.six_stars = stableOrder(banner.six_stars, [...rowSix, ...list(clientSix).filter(n => !rowSix.includes(n) && !rateUpSix.includes(n))]);
-      banner.five_stars = stableOrder(banner.five_stars, lineup.filter(op => op.rarity === 5).map(op => op.name));
+      const missingClientSix = list(clientSix).filter(name => !rowSix.includes(name));
+      const conflict = client.gachaRuleType === 'LIMITED' && missingClientSix.some(name => rateUpSix.includes(name) || rowSix.length >= 2);
+      const officialSix = hasAnnouncedSixStarGroups(banner);
+      if (!officialSix && conflict) {
+        // The gift identifies the limited headliner, but cannot tell which of a
+        // contradictory wiki row's other names is its co-featured six-star.
+        const keep = banner.six_stars?.length === 2 && clientSix.every(name => banner.six_stars.includes(name))
+          && !banner.rate_up_six_stars?.some(name => banner.six_stars.includes(name));
+        if (!keep) Object.assign(banner, { six_stars: clientSix, rate_up_six_stars: [], lineupSource: 'client' });
+        quarantine.push({ key: `banner:${client.gachaPoolId}`, action: keep ? 'kept-previous' : 'published-partial',
+          reason: `The wiki's six-star groups for ${banner.name} contradict the client's limited headliner ${clientSix.join(', ')}. ${keep ? 'The prior six-star groups are retained.' : 'Only the client-confirmed six-star is published.'}` });
+      } else if (!officialSix) {
+        const featured = [...rowSix, ...missingClientSix];
+        banner.six_stars = stableOrder(banner.six_stars, featured);
+        banner.rate_up_six_stars = stableOrder(banner.rate_up_six_stars, rateUpSix.filter(name => !featured.includes(name)));
+        banner.lineupSource = 'wiki';
+      }
+      if (!officialSix || !banner.five_stars?.length) {
+        banner.five_stars = stableOrder(banner.five_stars, lineup.filter(op => op.rarity === 5).map(op => op.name));
+      }
       banner.four_stars = stableOrder(banner.four_stars, lineup.filter(op => op.rarity === 4).map(op => op.name));
-      banner.rate_up_six_stars = stableOrder(banner.rate_up_six_stars, rateUpSix);
-      banner.lineupSource = 'wiki';
-      // The post's names stood in while the lineup was pending; the wiki's lineup replaces them.
       delete banner.announcedLineup;
     }
     banner.pull_type = LIMITED_ROW.test(row.type) ? 'limited'
