@@ -2,7 +2,7 @@
 // complete model bundles always share one physical revision and relative base.
 const COMMIT = /^[a-f0-9]{40}$/;
 const REPOSITORY = /^arkpedia-(?:(?:image|skin|sd|l2d)-assets|color-palette|voice-(?:english|japanese|mandarin|korean|regional))$/;
-export const MAX_MEDIA_DELIVERY_BYTES = 64_000;
+export const MAX_MEDIA_DELIVERY_BYTES = 128_000;
 export function mediaGroup(repository, path) {
   const parts = path.split('/');
   if (/^arkpedia-(?:sd|l2d)-assets$/.test(repository) && parts[0] === 'models') {

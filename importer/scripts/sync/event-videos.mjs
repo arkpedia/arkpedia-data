@@ -64,7 +64,7 @@ export function videoKind(title) {
   if (OPERATOR_PREVIEW.test(text) || /干员演示|干员前瞻/.test(text)) return 'operator';
   if (OPERATOR_EP.test(text) || /角色曲|印象曲|\bEP\b/.test(text)) return 'music';
   if (/\bspecial\b|特别映像|特别pv/i.test(text)) return 'special';
-  if (/new gameplay of|bonus scene|玩法介绍/.test(text)) return 'gameplay';
+  if (/new gameplay of|bonus scene|玩法介绍/i.test(text)) return 'gameplay';
   return 'video';
 }
 
