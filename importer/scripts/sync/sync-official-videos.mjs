@@ -49,7 +49,9 @@ export const OVERRIDES_FILE = 'data/event-video-overrides.json';
 export const EVENT_VIDEOS_FILE = 'data/event-videos.json';
 
 const CHANNEL_ID = /^UC[\w-]{22}$/;
+const BILIBILI_CHANNEL_ID = /^\d+$/;
 const VIDEO_ID = /^[\w-]{11}$/;
+const BILIBILI_VIDEO_ID = /^BV[a-zA-Z0-9]{10}$/;
 const FEED_TIMEOUT_MS = 20_000;
 const PLAYER_TIMEOUT_MS = 20_000;
 // The web client youtube.com itself sends (as scripts/sync/sync-endfield-albums.mjs does).
@@ -75,7 +77,10 @@ export function checkRegistry(value) {
   if (!Array.isArray(channels) || !channels.length) throw new Error(`${REGISTRY_FILE} lists no channels`);
   const seen = new Set();
   for (const channel of channels) {
-    if (!CHANNEL_ID.test(channel?.id ?? '')) throw new Error(`${REGISTRY_FILE}: "${channel?.id}" is not a channel id`);
+    const validId = channel?.platform === 'bilibili'
+      ? BILIBILI_CHANNEL_ID.test(channel?.id ?? '')
+      : CHANNEL_ID.test(channel?.id ?? '');
+    if (!validId) throw new Error(`${REGISTRY_FILE}: "${channel?.id}" is not a channel id`);
     if (seen.has(channel.id)) throw new Error(`${REGISTRY_FILE} lists ${channel.id} twice`);
     seen.add(channel.id);
     if (typeof channel.label !== 'string' || !channel.label.trim()) throw new Error(`${REGISTRY_FILE}: ${channel.id} has no label`);
@@ -89,9 +94,11 @@ export function checkCatalogue(value) {
   const channels = value?.channels ?? {};
   if (typeof channels !== 'object' || Array.isArray(channels)) throw new Error(`${CATALOGUE_FILE} has no channels`);
   for (const [id, channel] of Object.entries(channels)) {
-    if (!CHANNEL_ID.test(id) || !Array.isArray(channel?.uploads)) throw new Error(`${CATALOGUE_FILE}: channel ${id} is malformed`);
+    const isBili = BILIBILI_CHANNEL_ID.test(id);
+    if ((!CHANNEL_ID.test(id) && !isBili) || !Array.isArray(channel?.uploads)) throw new Error(`${CATALOGUE_FILE}: channel ${id} is malformed`);
     for (const upload of channel.uploads) {
-      if (!VIDEO_ID.test(upload?.videoId ?? '') || typeof upload.title !== 'string' || !Number.isFinite(Date.parse(upload.published ?? ''))) {
+      const validVideo = isBili ? BILIBILI_VIDEO_ID.test(upload?.videoId ?? '') : VIDEO_ID.test(upload?.videoId ?? '');
+      if (!validVideo || typeof upload.title !== 'string' || !Number.isFinite(Date.parse(upload.published ?? ''))) {
         throw new Error(`${CATALOGUE_FILE}: an upload of ${id} is malformed: ${JSON.stringify(upload)}`);
       }
     }

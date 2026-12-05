@@ -14,6 +14,7 @@ export interface ResolvedRewardStore {
   type: string;
   name: string;
   items: ResolvedRewardItem[];
+  note?: string;
   mail?: { region: string; source: string; lines: string[]; includedInLogin?: boolean };
 }
 

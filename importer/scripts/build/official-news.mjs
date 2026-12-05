@@ -221,24 +221,78 @@ export function parseLoginDays(section) {
   return complete ? daily : [];
 }
 
-/** A selector's explicitly enumerated pool, beneath its bracketed permit heading. */
+/** Split an English comma/slash/conjunction-separated operator list into canonical names. */
+function splitOperatorList(text) {
+  return String(text ?? '')
+    .replace(/\.\s*$/, '')
+    .split(/\s*,\s*(?:and|or)\s+|\s*[,/]\s*|\s+(?:and|or)\s+/i)
+    .map(name => name.trim())
+    .filter(Boolean);
+}
+
+/** A selector's explicitly enumerated pool, from bracketed headings, inline permit lines, or
+ *  parenthetical free-selector clauses in login/gift/notice sections. */
 export function parseSelectorTickets(section, source) {
   const tickets = {};
-  for (let i = 0; i < section.lines.length; i++) {
-    const heading = section.lines[i].match(/^\[([^\]]*(?:Transfer|Selection|Selector)[^\]]*Permit[^\]]*)\]$/i);
-    if (!heading) continue;
-    const block = [];
-    for (let j = i + 1; j < section.lines.length; j++) {
-      if (/^(?:DURATION|CONTENTS):/.test(section.lines[j]) || /^\[/.test(section.lines[j]) || /^(?:Advanced|Special|Comprehensive).*Pack$/.test(section.lines[j])) break;
-      block.push(section.lines[j]);
+  const lines = section.lines ?? [];
+  const isOperatorLine = line =>
+    line.includes(',')
+    && !/^(?:You|Note|Top|DURATION|CONTENTS|DETAILS|REWARDS?|Available|Mail)\b|expires/i.test(line)
+    && !/\d{4}|UTC|★/.test(line);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // 1. Bracketed heading on its own line: "[Top Operator Transfer Permit]"
+    const bracketHeading = line.match(/^\[([^\]]*(?:Transfer|Selection|Selector|Operator)[^\]]*Permit[^\]]*)\]$/i);
+    if (bracketHeading) {
+      const block = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^(?:DURATION|CONTENTS):/.test(lines[j]) || /^\[/.test(lines[j]) || /^(?:Advanced|Special|Comprehensive).*Pack$/.test(lines[j])) break;
+        block.push(lines[j]);
+      }
+      const description = block.find(l => /^(?:You can|Allows|Can be used|Players can)\s+.*(?:select|redeem)/i.test(l));
+      const operatorLine = block.find(isOperatorLine);
+      if (description && operatorLine) {
+        const operators = splitOperatorList(operatorLine);
+        if (operators.length) {
+          const expiry = block.find(l => /expires/i.test(l));
+          tickets[bracketHeading[1].trim()] = { source, description, ...(expiry ? { note: expiry } : {}), operators };
+        }
+      }
+      continue;
     }
-    const description = block.find(line => /^You can select/i.test(line));
-    const operatorLine = block.find(line => line.includes(',') && !/^(?:You|Note|Top|DURATION|CONTENTS)|expires/i.test(line) && !/\d{4}|UTC|★/.test(line));
-    if (!description || !operatorLine) continue;
-    const operators = operatorLine.replace(/\.$/, '').split(/\s*[,/]\s*/).filter(Boolean);
-    if (!operators.length) continue;
-    const expiry = block.find(line => /expires/i.test(line));
-    tickets[heading[1]] = { source, description, ...(expiry ? { note: expiry } : {}), operators };
+
+    // 2. Inline heading + description: "Thank-You Celebration Operator Permit: Allows you to select..."
+    const inlineHeading = line.match(/^\[?([^\[\]:\n]*?(?:Transfer|Selection|Selector|Operator)\s+Permit[^:\n]*?)\]?(?::\s*|\s+(?=(?:Allows|You can|Can be used|Players can)\b))((?:Allows|You can|Can be used|Players can).*(?:select|redeem).*)$/i);
+    if (inlineHeading) {
+      const name = inlineHeading[1].trim();
+      const description = inlineHeading[2].trim();
+      const block = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^(?:DURATION|CONTENTS):/.test(lines[j]) || /^\[/.test(lines[j]) || /^(?:Advanced|Special|Comprehensive).*Pack$/.test(lines[j])) break;
+        block.push(lines[j]);
+      }
+      const operatorLine = block.find(isOperatorLine);
+      if (operatorLine) {
+        const operators = splitOperatorList(operatorLine);
+        if (operators.length) {
+          const expiry = block.find(l => /expires/i.test(l));
+          tickets[name] = { source, description, ...(expiry ? { note: expiry } : {}), operators };
+        }
+      }
+      continue;
+    }
+
+    // 3. Inline parenthetical free selector permit inside login/gift/special-event prose:
+    //    "Special Event Transfer Permit * 1 (Upon use, you may select one 6★ Operator from A, B, and C)"
+    for (const match of line.matchAll(/\b((?:Top|Senior|Special|Thank-You|Anniversary|Fan Appreciation|Kernel|Celebration|Activity|Event|Starter|6-?Star|5-?Star)(?:[ \t]+[A-Z0-9][A-Za-z0-9'\-]*){1,6}\s+Permit(?:\s*-\s*[A-Za-z0-9'\- ]+)?)\s*\*\s*\d+\s*\(([^)]*(?:select|choose|redeem)[^)]*?\bfrom\s+([^)]+))\)/g)) {
+      const name = match[1].trim();
+      const description = match[2].trim();
+      const operators = splitOperatorList(match[3]);
+      if (operators.length && !tickets[name]) {
+        tickets[name] = { source, description, operators };
+      }
+    }
   }
   return tickets;
 }

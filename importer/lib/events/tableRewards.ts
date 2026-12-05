@@ -1,6 +1,7 @@
 import { preferredPackGroups } from './packRegions';
 import type { ResolvedRewardStore } from './rewardTotals';
 import { furnitureArtPath } from './furnitureArt.mjs';
+import { wishingWallOrundum } from '../pulls/wishingWall';
 
 /**
  * An event's rewards beyond its store, as data/event-rewards.json carries them
@@ -11,7 +12,7 @@ import { furnitureArtPath } from './furnitureArt.mjs';
 export interface TableRewardItem { name: string; count: number; kind: string; id: string; iconName?: string }
 export interface PackContents { name: string; count: number; kind: string }
 export interface EventPack { region?: string; name: string; start?: string; end?: string | null; contents: PackContents[]; limit?: number; notes?: string[] }
-export interface FurniturePiece { name: string; id: string; obtain: string | null; comfort: number | null }
+export interface FurniturePiece { name: string; id: string; obtain: string | null; comfort: number | null; iconPath?: string | null }
 export interface TableRewardGroup {
   kind: 'login' | 'banner-gift' | 'free-rolls' | 'missions' | 'milestones' | 'first-clear' | 'pray' | 'packs' | 'notice' | 'mail' | 'news' | 'board' | 'furniture-set';
   title: string;
@@ -85,8 +86,8 @@ export const TABLE_REWARD_LABEL: Record<TableRewardGroup['kind'], string | null>
   missions: 'Missions',
   milestones: 'Milestones',
   'first-clear': 'First clears',
-  // A draw login: its payout is drawn, so there is nothing fixed to list, and it is not shown.
-  pray: null,
+  // Wishing Wall / Lucky Strips draw login: averaged Orundum via lib/pulls/wishingWall.ts.
+  pray: 'Wishing Wall',
   // Not a list of rewards to total: their own tabs (eventExtras, components/events/EventExtras.tsx).
   packs: null,
   notice: null,
@@ -98,7 +99,7 @@ export const TABLE_REWARD_LABEL: Record<TableRewardGroup['kind'], string | null>
 /** What the page shows beside the reward blocks: packs, furniture sets and announced gifts. */
 export interface EventExtras {
   packs: { title: string; source: string; region?: string; packs: (Omit<EventPack, 'contents'> & { imagePath?: string | null; artworkLayout?: 'promo' | 'icon'; contents: (PackContents & { iconPath: string | null })[] })[] }[];
-  furniture: { title: string; source: string; imagePath?: string | null; description: string | null; pieces: FurniturePiece[] }[];
+  furniture: { title: string; source: string; themeId?: string | null; imagePath?: string | null; description: string | null; pieces: FurniturePiece[] }[];
   notices: { title: string; source: string; lines: string[] }[];
   /** The rest of the event's official announcement, section by section: the page's News tab. */
   news: { title: string; source: string; published: string | null; lines: string[]; art: NewsArt[]; postArt: string | null }[];
@@ -123,7 +124,10 @@ export function eventExtras(groups: TableRewardGroup[], iconFor: (name: string) 
         return { ...pack, ...(g.region === 'CN' ? { region: 'CN' } : {}), imagePath: typeof art === 'string' ? art : art?.path ?? null, ...(art && typeof art === 'object' ? { artworkLayout: art.layout } : {}), end: pack.end ?? null, contents: pack.contents.map(item => ({ ...item, iconPath: iconFor(item.name) })) };
       }),
     })),
-    furniture: groups.filter(g => g.kind === 'furniture-set' && g.pieces?.length).map(g => ({ title: g.title, source: g.source, imagePath: furnitureArtPath(g, isPublished), description: g.description ?? null, pieces: g.pieces! })),
+    furniture: groups.filter(g => g.kind === 'furniture-set' && g.pieces?.length).map(g => {
+      const themeId = g.themeId ?? /\b(furni_set_[A-Za-z0-9_]+)/.exec(g.source)?.[1];
+      return { title: g.title, source: g.source, ...(themeId ? { themeId } : {}), imagePath: furnitureArtPath(g, isPublished), description: g.description ?? null, pieces: g.pieces! };
+    }),
     notices: groups.filter(g => g.kind === 'notice' && g.lines?.length).map(g => ({ title: g.title, source: g.source, lines: g.lines! })),
     news: groups.filter(g => g.kind === 'news' && g.lines?.length).map(g => ({ title: g.title, source: g.source, published: g.published ?? null, lines: g.lines!, art: g.art ?? [], postArt: g.postArt ?? null })),
     // Global's items are its banners' art, so one without a picture is nothing; a regional item is
@@ -140,14 +144,44 @@ export function eventExtras(groups: TableRewardGroup[], iconFor: (name: string) 
    166 token rows and 24 whole groups, all but one of each in missions). */
 const LEFT_OUT = new Set(['event-item']);
 
+/** Synthesized reward item name for averaged Wishing Wall Orundum, kept distinct from guaranteed Orundum. */
+export const WISHING_WALL_ORUNDUM = 'Wishing Wall Orundum (avg)';
+
+/** Derive the duration in days of a Wishing Wall (`pray`) group from `days` or `start..end`, defaulting to 14. */
+export function prayDays(group: Pick<TableRewardGroup, 'days' | 'start' | 'end'>): number {
+  if (typeof group.days === 'number' && Number.isFinite(group.days) && group.days > 0) {
+    return Math.floor(group.days);
+  }
+  if (group.start && group.end) {
+    const startMs = Date.parse(group.start);
+    const endMs = Date.parse(group.end);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+      const days = Math.round((endMs - startMs) / 86_400_000);
+      if (days > 0) return days;
+    }
+  }
+  return 14;
+}
+
 export function tableRewardStores(groups: TableRewardGroup[], iconFor: (item: TableRewardItem) => string | null): ResolvedRewardStore[] {
   return groups.flatMap(group => {
     const label = TABLE_REWARD_LABEL[group.kind];
-    const items = group.items.filter(item => !LEFT_OUT.has(item.kind));
-    if (!label || (!items.length && group.kind !== 'mail')) return [];
+    if (!label) return [];
+    let items = group.items.filter(item => !LEFT_OUT.has(item.kind));
+    let note: string | undefined;
+    if (group.kind === 'pray') {
+      const days = prayDays(group);
+      const avgOrundum = wishingWallOrundum(days, 'average');
+      if (items.length === 0 && avgOrundum > 0) {
+        items = [{ name: WISHING_WALL_ORUNDUM, count: avgOrundum, kind: 'currency', id: '4003', iconName: 'Orundum' }];
+      }
+      note = `Wishing Wall average over ${days} days (expected value).`;
+    }
+    if (!items.length && group.kind !== 'mail') return [];
     return [{
       type: label,
       name: group.title,
+      ...(note ? { note } : {}),
       ...(group.kind === 'mail' ? { mail: { region: group.region ?? 'Global', source: group.source, lines: group.lines ?? [], ...(group.includedInLogin ? { includedInLogin: true } : {}) } } : {}),
       items: items.map(item => ({ name: item.name, quantity: item.count, price: null, currency: '', stock: '1', iconPath: iconFor(item) })),
     }];

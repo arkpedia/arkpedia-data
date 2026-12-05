@@ -18,7 +18,9 @@ const supplements = announcements.events as unknown as Record<string, Supplement
 export function announcedRewards(name: string, groups: TableRewardGroup[]) {
   groups = preferredPackGroups(groups);
   const supplement = supplements[name];
-  const officialTickets = Object.assign({}, ...groups.filter(g => g.region !== 'CN').map(g => g.tickets ?? {})) as Record<string, TicketDetails>;
+  const cnTickets = Object.assign({}, ...groups.filter(g => g.region === 'CN').map(g => g.tickets ?? {})) as Record<string, TicketDetails>;
+  const globalTickets = Object.assign({}, ...groups.filter(g => g.region !== 'CN').map(g => g.tickets ?? {})) as Record<string, TicketDetails>;
+  const officialTickets: Record<string, TicketDetails> = { ...cnTickets, ...globalTickets };
   if (!supplement) return { groups, tickets: officialTickets };
   const titleKey = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
   const sameTitle = (a: string, b: string) => a === b || (!!titleKey(a) && !!titleKey(b) && (titleKey(a).includes(titleKey(b)) || titleKey(b).includes(titleKey(a))));

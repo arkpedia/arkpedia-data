@@ -228,9 +228,62 @@ function releaseEvent(events, activity, time, global) {
   return named.length === 1 ? named[0] : null;
 }
 
-export function reconcileSkins({ skins, operators, cn, en, events = [] }) {
+/* Map a CN skin's displaySkin.obtainApproach to an English obtainment label.
+   Arknights sets `isBuySkin: true` on almost all non-default skins including free/event rewards,
+   so `isBuySkin` alone is never sufficient to stamp 'Outfit Store'. */
+const CN_OBTAIN_APPROACHES = [
+  [/采购中心|时装商店/, () => 'Outfit Store'],
+  [/活动获得|活动奖励/, event => (event && /Vector Breakthrough/i.test(event.name) ? 'Event reward (Vector Breakthrough)' : 'Event reward')],
+  [/签到|登录/, () => 'Login Event'],
+  [/集成战略/, () => 'Integrated Strategies'],
+  [/凭证交易所/, () => 'Certificate Store'],
+  [/危机合约/, () => 'Contingency Contract'],
+  [/记录修复/, () => 'Record Restoration'],
+  [/礼包|组合包/, () => 'Packs Store'],
+  [/保全派驻/, () => 'Stationary Security Service'],
+  [/生息演算/, () => 'Reclamation Algorithm'],
+  [/特典|兑换/, () => 'Code redemption'],
+];
+function cnObtainApproach(approach, event) {
+  const text = String(approach ?? '').trim();
+  if (!text) return null;
+  for (const [pattern, label] of CN_OBTAIN_APPROACHES) if (pattern.test(text)) return label(event);
+  return null;
+}
+function outfitRewardSources(eventRewards) {
+  const sources = new Map();
+  for (const [eventName, entry] of Object.entries(eventRewards?.events ?? {})) {
+    for (const group of entry?.groups ?? []) {
+      for (const item of group?.items ?? []) {
+        if (item?.kind !== 'outfit' || !item.id || sources.has(item.id)) continue;
+        let day = null;
+        if (group.kind === 'login' && Array.isArray(group.daily)) {
+          const idx = group.daily.findIndex(dayItems => Array.isArray(dayItems) && dayItems.some(d => d?.id === item.id));
+          if (idx >= 0) day = idx + 1;
+        }
+        sources.set(item.id, { eventName, groupKind: group.kind, groupTitle: group.title ?? '', day });
+      }
+    }
+  }
+  return sources;
+}
+function rewardHowToObtain(source) {
+  if (!source) return null;
+  if (source.groupKind === 'login') return source.day ? `Login Event (Day ${source.day})` : 'Login Event';
+  if (source.groupKind === 'milestones' && /Vector Breakthrough/i.test(source.eventName)) return 'Event reward (Vector Breakthrough)';
+  return 'Event reward';
+}
+export function deriveSkinHowToObtain({ display, global, event, rewardSource }) {
+  const fromReward = rewardHowToObtain(rewardSource);
+  if (fromReward) return fromReward;
+  if (global) return String(display?.obtainApproach ?? '').trim() || null;
+  return cnObtainApproach(display?.obtainApproach, event);
+}
+
+export function reconcileSkins({ skins, operators, cn, en, events = [], eventRewards = null }) {
   const next = structuredClone(skins), byId = new Map(next.map(s => [s.skinId, s]));
   const roster = new Map(operators.map(op => [op.internalName, op]));
+  const rewardSources = outfitRewardSources(eventRewards);
   const changes = [], renames = [], globalIds = new Set();
   const brandOf = (tables, group) => Object.values(tables.skins.brandList).find(b => b.groupList.some(g => g.skinGroupId === group));
   for (const [id, source] of Object.entries(cn.skins.charSkins)) {
@@ -243,6 +296,7 @@ export function reconcileSkins({ skins, operators, cn, en, events = [] }) {
     if (global) globalIds.add(id);
     let skin = byId.get(id);
     const isNew = !skin;
+    const rewardSource = rewardSources.get(id) ?? null;
     // Existing community translations remain useful until the Global table ships.
     if (skin && !global) skin.sourceRegion = 'CN';
     // Records that were already Global before this reconciler first ran never got a
@@ -254,6 +308,7 @@ export function reconcileSkins({ skins, operators, cn, en, events = [] }) {
       // would incorrectly sell an outfit Global has already released elsewhere.
       const metadata = { sourceRegion: global ? 'Global' : 'CN', cnReleaseAt: source.displaySkin.getTime || null,
         globalReleaseAt: global ? display.getTime || null : null };
+      if (skin.howToObtain === 'Outfit Store' && rewardSource) metadata.howToObtain = rewardHowToObtain(rewardSource);
       if (Object.entries(metadata).some(([key, value]) => skin[key] !== value)) {
         Object.assign(skin, metadata);
         changes.push(id);
@@ -267,6 +322,7 @@ export function reconcileSkins({ skins, operators, cn, en, events = [] }) {
     // ("Charm of The Tiles") is not worth a rename, new artwork and a stranded old file.
     const name = skin && fold(skin.name) === fold(display.skinName) ? skin.name : display.skinName;
     const oldKey = skin ? `${skin.model} / ${skin.name}` : null;
+    const preservedObtain = skin?.howToObtain && !(skin.howToObtain === 'Outfit Store' && rewardSource) ? skin.howToObtain : null;
     skin = { ...skin, skinId: id, name, model: op.name, series: skinSeries(brand, display),
       // A CN code stays until Global replaces it; the EN table's own code line, or none.
       seriesImage: skin?.seriesImage ?? null, code: global || isNew ? text.code : skin?.code ?? null, illustrator: display.drawerList?.join(' / ') || null,
@@ -274,7 +330,7 @@ export function reconcileSkins({ skins, operators, cn, en, events = [] }) {
       // Global labels name the event alone ("People, A People"), CN ones add the marker.
       release: event ? `${global ? '' : '[CN] '}${event.name.replace(/^\[[^\]]*\]\s*/, '')}`
         : (global ? skin?.release?.replace(CN_MARKER, '') : skin?.release) ?? null,
-      howToObtain: skin?.howToObtain || (regional.isBuySkin ? 'Outfit Store' : (global ? display.obtainApproach : null)),
+      howToObtain: preservedObtain || deriveSkinHowToObtain({ display, global, event, rewardSource }),
       image: `/${rarityWord(op.rarity)}-star-skins/${safeName(op.name)} - ${safeName(name)}.webp`,
       sourceRegion: global ? 'Global' : 'CN', cnReleaseAt: source.displaySkin.getTime || null,
       globalReleaseAt: global ? display.getTime || null : null,

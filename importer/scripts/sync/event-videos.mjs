@@ -55,18 +55,31 @@ export const WINDOWS = {
 /** What the page calls each kind, in the order it lists them. */
 export const KINDS = ['trailer', 'animation', 'teaser', 'operator', 'music', 'special', 'gameplay', 'video'];
 
-/** The kind of an official upload, from its title. */
+/** The kind of an official upload, from its title (EN or CN). */
 export function videoKind(title) {
   const text = String(title ?? '');
-  if (/official trailer/i.test(text)) return 'trailer';
-  if (/animation pv/i.test(text)) return 'animation';
-  if (/\bteaser\b/i.test(text)) return 'teaser';
-  if (OPERATOR_PREVIEW.test(text)) return 'operator';
-  if (OPERATOR_EP.test(text)) return 'music';
-  if (/\bspecial\b/i.test(text)) return 'special';
-  if (/new gameplay of|bonus scene/i.test(text)) return 'gameplay';
+  if (/official trailer|活动pv|宣传pv|正式pv|先行pv/i.test(text)) return 'trailer';
+  if (/animation pv|动画pv|概念pv/i.test(text)) return 'animation';
+  if (/\bteaser\b|先导pv|预告pv/i.test(text)) return 'teaser';
+  if (OPERATOR_PREVIEW.test(text) || /干员演示|干员前瞻/.test(text)) return 'operator';
+  if (OPERATOR_EP.test(text) || /角色曲|印象曲|\bEP\b/.test(text)) return 'music';
+  if (/\bspecial\b|特别映像|特别pv/i.test(text)) return 'special';
+  if (/new gameplay of|bonus scene|玩法介绍/.test(text)) return 'gameplay';
   return 'video';
 }
+
+/** Voice track of a PV when the title or upload metadata specifies CN or JP voice. */
+export function videoVoice(title, explicitVoice = undefined) {
+  if (explicitVoice === 'cn' || explicitVoice === 'jp') return explicitVoice;
+  const text = String(title ?? '');
+  if (/中文配音|中配|中文版|cn\s*(?:voice|dub|ver)/i.test(text)) return 'cn';
+  if (/日文配音|日配|日文版|jp\s*(?:voice|dub|ver)/i.test(text)) return 'jp';
+  return undefined;
+}
+
+const BVID_RE = /^BV[0-9A-Za-z]{10}$/;
+const uploadKey = (upload) => upload.bvid ?? upload.videoId;
+const uploadPlatform = (upload, channel) => upload.platform ?? channel?.platform ?? (BVID_RE.test(upload.bvid ?? upload.videoId ?? '') ? 'bilibili' : 'youtube');
 
 const OPERATOR_PREVIEW = /^\s*arknights\s*[-–]\s*(.+?)\s+preview\s*$/i;
 const OPERATOR_EP = /^\s*arknights\s+ep\s*[-–]\s*(.+?)\s*$/i;
@@ -186,55 +199,156 @@ export function eventByOperator(operators, published, kind, events, featured, ti
 }
 
 /**
- * Every event's official videos, `events`: { [event name]: [{ videoId, title, kind, published, run }] },
+ * Match a CN upload to a CN-only event by its CN title (`cnName` / `announcedName`) or English title,
+ * within the CN event's window.
+ */
+export function cnEventByTitle(title, published, cnEvents) {
+  const raw = String(title ?? '');
+  const text = words(raw);
+  const fits = cnEvents.flatMap((event) => {
+    const candidates = [event.cnName, event.announcedName, eventTitle(event.name)]
+      .filter((v) => typeof v === 'string' && v.trim().length >= 2);
+    let matchedLen = 0;
+    for (const candidate of candidates) {
+      const clean = candidate.replace(/^「|」$/g, '').trim();
+      if (/\p{Script=Han}/u.test(clean)) {
+        if (raw.includes(clean)) matchedLen = Math.max(matchedLen, clean.length);
+      } else {
+        const w = words(clean);
+        if (w && names(text, w)) matchedLen = Math.max(matchedLen, w.length);
+      }
+    }
+    if (!matchedLen) return [];
+    if (!isRerun(event.name) && (/复刻/.test(raw) || names(text, `${words(eventTitle(event.name))} rerun`))) return [];
+    return near(published, event, WINDOWS.title) ? [{ event, length: matchedLen }] : [];
+  });
+  fits.sort((a, b) => b.length - a.length || distance(published, a.event) - distance(published, b.event));
+  return fits[0]?.event ?? null;
+}
+
+/**
+ * Every event's official videos, `events`: { [event name]: [{ videoId, title, kind, published, run, platform?, bvid?, url?, voice?, region? }] },
  * the page's own run first (its rerun's or first run's after), each run in KINDS order, then oldest
  * first, events with none left out; and `rejected`: the overrides' adds that name no upload of the
  * catalogue, [{ event, videoId }].
  *
- * `channels`: the registry's channels in order, each { id, uploads: [{ videoId, title, published }] }.
- * `events`: Global's confirmed windows, [{ name, start, end }]. `pages`: every event page's name,
- * confirmed or not. `inherits`: Map of rerun to first run (firstRun). `featured`: Map of event name
- * to its banner's operators. `albums`: data/albums.json. `overrides`: data/event-video-overrides.json's
- * `events`, { [event name]: { add?: [videoId], remove?: [videoId] } }.
+ * `channels`: the registry's channels in order, each { id, region?, platform?, uploads: [{ videoId, bvid?, title, published, voice?, url? }] }.
+ * `events`: Global's confirmed windows, [{ name, start, end }].
+ * `cnEvents`: CN-only events (no confirmed Global window), [{ name, start, end, cnName?, announcedName? }].
+ * `pages`: every event page's name, confirmed or not. `inherits`: Map of rerun to first run (firstRun).
+ * `featured`: Map of event name to its banner's operators. `albums`: data/albums.json.
+ * `overrides`: data/event-video-overrides.json's `events`, { [event name]: { add?: [videoId | videoObj], remove?: [videoId] } }.
  */
-export function resolveEventVideos({ channels, events, pages, inherits, featured, albums, overrides }) {
+export function resolveEventVideos({ channels, events, cnEvents = [], pages, inherits, featured, albums, overrides }) {
   const byEvent = new Map();
   const official = new Map();
   for (const channel of channels) {
+    const isCnChannel = channel.region === 'cn' || channel.platform === 'bilibili';
     const own = new Map();
     const file = (event, upload) => {
       if (!own.has(event.name)) own.set(event.name, []);
       own.get(event.name).push(upload);
     };
+    const normalizeUpload = (upload) => {
+      const platform = uploadPlatform(upload, channel);
+      const bvid = upload.bvid ?? (platform === 'bilibili' && BVID_RE.test(upload.videoId ?? '') ? upload.videoId : undefined);
+      const videoId = upload.videoId ?? bvid;
+      const url = upload.url ?? (platform === 'bilibili' && bvid ? `https://www.bilibili.com/video/${bvid}` : undefined);
+      const voice = videoVoice(upload.title, upload.voice);
+      const region = upload.region ?? (isCnChannel ? 'CN' : undefined);
+      return {
+        ...upload,
+        videoId,
+        ...(platform === 'bilibili' ? { platform, bvid, url } : upload.platform ? { platform: upload.platform } : {}),
+        ...(upload.url && !url ? { url: upload.url } : {}),
+        ...(voice ? { voice } : {}),
+        ...(region ? { region } : {}),
+      };
+    };
     // By title first, so the operator rule knows which events have PVs of their own.
     const rest = [];
-    for (const upload of channel.uploads) {
-      official.set(upload.videoId, upload);
-      const event = eventByTitle(upload.title, upload.published, events);
+    for (const rawUpload of channel.uploads) {
+      const upload = normalizeUpload(rawUpload);
+      official.set(uploadKey(upload), upload);
+      if (upload.videoId) official.set(upload.videoId, upload);
+      const event = isCnChannel
+        ? cnEventByTitle(upload.title, upload.published, cnEvents)
+        : eventByTitle(upload.title, upload.published, events);
       if (event) file(event, upload); else rest.push(upload);
     }
-    const titled = new Set(own.keys());
-    for (const upload of rest) {
-      const event = eventByOperator(videoOperators(upload.title, albums), upload.published, videoKind(upload.title), events, featured, titled);
-      if (event) file(event, upload);
+    if (!isCnChannel) {
+      const titled = new Set(own.keys());
+      for (const upload of rest) {
+        const event = eventByOperator(videoOperators(upload.title, albums), upload.published, videoKind(upload.title), events, featured, titled);
+        if (event) file(event, upload);
+      }
     }
-    // Global's first: a later channel fills only the events no earlier one had a video for.
-    for (const [name, uploads] of own) if (!byEvent.has(name)) byEvent.set(name, uploads);
+    // Global's first: a later channel fills only the events no earlier one had a video for,
+    // except CN-only events where multiple voice tracks (CN voice + JP voice) from CN channels are merged.
+    for (const [name, uploads] of own) {
+      if (!byEvent.has(name)) {
+        byEvent.set(name, uploads);
+      } else if (isCnChannel && byEvent.get(name).every((u) => u.region === 'CN')) {
+        const existing = byEvent.get(name);
+        const seenKeys = new Set(existing.map(uploadKey));
+        for (const upload of uploads) {
+          if (!seenKeys.has(uploadKey(upload))) {
+            existing.push(upload);
+            seenKeys.add(uploadKey(upload));
+          }
+        }
+      }
+    }
   }
   const rejected = [];
   for (const [name, { add = [], remove = [] }] of Object.entries(overrides)) {
     const dropped = new Set(remove);
-    const list = (byEvent.get(name) ?? []).filter((upload) => !dropped.has(upload.videoId));
-    for (const videoId of add) {
-      if (!official.has(videoId)) rejected.push({ event: name, videoId });
-      else if (!list.some((upload) => upload.videoId === videoId)) list.push(official.get(videoId));
+    const list = (byEvent.get(name) ?? []).filter((upload) => !dropped.has(uploadKey(upload)) && !dropped.has(upload.videoId));
+    for (const item of add) {
+      if (typeof item === 'string') {
+        if (!official.has(item)) rejected.push({ event: name, videoId: item });
+        else if (!list.some((upload) => uploadKey(upload) === uploadKey(official.get(item)))) list.push(official.get(item));
+      } else if (item && typeof item === 'object') {
+        const platform = item.platform ?? (BVID_RE.test(item.bvid ?? item.videoId ?? '') ? 'bilibili' : 'youtube');
+        const bvid = item.bvid ?? (platform === 'bilibili' ? item.videoId : undefined);
+        const key = bvid ?? item.videoId;
+        if (platform === 'bilibili' && BVID_RE.test(bvid ?? '') && typeof item.title === 'string' && Number.isFinite(Date.parse(item.published ?? ''))) {
+          const voice = videoVoice(item.title, item.voice);
+          const entry = {
+            videoId: item.videoId ?? bvid,
+            bvid,
+            platform: 'bilibili',
+            url: item.url ?? `https://www.bilibili.com/video/${bvid}`,
+            title: item.title,
+            published: item.published,
+            region: item.region ?? 'CN',
+            ...(item.kind ? { kind: item.kind } : {}),
+            ...(voice ? { voice } : {}),
+          };
+          if (!list.some((upload) => uploadKey(upload) === key)) list.push(entry);
+        } else {
+          rejected.push({ event: name, videoId: String(key ?? '') });
+        }
+      }
     }
     if (list.length) byEvent.set(name, list); else byEvent.delete(name);
   }
   // Each run's own videos, marked with the run they were released for.
+  const voiceRank = (voice) => (voice === 'cn' ? 0 : voice === 'jp' ? 1 : 2);
   const own = new Map([...byEvent].map(([name, uploads]) => [name, uploads
-    .map((upload) => ({ videoId: upload.videoId, title: upload.title, kind: videoKind(upload.title), published: upload.published, run: isRerun(name) ? 'rerun' : 'launch' }))
-    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || Date.parse(a.published) - Date.parse(b.published))]));
+    .map((upload) => ({
+      videoId: upload.videoId ?? upload.bvid,
+      title: upload.title,
+      kind: upload.kind ?? videoKind(upload.title),
+      published: upload.published,
+      run: isRerun(name) ? 'rerun' : 'launch',
+      ...(upload.platform ? { platform: upload.platform } : {}),
+      ...(upload.bvid ? { bvid: upload.bvid } : {}),
+      ...(upload.url ? { url: upload.url } : {}),
+      ...(upload.voice ? { voice: upload.voice } : {}),
+      ...(upload.region ? { region: upload.region } : {}),
+    }))
+    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || Date.parse(a.published) - Date.parse(b.published) || voiceRank(a.voice) - voiceRank(b.voice))]));
   // Then a rerun and its first run share theirs: the page's own run first, the other's after.
   const reruns = new Map();
   for (const name of pages) {
@@ -246,8 +360,11 @@ export function resolveEventVideos({ channels, events, pages, inherits, featured
     const first = firstRun(name, pages, inherits);
     const family = first ? [first] : (reruns.get(name) ?? []);
     const mine = own.get(name) ?? [];
-    const seen = new Set(mine.map((video) => video.videoId));
-    const theirs = family.flatMap((other) => own.get(other) ?? []).filter((video) => !seen.has(video.videoId) && seen.add(video.videoId));
+    const seen = new Set(mine.map((video) => video.bvid ?? video.videoId));
+    const theirs = family.flatMap((other) => own.get(other) ?? []).filter((video) => {
+      const k = video.bvid ?? video.videoId;
+      return !seen.has(k) && seen.add(k);
+    });
     if (mine.length + theirs.length) shown.set(name, [...mine, ...theirs]);
   }
   const ordered = [...shown].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
