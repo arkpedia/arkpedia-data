@@ -63,7 +63,7 @@ import { pathToFileURL } from 'node:url';
 import { decodeEntities, leftoverEntity, newsSections, parseNoticeWindow, parsePacks, parseLoginDays, parseSelectorTickets, postEventName, postWindow } from './official-news.mjs';
 import { eventTitle, eventWindow, isRerun } from '../lib/event-records.mjs';
 import { cnTables } from '../content/pin-upstream.mjs';
-import { cnPackGroups, applyCnPacks } from './cn-packs.mjs';
+import { cnPackGroups, applyCnPacks, cnFreeRollGroups, applyCnFreeRolls, cnFreeTicketGroups, applyCnFreeTickets, cnOperatorTranslator } from './cn-packs.mjs';
 import { applyEventMail, isEventMailSection } from './event-mail.mjs';
 import { readCnNews } from '../sync/sync-cn-news.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
@@ -266,7 +266,8 @@ function tableGroups(events, tables, { startOf, match, name, region, claims = []
       if (items.length) groupsOf(owner).push({ kind: 'banner-gift', ...base, items });
     } else if (side.type === 'PRAY_ONLY') {
       const rules = activity.dynActs?.[side.id];
-      groupsOf(owner).push({ kind: 'pray', ...base, items: [], rules: [rules?.rule1, rules?.rule2].filter(Boolean) });
+      const days = side.startTime && side.endTime ? Math.round((side.endTime - side.startTime) / 86400) : null;
+      groupsOf(owner).push({ kind: 'pray', ...base, ...(days && days > 0 ? { days } : {}), items: [], rules: [rules?.rule1, rules?.rule2].filter(Boolean) });
     }
   }
   for (const entry of own) {
@@ -389,10 +390,14 @@ export function buildEventRewards(events, tables, posts, cn) {
     // share (the output guard refuses a heading shown twice). A free roll's days are the first
     // section's, as a pack is the first pack of its name.
     const sameGroup = (kind, title) => groups.find(g => g.kind === kind && g.title === title);
-    const addNotice = (title, lines) => {
+    const addNotice = (title, lines, tickets = null) => {
       const same = sameGroup('notice', title);
-      if (same) same.lines.push(...lines.filter(line => !same.lines.includes(line)));
-      else groups.push({ kind: 'notice', title, source: post.url, items: [], lines });
+      if (same) {
+        same.lines.push(...lines.filter(line => !same.lines.includes(line)));
+        if (tickets && Object.keys(tickets).length) same.tickets = { ...tickets, ...(same.tickets ?? {}) };
+      } else {
+        groups.push({ kind: 'notice', title, source: post.url, items: [], lines, ...(tickets && Object.keys(tickets).length ? { tickets } : {}) });
+      }
     };
     const own = fold(eventTitle(event.name));
     // The rest of the announcement: what changes with the event besides its rewards (a Sanity limit
@@ -421,6 +426,8 @@ export function buildEventRewards(events, tables, posts, cn) {
       if (isEventMailSection(section, 'Global')) continue;
       const when = sectionStart(section, post.publishTime);
       const lines = section.lines.filter(line => /^(DURATION|DETAILS|REWARDS?|NOTE|HOW TO OBTAIN):/.test(line)).slice(0, 8);
+      const sectionTickets = parseSelectorTickets(section, post.url);
+      const hasSectionTickets = Object.keys(sectionTickets).length > 0;
       if (isLogin(section.title) && !/PACK/.test(section.title)) {
         // A login the tables give no rewards for (a festival blessing, a flip-card login): as the
         // post words it, so it is not lost. One the tables detail is already its own group.
@@ -441,13 +448,17 @@ export function buildEventRewards(events, tables, posts, cn) {
           && (stated === null || g.days === stated);
         const namesGift = g => g.kind === 'banner-gift' && g.items.some(item => text.includes(item.name.replace(/\s*\(ten-roll\)$/, '').toLowerCase()));
         const announcedDays = parseLoginDays(section);
-        const detailed = logins.some(g => sameLoginInventory(g, announcedDays, when)) || logins.some(g => sameWindow(g) || namesGift(g)) || (words.size
-          ? logins.some(g => [...distinctive(g.title)].some(w => words.has(w)))
-          : when && logins.some(g => g.kind === 'banner-gift' && Math.abs(Date.parse(g.start) / 1000 - when.start) <= 86400));
-        if (!detailed) {
+        const matchedLogin = logins.find(g => sameLoginInventory(g, announcedDays, when))
+          ?? logins.find(g => sameWindow(g) || namesGift(g))
+          ?? (words.size
+            ? logins.find(g => [...distinctive(g.title)].some(w => words.has(w)))
+            : (when && logins.find(g => g.kind === 'banner-gift' && Math.abs(Date.parse(g.start) / 1000 - when.start) <= 86400)));
+        if (matchedLogin) {
+          if (hasSectionTickets) matchedLogin.tickets = { ...sectionTickets, ...(matchedLogin.tickets ?? {}) };
+        } else {
           const daily = parseLoginDays(section).map(day => day.map(item => ({ ...item, kind: item.kind ?? kindOf(item.name), id: `announcement:${item.name}`, ...(announcementArt[item.name] ? { iconName: announcementArt[item.name] } : {}) })));
-          if (daily.length && daily.every(day => day.length)) groups.push({ kind: 'login', title: section.title, source: post.url, region: 'Global', ...(when ? { start: new Date(when.start * 1000).toISOString(), end: new Date(when.end * 1000).toISOString() } : {}), days: daily.length, daily, items: total(daily.flat()), description: section.lines.find(line => line.startsWith('DETAILS:'))?.replace(/^DETAILS:\s*/, '') ?? null });
-          else if (section.lines.length) addNotice(section.title, section.lines);
+          if (daily.length && daily.every(day => day.length)) groups.push({ kind: 'login', title: section.title, source: post.url, region: 'Global', ...(when ? { start: new Date(when.start * 1000).toISOString(), end: new Date(when.end * 1000).toISOString() } : {}), days: daily.length, daily, items: total(daily.flat()), description: section.lines.find(line => line.startsWith('DETAILS:'))?.replace(/^DETAILS:\s*/, '') ?? null, ...(hasSectionTickets ? { tickets: sectionTickets } : {}) });
+          else if (section.lines.length) addNotice(section.title, section.lines, sectionTickets);
         }
         continue;
       }
@@ -463,11 +474,13 @@ export function buildEventRewards(events, tables, posts, cn) {
         const same = sameGroup('packs', section.title);
         if (same) {
           same.packs.push(...packs.filter(pack => !same.packs.some(p => p.name === pack.name)));
-          same.tickets = { ...parseSelectorTickets(section, post.url), ...same.tickets };
+          same.tickets = { ...sectionTickets, ...same.tickets };
         }
-        else if (packs.length) groups.push({ kind: 'packs', title: section.title, source: post.url, region: 'Global', items: [], packs, tickets: parseSelectorTickets(section, post.url) });
+        else if (packs.length) groups.push({ kind: 'packs', title: section.title, source: post.url, region: 'Global', items: [], packs, tickets: sectionTickets });
       } else if (NOTICE.test(section.title) && !NOT_NOTICE.test(section.title)) {
-        if (lines.length) addNotice(section.title, lines);
+        if (lines.length) addNotice(section.title, lines, sectionTickets);
+      } else if (hasSectionTickets) {
+        addNotice(section.title, lines.length ? lines : section.lines.slice(0, 8), sectionTickets);
       } else if (!SHOWN_ELSEWHERE.test(section.title)) {
         addNews(section);
       }
@@ -705,9 +718,17 @@ async function main() {
     }
     if (kept.length) console.warn(`Global data is incomplete: ${kept.length} event(s) retain their last known CN rewards.`);
   }
+  const operators = fs.readdirSync(path.join(root, 'data')).filter(dir => /^operators-[1-6]star$/.test(dir))
+    .flatMap(dir => fs.readdirSync(path.join(root, 'data', dir)).filter(file => file.endsWith('.json'))
+      .map(file => JSON.parse(fs.readFileSync(path.join(root, 'data', dir, file), 'utf8'))));
+  const cnPosts = readCnNews(root);
+  const cnLocalize = cnPackNamer(cn, en);
+  const translateOperator = cnOperatorTranslator(operators, cn);
   // Announcements can publish CN offers before the CN client patch. A Global sale list
   // replaces them wholesale, independently of Global's other still-missing reward kinds.
-  applyCnPacks(rewards, cnPackGroups(events, readCnNews(root), cn, cnPackNamer(cn, en)));
+  applyCnPacks(rewards, cnPackGroups(events, cnPosts, cn, cnLocalize, translateOperator));
+  applyCnFreeRolls(rewards, cnFreeRollGroups(events, cnPosts, cn));
+  applyCnFreeTickets(rewards, cnFreeTicketGroups(events, cnPosts, cn, cnLocalize, translateOperator));
   // The in-game board's banner art, for the News tab (boardGroups): today's, in place of any an
   // entry kept from the last run carries.
   const bannerFile = path.join(root, 'data/headhunting_banners.json');
@@ -726,10 +747,7 @@ async function main() {
     const entry = (rewards[name] ??= { activity: null, groups: [] });
     entry.groups = [...entry.groups, ...groups];
   }
-  const operators = fs.readdirSync(path.join(root, 'data')).filter(dir => /^operators-[1-6]star$/.test(dir))
-    .flatMap(dir => fs.readdirSync(path.join(root, 'data', dir)).filter(file => file.endsWith('.json'))
-      .map(file => JSON.parse(fs.readFileSync(path.join(root, 'data', dir, file), 'utf8'))));
-  buildEventMail(rewards, events, posts, readCnNews(root), en, cn, operators);
+  buildEventMail(rewards, events, posts, cnPosts, en, cn, operators);
   localizeRewardOperators(rewards, operators);
   const storeNames = storeNameTranslations(events, cn, en);
   const storeFurniture = storeFurnitureNames(events, cn, en);

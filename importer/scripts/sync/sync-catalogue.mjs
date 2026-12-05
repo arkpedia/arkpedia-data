@@ -162,7 +162,9 @@ export async function syncCatalogue(root, options={}) {
   const baseProblems = reconcileCatalogueBaseSkills(updated.operators, operators, cn, en, translations);
   const baseRosters = reconcileBaseRosters({ operators: updated.operators, constants: cn.constants, characters: cn.characters, previous: read(path.join(root, 'data/base-group-rosters.json')) });
   const workshopRecipes = baseWorkshopRecipes(en.building, en.items.items);
-  const outfits=reconcileSkins({skins,operators:updated.operators,cn,en,events:calendars.events});
+  const eventRewardsAt = path.join(root, 'data/event-rewards.json');
+  const eventRewards = fs.existsSync(eventRewardsAt) ? read(eventRewardsAt) : null;
+  const outfits=reconcileSkins({skins,operators:updated.operators,cn,en,events:calendars.events,eventRewards});
   const outfitNames=new Map(outfits.renames.map(([before, after])=>[before.split(' / ').slice(1).join(' / '),after.split(' / ').slice(1).join(' / ')]));
   for (const op of updated.operators) op.skins=(op.skins ?? []).map(name=>outfitNames.get(name) ?? name);
   const renames=new Map([...initial.renames,...updated.renames,...outfits.renames,...calendars.renames]);
