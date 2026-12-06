@@ -59,6 +59,7 @@ REGION = 'cn'
 MIRROR = 'yuanyan3060/ArknightsGameResource'
 # pin-upstream.mjs pinVariable(): the commit this run reads the mirror at, else its branch.
 MIRROR_REF = os.environ.get('ARKPEDIA_PIN_YUANYAN3060_ARKNIGHTSGAMERESOURCE') or 'main'
+# Matched against client_bundles.stable_name(): the CN client hashes bundle names since 2026-11-27.
 KINDS = {
     'avatar': re.compile(r'^spritepack/ui_char_avatar_\d+\.ab$'),
     'skill': re.compile(r'^spritepack/skill_icons_\d+\.ab$'),
@@ -131,7 +132,7 @@ def run(client=None, source_map=None, published=None, mirror=mirror_hash, worker
     full = set()        # the kinds whose every bundle was read this run
     downloaded = 0
     for kind, pattern in KINDS.items():
-        packs = {name: md5 for name, md5 in files.items() if pattern.match(name)}
+        packs = {name: md5 for name, md5 in files.items() if pattern.match(client_bundles.stable_name(name))}
         if not packs:
             raise ValueError(f'the {REGION} client lists no {kind} bundles: their names have probably changed')
         known = {sprite_of(path) for path, entry in checked.items() if path.startswith(f'{kind}/')}
@@ -148,7 +149,7 @@ def run(client=None, source_map=None, published=None, mirror=mirror_hash, worker
             bundles[name] = packs[name]
             downloaded += 1
         for name in list(bundles):
-            if pattern.match(name) and name not in packs:
+            if pattern.match(client_bundles.stable_name(name)) and name not in packs:
                 del bundles[name]
 
     # A file is compared again when its sprite was extracted with other pixels, or the mirror's

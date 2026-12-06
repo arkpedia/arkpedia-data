@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { parseSelectorTickets } from '../build/official-news.mjs';
 import { cnOperatorTranslator, cnSelectorTickets, cnPackGroups, cnFreeTicketGroups, applyCnFreeTickets } from '../build/cn-packs.mjs';
-import { buildEventRewards } from '../build/build-event-rewards.mjs';
+import { buildEventRewards, checkTicketOperators } from '../build/build-event-rewards.mjs';
 
 const DATA_ROOT = path.resolve(import.meta.dirname, '../../../source/data');
 
@@ -128,4 +128,45 @@ test('cnSelectorTickets and applyCnFreeTickets parse CN free selector tickets fr
   const group = rewards['[Side Story – Carnival] Till the Lands Become an Orange'].groups.find(g => g.tickets?.['高级干员活动调用凭证']);
   assert.ok(group);
   assert.deepEqual(group.tickets['高级干员活动调用凭证'].operators, ['Mountain', 'Bagpipe', 'Fiammetta', 'Nightingale']);
+});
+
+test('a selector clause with a lead-in and bracketed names yields the bare operator names (news 299)', () => {
+  const section = {
+    title: 'NEW DOCTOR BENEFITS',
+    lines: ["DETAILS: After the event begins, a mail containing the following rewards will be sent to Doctors who register and create an account before December 3, 10:00 (UTC-7): Top Operator Transfer Permit - Starter *1 (choose from one of the following 6-star Operators: [SilverAsh], [Exusiai], [Mountain], [Thorns], [Saria], [Blaze]), Ten-roll Kernel Headhunting Permit *1"],
+  };
+  const tickets = parseSelectorTickets(section, 'https://www.arknights.global/news/299');
+  assert.deepEqual(tickets['Top Operator Transfer Permit - Starter']?.operators, ['SilverAsh', 'Exusiai', 'Mountain', 'Thorns', 'Saria', 'Blaze']);
+  const listed = parseSelectorTickets({ title: 'PACKS', lines: [
+    '[Top Operator Transfer Permit]',
+    'You can select one of the following Operators:',
+    "(Ch'en, Blaze, Reed the Flame Shadow, Młynar, Blemishine)",
+  ] }, 'https://www.arknights.global/news/1');
+  assert.deepEqual(listed['Top Operator Transfer Permit']?.operators, ["Ch'en", 'Blaze', 'Reed the Flame Shadow', 'Młynar', 'Blemishine']);
+});
+
+test('checkTicketOperators names tickets by record and holds back one naming an unknown operator', () => {
+  const operators = [{ name: 'SilverAsh' }, { name: "Ch'en", aliases: ['Chen'] }, { name: 'Młynar' }];
+  const rewards = {
+    'Event A': { groups: [{ kind: 'notice', title: 'Gifts', tickets: {
+      Good: { source: 'https://www.arknights.global/news/1', operators: ['Silverash', 'Chen', 'Młynar'] },
+      Bad: { source: 'https://www.arknights.global/news/299', operators: ['one of the following 6-star Operators: [SilverAsh]', 'Młynar'] },
+    } }] },
+    'Event B': { groups: [{ kind: 'packs', title: 'Packs', tickets: { Empty: { operators: [] } } }] },
+  };
+  const held = [];
+  const dropped = checkTicketOperators(rewards, operators, { add: entry => held.push(entry) });
+  assert.deepEqual(rewards['Event A'].groups[0].tickets, { Good: { source: 'https://www.arknights.global/news/1', operators: ['SilverAsh', "Ch'en", 'Młynar'] } });
+  assert.equal('tickets' in rewards['Event B'].groups[0], false, 'a group left with no tickets drops the key');
+  assert.deepEqual(dropped.map(([event, ticket]) => `${event}/${ticket}`), ['Event A/Bad', 'Event B/Empty']);
+  assert.deepEqual(held.map(entry => [entry.key, entry.action]), [['ticket:Event A:Bad', 'published-partial'], ['ticket:Event B:Empty', 'published-partial']]);
+  assert.equal(held[0].sourceRef, 'https://www.arknights.global/news/299');
+});
+
+test('every selector ticket in the published event rewards names operators that records match', () => {
+  const operators = fs.readdirSync(DATA_ROOT).filter(d => /^operators-[1-6]star$/.test(d))
+    .flatMap(d => fs.readdirSync(path.join(DATA_ROOT, d)).filter(f => f.endsWith('.json'))
+      .map(f => JSON.parse(fs.readFileSync(path.join(DATA_ROOT, d, f), 'utf8'))));
+  const rewards = JSON.parse(fs.readFileSync(path.join(DATA_ROOT, 'event-rewards.json'), 'utf8')).events;
+  assert.deepEqual(checkTicketOperators(structuredClone(rewards), operators), []);
 });

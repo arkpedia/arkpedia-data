@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stripRichText } from '../lib/gametext.mjs';
+import { COMPOSED } from '../content/cn-tables.mjs';
 
 function cropRange(tiles) {
   const minRow = Math.min(0, ...tiles.map(tile => tile.row));
@@ -115,7 +116,10 @@ function clientTables(root, directory) {
 
 export function syncModuleRanges(root = process.cwd()) {
   const en = clientTables(root, process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata/en/gamedata');
-  const cn = clientTables(root, process.env.ARKPEDIA_CN || '.cache/upstream/cn-resource');
+  // ARKPEDIA_CN, like COMPOSED, is the cn-resource root: its tables are under gamedata/, as every
+  // other stage reads them (cn-tables.mjs). Until 2026-12 this read cn-resource/excel/ and failed
+  // every night from its first run (2026-11-18), so no module range was ever refreshed.
+  const cn = clientTables(root, path.join(process.env.ARKPEDIA_CN || COMPOSED, 'gamedata'));
   const directory = path.join(root, 'data');
   const updates = [];
   for (const folder of fs.readdirSync(directory).filter(name => /^operators-[1-6]star$/.test(name))) {

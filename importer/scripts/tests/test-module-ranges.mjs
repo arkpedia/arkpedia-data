@@ -45,3 +45,28 @@ test('base redeployment grids attach to the talent rows that unlock them', () =>
   assert.deepEqual(record.talents[0].rows, [{ stage: 'Elite 1' }, { stage: 'Elite 2', redeploymentRange: grid }]);
   assert.equal(syncTalentRedeploymentRanges(record, character, ranges), false);
 });
+
+test('the stage reads the CN tables where upstream-cn composes them (cn-resource/gamedata/excel)', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { COMPOSED } = await import('../content/cn-tables.mjs');
+  const { syncModuleRanges } = await import('../sync/sync-module-ranges.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'module-ranges-'));
+  const saved = { en: process.env.ARKPEDIA_EN, cn: process.env.ARKPEDIA_CN };
+  delete process.env.ARKPEDIA_EN; delete process.env.ARKPEDIA_CN;
+  try {
+    const tables = { 'battle_equip_table.json': {}, 'character_table.json': {}, 'range_table.json': {} };
+    // The layouts the run actually has on disk: EN's checkout and cn-tables.mjs's composed CN tree.
+    for (const excel of ['.cache/upstream/en-gamedata/en/gamedata/excel', path.join(COMPOSED, 'gamedata', 'excel')]) {
+      fs.mkdirSync(path.join(root, excel), { recursive: true });
+      for (const [file, body] of Object.entries(tables)) fs.writeFileSync(path.join(root, excel, file), JSON.stringify(body));
+    }
+    fs.mkdirSync(path.join(root, 'data/operators-6star'), { recursive: true });
+    assert.deepEqual(syncModuleRanges(root), []);
+  } finally {
+    if (saved.en !== undefined) process.env.ARKPEDIA_EN = saved.en;
+    if (saved.cn !== undefined) process.env.ARKPEDIA_CN = saved.cn;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

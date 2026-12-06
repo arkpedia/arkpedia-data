@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import ssl
 import urllib.request
 import zipfile
@@ -47,6 +48,25 @@ def _ssl_context():
 
 
 SSL = _ssl_context()
+
+
+# Since the CN client of 2026-11-27 (res 26-11-27-15-06-12) most bundle names carry a content hash
+# before .ab: spritepack/ui_char_avatar_7.a43f82.ab, where it was spritepack/ui_char_avatar_7.ab.
+# The hashed name is the one the file list gives and the download URL takes; a reader that picks
+# bundles by kind matches the name without it, so the client-art stage stopped finding any avatar
+# bundle the day CN switched (and Global's readers would stop the same way if it does).
+_CONTENT_HASH = re.compile(r'\.[0-9a-f]{6}(?=\.ab$)')
+
+
+def stable_name(name: str) -> str:
+    """A bundle's name without the content hash the CN client puts before .ab."""
+    return _CONTENT_HASH.sub('', name)
+
+
+def bundle_url_name(name: str) -> str:
+    """The file a bundle is downloaded as, under <host>/assets/<version>/: hash kept. Only the
+    final .ab becomes .dat: a hash can begin with "ab" (ui_char_avatar_4.abbb80.ab)."""
+    return re.sub(r'\.ab$', '.dat', name.replace('/', '_')).replace('[', '%5B').replace(']', '%5D')
 
 
 def get(url: str, timeout: int = 120) -> bytes:
@@ -139,7 +159,7 @@ class Client:
 
     def bundle(self, name: str) -> bytes:
         """One bundle's bytes, out of the zip the server sends it in."""
-        url = f'{self.host}/assets/{self.version}/' + name.replace('/', '_').replace('.ab', '.dat').replace('[', '%5B').replace(']', '%5D')
+        url = f'{self.host}/assets/{self.version}/' + bundle_url_name(name)
         archive = zipfile.ZipFile(io.BytesIO(self.fetch(url)))
         return archive.read(archive.namelist()[0])
 
