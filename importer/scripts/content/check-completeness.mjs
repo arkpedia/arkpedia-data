@@ -10,7 +10,7 @@ import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { furnitureKey } from '../../lib/events/furnitureName.mjs';
 import { reviewKernelPool, STANDARD, KERNEL } from '../sync/kernel-pool.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
-import { validateSkinReleaseIntegrity } from '../../../scripts/skin-integrity.mjs';
+import { validateSkinReleaseIntegrity } from './skin-integrity.mjs';
 
 const safe = name => name.replace(/[\\/*?:"<>|]/g, '').trim();
 // A reward name that is a scrape's stand-in for a missing item, not the item.
