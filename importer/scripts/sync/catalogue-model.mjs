@@ -212,13 +212,22 @@ export function skinText(display) {
   return { code, description: text.slice(end.index + end[0].length).trim() || null };
 }
 const CN_RELEASE = /\[CN\]|\(CN\)/, CN_MARKER = /^\s*(?:\[CN\]|\(CN\))\s*/;
+const CC_OBTAIN_APPROACH = /危机合约|结晶圣所|Crystallization Sanctuary|Contingency Contract/i;
 /* The event an outfit shipped with: the one whose activity opened at the outfit's getTime
    on that server. Only rows from the wiki's Upcoming page carry an activityId (11 of 202
    events), so an activity is matched to its record by the day it opened, and by name when
-   two records open that day. Anything less certain keeps the existing label. */
-function releaseEvent(events, activity, time, global) {
+   two records open that day. Contingency Contract Battleplan seasons live in crisis_v2_table
+   rather than activity_table, so a CC/Crystallization Sanctuary outfit falls back to the
+   unique Contingency Contract event opening on that server day. Anything less certain keeps
+   the existing label. */
+function releaseEvent(events, activity, time, global, obtainApproach = null) {
   const opened = Object.values(activity?.basicInfo ?? {}).filter(a => time && a.startTime === time);
-  if (!opened.length) return null;
+  if (!opened.length) {
+    if (!time || !CC_OBTAIN_APPROACH.test(String(obtainApproach ?? ''))) return null;
+    const day = serverDay(time, global ? SERVER_TIME.en.offset : SERVER_TIME.cn.offset);
+    const ccSameDay = events.filter(e => /^Contingency Contract\b/i.test(e.name) && dayPart(e[global ? 'global' : 'cn']?.dateRange) === day);
+    return ccSameDay.length === 1 ? ccSameDay[0] : null;
+  }
   const byId = events.filter(e => opened.some(a => a.id === e.activityId));
   if (byId.length === 1) return byId[0];
   const day = serverDay(time, global ? SERVER_TIME.en.offset : SERVER_TIME.cn.offset);
@@ -237,6 +246,7 @@ const CN_OBTAIN_APPROACHES = [
   [/签到|登录/, () => 'Login Event'],
   [/集成战略/, () => 'Integrated Strategies'],
   [/凭证交易所/, () => 'Certificate Store'],
+  [/结晶圣所/, () => 'Crystallization Sanctuary'],
   [/危机合约/, () => 'Contingency Contract'],
   [/记录修复/, () => 'Record Restoration'],
   [/礼包|组合包/, () => 'Packs Store'],
@@ -316,7 +326,7 @@ export function reconcileSkins({ skins, operators, cn, en, events = [], eventRew
       continue;
     }
     const brand = brandOf(global ? en : cn, display.skinGroupId);
-    const event = releaseEvent(events, (global ? en : cn).activity, display.getTime, global);
+    const event = releaseEvent(events, (global ? en : cn).activity, display.getTime, global, display.obtainApproach);
     const text = skinText(display);
     // Art files are keyed by the name, so a difference of case or punctuation alone
     // ("Charm of The Tiles") is not worth a rename, new artwork and a stranded old file.

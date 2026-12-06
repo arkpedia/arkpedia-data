@@ -143,3 +143,91 @@ test('eventRewards outfit items heal existing CN skins wrongly stamped bare Outf
   assert.equal(byId.get('char_4178_alanna@race#3')?.howToObtain, 'Login Event (Day 6)');
   assert.equal(byId.get('char_4039_horn@epoque#59')?.howToObtain, 'Outfit Store ( 18 Originite Prime )');
 });
+
+test('Contingency Contract Battleplan reward skins resolve their CCB release event and survive refresh/promotion', () => {
+  const ccbBrands = {
+    ...brandList,
+    brand_wild: { brandCapitalName: 'Vitafield', groupList: [{ skinGroupId: 'ILLUST_WILD' }] },
+  };
+  const ccbOperators = [
+    ...operators,
+    { internalName: 'char_336_folivo', name: 'Scene', rarity: 5 },
+  ];
+  const ccbEvents = [
+    ...events,
+    {
+      name: 'Contingency Contract Obliteration',
+      cn: { dateRange: '2026/06/26–2026/07/10' },
+      global: { dateRange: '2026/12/10–2026/12/24' },
+    },
+  ];
+  const cn = {
+    activity: { basicInfo: {} },
+    skins: {
+      brandList: ccbBrands,
+      charSkins: {
+        'char_336_folivo@wild#11': {
+          charId: 'char_336_folivo',
+          isBuySkin: true,
+          displaySkin: {
+            skinName: '新地形',
+            skinGroupId: 'ILLUST_WILD',
+            getTime: 1782460800,
+            obtainApproach: '结晶圣所',
+            dialog: '生命之地[识荒者/Rewilder]系列经典款/新地形。说明。',
+          },
+        },
+      },
+    },
+  };
+  const enEmpty = { activity: { basicInfo: {} }, skins: { brandList: ccbBrands, charSkins: {} } };
+
+  // Brand-new CN CCB reward skin resolves its Contingency Contract event even without activity_table entry.
+  const fresh = reconcileSkins({ skins: [], operators: ccbOperators, cn, en: enEmpty, events: ccbEvents });
+  const freshScene = fresh.skins.find(s => s.skinId === 'char_336_folivo@wild#11');
+  assert.equal(freshScene?.release, '[CN] Contingency Contract Obliteration');
+  assert.equal(freshScene?.howToObtain, 'Crystallization Sanctuary');
+
+  // Reviewed CN record with explicit Crystal Contract Bounty price is preserved across CN refresh
+  // and cleanly promoted to Global when EN tables ship.
+  const reviewed = [{
+    skinId: 'char_336_folivo@wild#11',
+    name: 'Unseen Terrain',
+    model: 'Scene',
+    series: 'Vitafield',
+    release: '[CN] Contingency Contract Obliteration',
+    howToObtain: 'Crystallization Sanctuary ( 2000 Crystal Contract Bounty )',
+    sourceRegion: 'CN',
+    cnReleaseAt: 1782460800,
+    globalReleaseAt: null,
+  }];
+  const cnRefresh = reconcileSkins({ skins: reviewed, operators: ccbOperators, cn, en: enEmpty, events: ccbEvents });
+  const refreshedScene = cnRefresh.skins.find(s => s.skinId === 'char_336_folivo@wild#11');
+  assert.equal(refreshedScene?.release, '[CN] Contingency Contract Obliteration');
+  assert.equal(refreshedScene?.howToObtain, 'Crystallization Sanctuary ( 2000 Crystal Contract Bounty )');
+
+  const enLive = {
+    activity: { basicInfo: {} },
+    skins: {
+      brandList: ccbBrands,
+      charSkins: {
+        'char_336_folivo@wild#11': {
+          charId: 'char_336_folivo',
+          isBuySkin: true,
+          displaySkin: {
+            skinName: 'Unseen Terrain',
+            skinGroupId: 'ILLUST_WILD',
+            getTime: 1796918400,
+            obtainApproach: 'Crystallization Sanctuary',
+            dialog: 'Vitafield [Rewilder] Classics/Unseen Terrain. Description.',
+          },
+        },
+      },
+    },
+  };
+  const promoted = reconcileSkins({ skins: reviewed, operators: ccbOperators, cn, en: enLive, events: ccbEvents });
+  const promotedScene = promoted.skins.find(s => s.skinId === 'char_336_folivo@wild#11');
+  assert.equal(promotedScene?.sourceRegion, 'Global');
+  assert.equal(promotedScene?.release, 'Contingency Contract Obliteration');
+  assert.equal(promotedScene?.howToObtain, 'Crystallization Sanctuary ( 2000 Crystal Contract Bounty )');
+});
