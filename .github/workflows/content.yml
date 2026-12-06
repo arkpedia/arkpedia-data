@@ -51,6 +51,7 @@ jobs:
           fi
       - run: node scripts/validate-release.mjs
       - run: node --test scripts/sync-editorial.test.mjs
+      - run: if [ -f scripts/skin-integrity.test.mjs ]; then node --test scripts/skin-integrity.test.mjs; fi
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: ${{ runner.temp }}/arkpedia-asset-publisher
       - run: node --test "$RUNNER_TEMP/arkpedia-asset-publisher/native-assets.test.mjs" "$RUNNER_TEMP/arkpedia-asset-publisher/unified-assets.test.mjs" "$RUNNER_TEMP/arkpedia-asset-publisher/media-reuse.test.mjs" "$RUNNER_TEMP/event-media-tools/event-media-pin.test.mjs"
