@@ -10,6 +10,7 @@ import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { furnitureKey } from '../../lib/events/furnitureName.mjs';
 import { reviewKernelPool, STANDARD, KERNEL } from '../sync/kernel-pool.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
+import { validateSkinReleaseIntegrity } from '../../../scripts/skin-integrity.mjs';
 
 const safe = name => name.replace(/[\\/*?:"<>|]/g, '').trim();
 // A reward name that is a scrape's stand-in for a missing item, not the item.
@@ -231,6 +232,7 @@ export function reviewCompleteness({ inventory, operators, skins, banners, event
     else skinIds.add(skin.skinId);
     if (skin.skinId && !names.has(skin.model)) hold(`skin:${skin.skinId}`, 'published-partial', `Outfit operator missing: ${skin.model} / ${skin.name}`);
   }
+  errors.push(...validateSkinReleaseIntegrity({ skins, events, eventStores }));
   for (const skin of inventory.skins) {
     if (!skinIds.has(skin.id)) hold(`skin:${skin.id}`, 'omitted-new', `CN outfit missing: ${skin.id} (${skin.name})`);
   }

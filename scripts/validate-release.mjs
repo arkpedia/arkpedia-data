@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pageFilePath } from './page-paths.mjs';
+import { validateSkinReleaseIntegrity } from './skin-integrity.mjs';
 const root = path.resolve(process.argv[2] || '.');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const check = (value, message) => { if (!value) throw new Error(message); };
@@ -80,6 +81,9 @@ const actual = walk(path.join(root, 'release')).map(file => path.relative(path.j
 check(actual.length === expected.size && actual.every(file => expected.has(file)), 'Release contains unindexed files');
 const untimestamped = [];
 const sources = {};
+let skinsSource = null;
+const eventsSource = [];
+let eventStoresSource = null;
 for (const file of walk(path.join(root, 'source')).sort()) {
   const name = path.relative(path.join(root, 'source'), file);
   // Song lyrics are authored by hand in LRC, the format a lyric editor writes and
@@ -100,8 +104,15 @@ for (const file of walk(path.join(root, 'source')).sort()) {
   } else {
     const record = JSON.parse(bytes);
     if (/^data\/operators-\dstar\/[^/]+\.json$/.test(name)) checkOperator(name, record);
+    else if (name === 'data/skins.json') skinsSource = record;
+    else if (/^data\/events\/events_\d+\.json$/.test(name) && Array.isArray(record)) eventsSource.push(...record);
+    else if (name === 'data/event-stores.json') eventStoresSource = record;
   }
   sources[name] = sha(bytes);
+}
+if (skinsSource) {
+  const skinIntegrityErrors = validateSkinReleaseIntegrity({ skins: skinsSource, events: eventsSource, eventStores: eventStoresSource });
+  check(skinIntegrityErrors.length === 0, `Skin release integrity failed:\n- ${skinIntegrityErrors.join('\n- ')}`);
 }
 check(JSON.stringify(sources) === JSON.stringify(m.sourceHashes), 'Source records changed without regenerating the release');
 check(sha(JSON.stringify({ schema: 2, generator: m.generator, sourceHashes: sources })) === m.release, 'Release input fingerprint mismatch');

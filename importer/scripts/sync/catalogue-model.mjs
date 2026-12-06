@@ -6,6 +6,7 @@ import { cnDays, daysOverlap, windowDays, sameAnnouncedBanner } from '../build/c
 import { serverDay } from '../lib/server-day.mjs';
 import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { savedGlobalBannerNotice } from './global-client-banners.mjs';
+import { isNonEventReleaseLabel } from '../../../scripts/skin-integrity.mjs';
 const list = x => Array.isArray(x) ? x : [];
 const stableOrder = (previous, next) => [...list(previous).filter(n => next.includes(n)), ...next.filter(n => !list(previous).includes(n))];
 const CLASSES = { WARRIOR: 'Guard', SNIPER: 'Sniper', TANK: 'Defender', MEDIC: 'Medic', SUPPORT: 'Supporter', CASTER: 'Caster', SPECIAL: 'Specialist', PIONEER: 'Vanguard' };
@@ -212,20 +213,51 @@ export function skinText(display) {
   return { code, description: text.slice(end.index + end[0].length).trim() || null };
 }
 const CN_RELEASE = /\[CN\]|\(CN\)/, CN_MARKER = /^\s*(?:\[CN\]|\(CN\))\s*/;
-/* The event an outfit shipped with: the one whose activity opened at the outfit's getTime
-   on that server. Only rows from the wiki's Upcoming page carry an activityId (11 of 202
-   events), so an activity is matched to its record by the day it opened, and by name when
-   two records open that day. Anything less certain keeps the existing label. */
-function releaseEvent(events, activity, time, global) {
-  const opened = Object.values(activity?.basicInfo ?? {}).filter(a => time && a.startTime === time);
+const CC_OBTAIN_APPROACH = /危机合约|结晶圣所|Crystallization Sanctuary|Contingency Contract/i;
+/* The event an outfit shipped with: for Contingency Contract / Crystallization Sanctuary
+   outfits, match the unique Contingency Contract event opening on that server day FIRST
+   (Contingency Contract Battleplan seasons live in crisis_v2_table rather than activity_table,
+   and a CC season can share an opening day with an unrelated activity_table entry, so a CC
+   skin must never be hijacked by or fall through to a non-CC activity). For all other outfits,
+   match the activity that opened at the outfit's getTime on that server: by activityId when
+   present, else by the day it opened, and by name when two records open that day. Anything
+   less certain keeps the existing label. */
+function releaseEvent(events, activity, time, global, obtainApproach = null) {
+  if (!time) return null;
+  const day = serverDay(time, global ? SERVER_TIME.en.offset : SERVER_TIME.cn.offset);
+  if (CC_OBTAIN_APPROACH.test(String(obtainApproach ?? ''))) {
+    const ccSameDay = events.filter(e => /^Contingency Contract\b/i.test(unprefixed(e.name)) && dayPart(e[global ? 'global' : 'cn']?.dateRange) === day);
+    return ccSameDay.length === 1 ? ccSameDay[0] : null;
+  }
+  const opened = Object.values(activity?.basicInfo ?? {}).filter(a => a.startTime === time);
   if (!opened.length) return null;
   const byId = events.filter(e => opened.some(a => a.id === e.activityId));
   if (byId.length === 1) return byId[0];
-  const day = serverDay(time, global ? SERVER_TIME.en.offset : SERVER_TIME.cn.offset);
   const sameDay = events.filter(e => dayPart(e[global ? 'global' : 'cn']?.dateRange) === day);
   if (sameDay.length <= 1) return sameDay[0] ?? null;
   const named = sameDay.filter(e => opened.some(a => fold(a.name) === fold(e.name)));
   return named.length === 1 ? named[0] : null;
+}
+
+/* Extract the Crystallization Sanctuary bounty cost for a CCB reward skin from the matching
+   CC event's rewards store (events_*.json), e.g. "Crystallization Sanctuary ( 2000 Crystal Contract Bounty )".
+   Matches by skinId or folded skin name first, or falls back to the unique skin item in that
+   CC event's Crystallization Sanctuary store (so a fresh CN skin with a Chinese display name
+   still picks up its English-named event store entry). */
+function sanctuaryRewardCost(event, skinId = null, skinName = null) {
+  const blocks = Array.isArray(event?.rewards) ? event.rewards : (event?.rewards ? [event.rewards] : []);
+  const sanctuaryBlocks = blocks.filter(block => /Crystallization Sanctuary|结晶圣所/i.test(String(block?.name ?? '')));
+  const skinItems = sanctuaryBlocks.flatMap(block =>
+    list(block?.items)
+      .filter(item => item?.type === 'skin' && Number.isFinite(item?.price) && item.price > 0)
+      .map(item => ({ item, currency: String(block.currency ?? '').trim() || 'Crystal Contract Bounty' })),
+  );
+  if (!skinItems.length) return null;
+  const exact = skinItems.find(({ item }) =>
+    (skinId && item.id === skinId) || (skinName && fold(item.name) === fold(skinName)),
+  );
+  const chosen = exact ?? (skinItems.length === 1 ? skinItems[0] : null);
+  return chosen ? `Crystallization Sanctuary ( ${chosen.item.price} ${chosen.currency} )` : null;
 }
 
 /* Map a CN skin's displaySkin.obtainApproach to an English obtainment label.
@@ -237,6 +269,7 @@ const CN_OBTAIN_APPROACHES = [
   [/签到|登录/, () => 'Login Event'],
   [/集成战略/, () => 'Integrated Strategies'],
   [/凭证交易所/, () => 'Certificate Store'],
+  [/结晶圣所/, () => 'Crystallization Sanctuary'],
   [/危机合约/, () => 'Contingency Contract'],
   [/记录修复/, () => 'Record Restoration'],
   [/礼包|组合包/, () => 'Packs Store'],
@@ -273,11 +306,16 @@ function rewardHowToObtain(source) {
   if (source.groupKind === 'milestones' && /Vector Breakthrough/i.test(source.eventName)) return 'Event reward (Vector Breakthrough)';
   return 'Event reward';
 }
-export function deriveSkinHowToObtain({ display, global, event, rewardSource }) {
+export function deriveSkinHowToObtain({ display, global, event, rewardSource, skinId = null, skinName = null }) {
   const fromReward = rewardHowToObtain(rewardSource);
   if (fromReward) return fromReward;
-  if (global) return String(display?.obtainApproach ?? '').trim() || null;
-  return cnObtainApproach(display?.obtainApproach, event);
+  const approach = global
+    ? String(display?.obtainApproach ?? '').trim() || null
+    : cnObtainApproach(display?.obtainApproach, event);
+  if (approach === 'Crystallization Sanctuary') {
+    return sanctuaryRewardCost(event, skinId, skinName ?? display?.skinName) ?? approach;
+  }
+  return approach;
 }
 
 export function reconcileSkins({ skins, operators, cn, en, events = [], eventRewards = null }) {
@@ -309,6 +347,19 @@ export function reconcileSkins({ skins, operators, cn, en, events = [], eventRew
       const metadata = { sourceRegion: global ? 'Global' : 'CN', cnReleaseAt: source.displaySkin.getTime || null,
         globalReleaseAt: global ? display.getTime || null : null };
       if (skin.howToObtain === 'Outfit Store' && rewardSource) metadata.howToObtain = rewardHowToObtain(rewardSource);
+      const ccApproach = display.obtainApproach || (skin.howToObtain === 'Crystallization Sanctuary' ? skin.howToObtain : null);
+      if (CC_OBTAIN_APPROACH.test(String(ccApproach ?? ''))) {
+        const ccEvent = releaseEvent(events, (global ? en : cn).activity, display.getTime, global, ccApproach);
+        if (ccEvent) {
+          if (!skin.release || isNonEventReleaseLabel(skin.release)) {
+            metadata.release = `${global ? '' : '[CN] '}${ccEvent.name.replace(/^\[[^\]]*\]\s*/, '')}`;
+          }
+          if (skin.howToObtain === 'Crystallization Sanctuary') {
+            const priced = sanctuaryRewardCost(ccEvent, id, skin.name);
+            if (priced) metadata.howToObtain = priced;
+          }
+        }
+      }
       if (Object.entries(metadata).some(([key, value]) => skin[key] !== value)) {
         Object.assign(skin, metadata);
         changes.push(id);
@@ -316,21 +367,25 @@ export function reconcileSkins({ skins, operators, cn, en, events = [], eventRew
       continue;
     }
     const brand = brandOf(global ? en : cn, display.skinGroupId);
-    const event = releaseEvent(events, (global ? en : cn).activity, display.getTime, global);
+    const event = releaseEvent(events, (global ? en : cn).activity, display.getTime, global, display.obtainApproach);
     const text = skinText(display);
     // Art files are keyed by the name, so a difference of case or punctuation alone
     // ("Charm of The Tiles") is not worth a rename, new artwork and a stranded old file.
     const name = skin && fold(skin.name) === fold(display.skinName) ? skin.name : display.skinName;
     const oldKey = skin ? `${skin.model} / ${skin.name}` : null;
-    const preservedObtain = skin?.howToObtain && !(skin.howToObtain === 'Outfit Store' && rewardSource) ? skin.howToObtain : null;
+    const derivedObtain = deriveSkinHowToObtain({ display, global, event, rewardSource, skinId: id, skinName: name });
+    const upgradeSanctuary = skin?.howToObtain === 'Crystallization Sanctuary' && derivedObtain && derivedObtain !== 'Crystallization Sanctuary';
+    const preservedObtain = skin?.howToObtain && !(skin.howToObtain === 'Outfit Store' && rewardSource) && !upgradeSanctuary ? skin.howToObtain : null;
+    const fallbackRelease = skin?.release && !isNonEventReleaseLabel(skin.release)
+      ? (global ? skin.release.replace(CN_MARKER, '') : skin.release)
+      : null;
     skin = { ...skin, skinId: id, name, model: op.name, series: skinSeries(brand, display),
       // A CN code stays until Global replaces it; the EN table's own code line, or none.
       seriesImage: skin?.seriesImage ?? null, code: global || isNew ? text.code : skin?.code ?? null, illustrator: display.drawerList?.join(' / ') || null,
       description: text.description,
       // Global labels name the event alone ("People, A People"), CN ones add the marker.
-      release: event ? `${global ? '' : '[CN] '}${event.name.replace(/^\[[^\]]*\]\s*/, '')}`
-        : (global ? skin?.release?.replace(CN_MARKER, '') : skin?.release) ?? null,
-      howToObtain: preservedObtain || deriveSkinHowToObtain({ display, global, event, rewardSource }),
+      release: event ? `${global ? '' : '[CN] '}${event.name.replace(/^\[[^\]]*\]\s*/, '')}` : fallbackRelease,
+      howToObtain: preservedObtain || derivedObtain,
       image: `/${rarityWord(op.rarity)}-star-skins/${safeName(op.name)} - ${safeName(name)}.webp`,
       sourceRegion: global ? 'Global' : 'CN', cnReleaseAt: source.displaySkin.getTime || null,
       globalReleaseAt: global ? display.getTime || null : null,
