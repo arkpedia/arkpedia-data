@@ -1,3 +1,6 @@
+import { SERVER_TIME } from '../../lib/time/servers.mjs';
+import { serverDay } from '../lib/server-day.mjs';
+
 /**
  * Source integrity checks linking outfits in data/skins.json with their
  * release events in data/events/events_*.json and data/event-stores.json.
@@ -38,11 +41,7 @@ export const isNonEventReleaseLabel = release => {
 
 const dayPart = text => /\d{4}\/\d{2}\/\d{2}/.exec(String(text ?? ''))?.[0] ?? null;
 
-const serverDay = (seconds, offsetHours) => {
-  if (!Number.isFinite(seconds)) return null;
-  const date = new Date((seconds + offsetHours * 3600) * 1000);
-  return `${date.getUTCFullYear()}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${String(date.getUTCDate()).padStart(2, '0')}`;
-};
+const releaseServerDay = (seconds, offset) => (Number.isFinite(seconds) ? serverDay(seconds, offset) : null);
 
 const skinLabel = skin => {
   const id = skin?.skinId || 'unknown-skin';
@@ -90,8 +89,8 @@ export function validateSkinReleaseIntegrity({ skins = [], events = [], eventSto
   //    (specifically the CC event opening on its CN or Global debut day when present).
   for (const skin of skinList) {
     if (!/Crystallization Sanctuary|结晶圣所/i.test(String(skin?.howToObtain ?? ''))) continue;
-    const skCn = serverDay(skin?.cnReleaseAt, 8);
-    const skGl = serverDay(skin?.globalReleaseAt, -7);
+    const skCn = releaseServerDay(skin?.cnReleaseAt, SERVER_TIME.cn.offset);
+    const skGl = releaseServerDay(skin?.globalReleaseAt, SERVER_TIME.en.offset);
     const cnMatches = skCn ? ccEvents.filter(event => dayPart(event?.cn?.dateRange) === skCn) : [];
     const glMatches = skGl ? ccEvents.filter(event => dayPart(event?.global?.dateRange) === skGl) : [];
     const expectedCc = cnMatches.length === 1 ? cnMatches[0] : (glMatches.length === 1 ? glMatches[0] : null);
@@ -134,8 +133,8 @@ export function validateSkinReleaseIntegrity({ skins = [], events = [], eventSto
         }
         if (!skin) continue;
 
-        const skCn = serverDay(skin.cnReleaseAt, 8);
-        const skGl = serverDay(skin.globalReleaseAt, -7);
+        const skCn = releaseServerDay(skin.cnReleaseAt, SERVER_TIME.cn.offset);
+        const skGl = releaseServerDay(skin.globalReleaseAt, SERVER_TIME.en.offset);
         const debutByDate = Boolean((evCn && skCn && evCn === skCn) || (evGl && skGl && evGl === skGl));
         const missingRelease = !String(skin.release ?? '').trim();
         if (!debutByDate && !missingRelease) continue;
