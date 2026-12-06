@@ -41,6 +41,7 @@
  */
 import { buildAliasMap } from '../../lib/operators/operatorAliases.ts';
 import { lineupNameLookup } from './catalogue-model.mjs';
+import { transliterate } from '../lib/name-fold.mjs';
 
 export const REGISTRY_FILE = 'data/guide-creators.json';
 export const STATE_FILE = 'data/guide-videos-state.json';
@@ -133,9 +134,9 @@ export function checkGuideState(value) {
 
 /* ---- Matching ---- */
 
-// What NFKD leaves composed, written the way titles spell the name without it ("Mlynar").
-const TRANSLIT = { ł: 'l', Ł: 'L', ø: 'o', Ø: 'O', æ: 'ae', Æ: 'Ae', œ: 'oe', Œ: 'Oe', ð: 'd', Ð: 'D', þ: 'th', Þ: 'Th', ß: 'ss', đ: 'd', Đ: 'D', ı: 'i' };
-const translit = text => text.replace(/[łŁøØæÆœŒðÐþÞßđĐı]/g, ch => TRANSLIT[ch]);
+// What NFKD leaves composed, written the way titles spell the name without it ("Mlynar"): the
+// table every operator-name matcher shares (scripts/lib/name-fold.mjs).
+const translit = text => transliterate(text);
 // Scripts without spaces between words: matched by substring (hanMatches), not as words.
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 const HAN_NAME = /^[\p{Script=Han}·・]{2,}$/u;

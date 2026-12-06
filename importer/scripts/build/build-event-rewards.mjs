@@ -68,6 +68,8 @@ import { applyEventMail, isEventMailSection } from './event-mail.mjs';
 import { readCnNews } from '../sync/sync-cn-news.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
 import { readOfficialBulletins } from '../sync/sync-official-bulletins.mjs';
+import { beginStage } from '../lib/quarantine.mjs';
+import { foldName } from '../lib/name-fold.mjs';
 import { boardBannerItems, boardEventItems, pagePicture } from '../sync/regional-board.mjs';
 
 const LOGIN_TYPES = new Set(['CHECKIN_ONLY', 'CHECKIN_ALL_PLAYER', 'CHECKIN_VS']);
@@ -676,6 +678,44 @@ export function localizeRewardOperators(rewards, operators) {
   return rewards;
 }
 
+/** A ticket's operator, matched as every operator-name matcher matches (foldName: "Mlynar" is
+ *  Młynar) and written back as the record's own name, which the event page (pages/events/[slug].tsx,
+ *  which stops the release build on a name no record answers) always finds. */
+const ticketOperatorKey = foldName;
+
+/** Every selector ticket's operators, held to the operator records before they are published. A
+ *  name a record answers becomes that record's own name; a ticket naming anyone no record answers
+ *  is left out of the event and reported (holds: a quarantine stage), so one misread post costs one
+ *  ticket instead of the release (2026-12-05: news 299's "one of the following 6-star Operators:
+ *  [SilverAsh]"). Returns the tickets left out, as [event, ticket, names]. */
+export function checkTicketOperators(rewards, operators, holds = null) {
+  const byKey = new Map();
+  for (const op of operators) {
+    for (const name of [op.name, ...(op.aliases ?? [])]) if (name && !byKey.has(ticketOperatorKey(name))) byKey.set(ticketOperatorKey(name), op.name);
+  }
+  const dropped = [];
+  for (const [event, entry] of Object.entries(rewards)) {
+    for (const group of entry.groups ?? []) {
+      for (const [ticket, details] of Object.entries(group.tickets ?? {})) {
+        const names = Array.isArray(details?.operators) ? details.operators : [];
+        const unknown = names.filter(name => !byKey.has(ticketOperatorKey(name)));
+        if (!names.length || unknown.length) {
+          delete group.tickets[ticket];
+          dropped.push([event, ticket, unknown]);
+          holds?.add({ key: `ticket:${event}:${ticket}`, action: 'published-partial', ...(details?.source ? { sourceRef: details.source } : {}),
+            reason: names.length
+              ? `${event}: the selector "${ticket}" names ${unknown.map(name => JSON.stringify(name)).join(', ')}, which no operator record matches, so the event page shows it without its operator list.`
+              : `${event}: the selector "${ticket}" lists no operators, so the event page shows it without them.` });
+          continue;
+        }
+        details.operators = names.map(name => byKey.get(ticketOperatorKey(name)));
+      }
+      if (group.tickets && !Object.keys(group.tickets).length) delete group.tickets;
+    }
+  }
+  return dropped;
+}
+
 async function main() {
   const root = process.cwd();
   // Each table read once, for the build and the two store helpers alike.
@@ -749,12 +789,17 @@ async function main() {
   }
   buildEventMail(rewards, events, posts, cnPosts, en, cn, operators);
   localizeRewardOperators(rewards, operators);
+  const holds = beginStage(root, 'event-rewards');
+  for (const [event, ticket, names] of checkTicketOperators(rewards, operators, holds)) {
+    console.warn(`event-rewards: ${event}: selector "${ticket}" left out (unmatched: ${names.join(', ') || 'no operators'})`);
+  }
   const storeNames = storeNameTranslations(events, cn, en);
   const storeFurniture = storeFurnitureNames(events, cn, en);
   const out = { storeFurniture, about: 'Rewards the game tables and official announcements list for each event beyond its store: the Global tables, the CN ones for an event Global has not had yet, and a rerun its original run\'s until its own appear (scripts/build/build-event-rewards.mjs). Generated every refresh: do not edit.', storeNames, events: rewards };
   const text = `${JSON.stringify(out, null, 1)}\n`;
   assertEventRewards(rewards, text);
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
+  holds.commit();
   console.log(`Event rewards: ${Object.keys(rewards).length} events, ${Object.values(rewards).reduce((n, e) => n + e.groups.length, 0)} groups.`);
 }
 

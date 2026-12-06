@@ -221,12 +221,20 @@ export function parseLoginDays(section) {
   return complete ? daily : [];
 }
 
-/** Split an English comma/slash/conjunction-separated operator list into canonical names. */
-function splitOperatorList(text) {
+/** Split an English comma/slash/conjunction-separated operator list into names. A lead-in goes
+ *  first: "one of the following 6-star Operators: [SilverAsh], [Exusiai]" (news 299) once came out
+ *  as an operator called "one of the following 6-star Operators: [SilverAsh]", and the event page
+ *  build stopped on it. No operator name holds a colon, so text up to the last one is a lead-in.
+ *  Then each name loses the brackets or parentheses the post put round it ("[Exusiai]",
+ *  "(Ch'en", "Blemishine)"). build-event-rewards.mjs (checkTicketOperators) still holds back a
+ *  ticket naming anyone no operator record matches. */
+export function splitOperatorList(text) {
   return String(text ?? '')
     .replace(/\.\s*$/, '')
+    .replace(/^[^:]*:\s*/, '')
+    .replace(/^\s*(?:any\s+)?one\s+of\s+(?:the\s+following\s+)?(?:(?:[\w★-]+\s+)?operators?\s+)?/i, '')
     .split(/\s*,\s*(?:and|or)\s+|\s*[,/]\s*|\s+(?:and|or)\s+/i)
-    .map(name => name.trim())
+    .map(name => name.replace(/^[\s[(（【]+|[\s\])）】.]+$/g, '').trim())
     .filter(Boolean);
 }
 

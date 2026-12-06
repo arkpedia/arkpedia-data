@@ -105,14 +105,18 @@ def main() -> int:
     listing = json.loads(get(f'{CDN}/assets/{version}/hot_update_list.json'))['abInfos']
     ids = theme_ids()
     themes, failed, fetched = dict(previous.get('themes', {})), [], 0
+    matched = 0
     for info in listing:
-        match = THEME_BUNDLE.fullmatch(info['name'])
+        # By its stable name: a client that hashes bundle names (CN since 2026-11-27) keeps the hash
+        # in the download URL only.
+        match = THEME_BUNDLE.fullmatch(_client_bundles.stable_name(info['name']))
         if not match:
             continue
+        matched += 1
         name = match.group(1)
         if themes.get(ids.get(name, name), {}).get('md5') == info['md5']:
             continue
-        url = f'{CDN}/assets/{version}/' + info['name'].replace('/', '_').replace('.ab', '.dat').replace('[', '%5B').replace(']', '%5D')
+        url = f'{CDN}/assets/{version}/' + _client_bundles.bundle_url_name(info['name'])
         try:
             archive = zipfile.ZipFile(io.BytesIO(get(url)))
             style = read_style(archive.read(archive.namelist()[0]))
@@ -122,6 +126,10 @@ def main() -> int:
         theme = style.pop('skinId') or ids.get(name, name)
         themes[theme] = {'md5': info['md5'], **style}
         fetched += 1
+    if not matched:
+        # Yesterday's colours would otherwise stand without a word while no bundle is ever read again.
+        print('import-namecard-styles: the client lists no namecard theme bundles: their names have probably changed.', file=sys.stderr)
+        return 1
     if not themes:
         print('import-namecard-styles: no theme could be read.', *failed, sep='\n  ', file=sys.stderr)
         return 1

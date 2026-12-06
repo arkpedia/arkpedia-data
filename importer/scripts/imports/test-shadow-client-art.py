@@ -132,6 +132,33 @@ class ShadowTest(unittest.TestCase):
         self.assertEqual((client.downloads, self.mirror_reads), ([], ['skill/skill_icon_skchr_amiya_1.png']))
         self.assertEqual(summary['skill'], {'same': 1, 'differs': 0, 'no-official': 0, 'pending': 0})
 
+    def test_hashed_bundle_names_are_read_and_a_patch_renaming_them_downloads_once(self):
+        # The CN client of 2026-11-27 put a content hash before .ab; the stage found no avatar
+        # bundle from then on ("lists no avatar bundles"), every night.
+        self.packs = {'spritepack/ui_char_avatar_0.a43f82.ab': self.packs['spritepack/ui_char_avatar_0.ab'],
+                      'spritepack/skill_icons_0.fe5b43.ab': self.packs['spritepack/skill_icons_0.ab']}
+        self.md5s = {name: 'a' for name in self.packs}
+        (entries, summary, downloaded, compared), client = self.run_once()
+        self.assertEqual(sorted(client.downloads), sorted(self.packs))
+        self.assertEqual(summary['avatar']['same'], 1)
+        # The next patch changes the hash and the md5: the renamed bundle is read, the old name dropped.
+        self.packs = {'spritepack/ui_char_avatar_0.0b1c2d.ab': self.packs['spritepack/ui_char_avatar_0.a43f82.ab'],
+                      'spritepack/skill_icons_0.fe5b43.ab': self.packs['spritepack/skill_icons_0.fe5b43.ab']}
+        self.md5s = {'spritepack/ui_char_avatar_0.0b1c2d.ab': 'b', 'spritepack/skill_icons_0.fe5b43.ab': 'a'}
+        (entries, summary, downloaded, compared), client = self.run_once()
+        self.assertEqual(client.downloads, ['spritepack/ui_char_avatar_0.0b1c2d.ab'])
+        self.assertEqual(sorted(json.loads(shadow.STATE.read_text())['bundles']), sorted(self.md5s))
+
+    def test_stable_name_strips_only_the_content_hash(self):
+        stable = shadow.client_bundles.stable_name
+        self.assertEqual(stable('spritepack/ui_char_avatar_7.a43f82.ab'), 'spritepack/ui_char_avatar_7.ab')
+        self.assertEqual(stable('ui/medal/[uc]groupframe.ab'), 'ui/medal/[uc]groupframe.ab')
+        self.assertEqual(stable('chararts/char_009_12fce.ab'), 'chararts/char_009_12fce.ab')
+        self.assertEqual(shadow.client_bundles.bundle_url_name('spritepack/ui_char_avatar_7.a43f82.ab'), 'spritepack_ui_char_avatar_7.a43f82.dat')
+        # A hash that begins with "ab": only the final .ab is the extension (404 on 2026-12-06).
+        self.assertEqual(shadow.client_bundles.bundle_url_name('spritepack/ui_char_avatar_4.abbb80.ab'), 'spritepack_ui_char_avatar_4.abbb80.dat')
+        self.assertEqual(shadow.client_bundles.bundle_url_name('ui/medal/[uc]groupframe.ab'), 'ui_medal_%5Buc%5Dgroupframe.dat')
+
     def test_file_names_follow_the_catalogue(self):
         self.assertEqual(shadow.safe_name('W: "Who?" <1>'), 'W Who 1')
         catalogue = (Path(__file__).resolve().parents[1] / 'sync' / 'catalogue-model.mjs').read_text()

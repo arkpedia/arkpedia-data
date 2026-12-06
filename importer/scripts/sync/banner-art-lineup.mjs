@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { pinnedRef } from '../content/pin-upstream.mjs';
+import { transliterate } from '../lib/name-fold.mjs';
 
 export const ART_REPOSITORY = 'ArknightsAssets/ArknightsAssets2';
 export const ACCEPT_DISTANCE = 0.2;
@@ -132,7 +133,7 @@ export function ocrImage(line, { border = 10, scale = 3 } = {}) {
   return PNG.sync.write(png, { colorType: 0, inputColorType: 0, inputHasAlpha: false });
 }
 
-const normalize = (text) => text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const normalize = (text) => transliterate(text).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function editDistance(a, b) {
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);

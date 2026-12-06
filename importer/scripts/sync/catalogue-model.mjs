@@ -7,6 +7,7 @@ import { serverDay } from '../lib/server-day.mjs';
 import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { savedGlobalBannerNotice } from './global-client-banners.mjs';
 import { isNonEventReleaseLabel } from '../content/skin-integrity.mjs';
+import { transliterate } from '../lib/name-fold.mjs';
 const list = x => Array.isArray(x) ? x : [];
 const stableOrder = (previous, next) => [...list(previous).filter(n => next.includes(n)), ...next.filter(n => !list(previous).includes(n))];
 const CLASSES = { WARRIOR: 'Guard', SNIPER: 'Sniper', TANK: 'Defender', MEDIC: 'Medic', SUPPORT: 'Supporter', CASTER: 'Caster', SPECIAL: 'Specialist', PIONEER: 'Vanguard' };
@@ -44,10 +45,10 @@ export const windowFor = (start, end, source, previous) => {
   const window = { startAt: new Date(start * 1000).toISOString(), endAt: new Date((end + (end % 60 === 59 ? 1 : 0)) * 1000).toISOString(), timingSource: source };
   return previous?.timingSource && previous.startAt === window.startAt && previous.endAt === window.endAt ? { ...window, timingSource: previous.timingSource } : window;
 };
-export const fold = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').replace(/\[[^\]]*\]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+export const fold = value => transliterate(value).normalize('NFKD').replace(/\p{M}/gu, '').replace(/\[[^\]]*\]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 /* The words of a name, folded like fold() and sorted, so 'Misumi Uika' and 'Uika Misumi'
    (or 'Uika-Misumi') are one key. */
-const wordsKey = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').replace(/\[[^\]]*\]/g, '')
+const wordsKey = value => transliterate(value).normalize('NFKD').replace(/\p{M}/gu, '').replace(/\[[^\]]*\]/g, '')
   .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
 /**
  * The operator record a wiki lineup names: `entries` pairs every name and alias a record

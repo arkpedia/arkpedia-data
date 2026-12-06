@@ -79,14 +79,17 @@ def main():
     version = json.loads(client.get(f'{client.CDN}/version'))['resVersion']
     listing = json.loads(client.get(f'{client.CDN}/assets/{version}/hot_update_list.json'))['abInfos']
     bundles = dict(previous.get('bundles', {}))
-    wanted = [info for info in listing if info['name'] == 'ui/medal/[uc]groupframe.ab' or re.fullmatch(r'spritepack/ui_medal_icons_\d+\.ab', info['name'])]
-    if not wanted or not any(info['name'] == 'ui/medal/[uc]groupframe.ab' for info in wanted):
+    # By stable name: a client that hashes bundle names (CN since 2026-11-27) keeps the hash in the
+    # download URL only (client_bundles.stable_name).
+    stable = client._client_bundles.stable_name
+    wanted = [info for info in listing if stable(info['name']) == 'ui/medal/[uc]groupframe.ab' or re.fullmatch(r'spritepack/ui_medal_icons_\d+\.ab', stable(info['name']))]
+    if not wanted or not any(stable(info['name']) == 'ui/medal/[uc]groupframe.ab' for info in wanted):
         raise ValueError('Global client no longer lists the medal set bundle')
     fetched = 0
     for info in wanted:
         if bundles.get(info['name'], {}).get('md5') == info['md5']:
             continue
-        url = f'{client.CDN}/assets/{version}/' + info['name'].replace('/', '_').replace('.ab', '.dat').replace('[', '%5B').replace(']', '%5D')
+        url = f'{client.CDN}/assets/{version}/' + client._client_bundles.bundle_url_name(info['name'])
         rows = read_bundle(client.get(url))
         field, values = ('layouts', extract_layouts(rows)) if info['name'].startswith('ui/') else ('sizes', extract_sizes(rows))
         bundles[info['name']] = {'md5': info['md5'], field: values}
