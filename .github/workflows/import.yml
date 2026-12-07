@@ -1,4 +1,6 @@
 name: Import game records
+# A run of chosen stages names them, so the admin's refresh button finds the run it started.
+run-name: "${{ inputs.stages && format('Import stages: {0}', inputs.stages) || 'Import game records' }}"
 
 # The nightly import (importer/, docs/importer.md): every refresh step that reads no site code,
 # moved here from the application's Prepare content release. It writes source/ only, to the
@@ -24,6 +26,14 @@ on:
         description: 'Why this import runs: patch (compiled by the application at once), or blank'
         required: false
         type: string
+      # Set by the admin's story map refresh (arkpedia-app pages/api/dashboard/story-map-refresh.ts):
+      # only these stages run, with staged-art and completeness (run-stage.mjs stageSelection),
+      # every other record stays as last published, and the imports commit is compiled at once.
+      # A name the refresh does not declare fails the run before any stage. Blank: every stage.
+      stages:
+        description: 'Run only these import stages (comma-separated, e.g. story-map); blank runs every stage'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -44,6 +54,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
+      # The publish step rebuilds the imports branch from what is checked out. A run of chosen
+      # stages must not drop an import the application has not compiled yet (the nightly's,
+      # waiting for 19:57, or a failed compile's): it starts from that import's records instead,
+      # with main's importer, and its commit goes on top. The compile merges main into it.
+      - name: Start from the import waiting to be compiled
+        if: inputs.stages != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...imports" --jq .status 2>/dev/null || echo missing)
+          echo "The imports branch is $status relative to main."
+          if [ "$status" = ahead ] || [ "$status" = diverged ]; then
+            main=$(git rev-parse HEAD)
+            git fetch --quiet --depth 1 origin imports
+            git checkout --quiet --detach FETCH_HEAD
+            rm -rf importer
+            git checkout --quiet "$main" -- importer
+            git reset --quiet -- importer
+            echo "Starting from the waiting import $(git rev-parse --short HEAD), with main's importer."
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
@@ -64,6 +95,7 @@ jobs:
       # flatc for the official-tables shadow (arkprts decodes the client's tables through it),
       # pinned by version and checksum. A failed install only costs that step.
       - name: Install flatc
+        if: inputs.stages == ''
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -103,6 +135,7 @@ jobs:
           CATALOGUE_IMAGE_DEPLOY_KEY: ${{ vars.IMPORT_PUBLISHES_ART == '1' && secrets.CATALOGUE_IMAGE_DEPLOY_KEY || '' }}
           CATALOGUE_SKIN_DEPLOY_KEY: ${{ vars.IMPORT_PUBLISHES_ART == '1' && secrets.CATALOGUE_SKIN_DEPLOY_KEY || '' }}
           ARKPEDIA_ALLOW_SHRINK: ${{ inputs.allow_shrink }}
+          ARKPEDIA_IMPORT_STAGES: ${{ inputs.stages }}
         run: bash scripts/content/run-imports.sh
       - name: Disk and time used
         if: always()
@@ -113,14 +146,21 @@ jobs:
         id: publish
         if: always() && steps.import.outcome != 'cancelled'
         env:
-          REASON: ${{ inputs.reason == 'patch' && ', patch' || '' }}
+          # A run of chosen stages is compiled at once too: someone is waiting for it. The
+          # application's watcher reads the subject (editorial-watch.mjs PATCH_IMPORT), so the
+          # stages go in the body.
+          REASON: ${{ (inputs.reason == 'patch' || inputs.stages != '') && ', patch' || '' }}
+          STAGES: ${{ inputs.stages }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B imports
           git add -A source
-          if git diff --cached --quiet; then echo 'No record changed.'; else git commit -q -m "Import game records ($(date -u +%Y-%m-%d)$REASON)"; fi
+          subject="Import game records ($(date -u +%Y-%m-%d)$REASON)"
+          if git diff --cached --quiet; then echo 'No record changed.'
+          elif [ -n "$STAGES" ]; then git commit -q -m "$subject" -m "Stages: $STAGES"
+          else git commit -q -m "$subject"; fi
           bash importer/scripts/content/publish-imports.sh
       - name: Keep the stage report
         if: always()
@@ -137,7 +177,7 @@ jobs:
       # nothing, and it is commented on at most once a day, only when the list changed. Closed when
       # nothing is waiting.
       - name: Report guide suggestions
-        if: always() && steps.import.outcome != 'cancelled'
+        if: always() && steps.import.outcome != 'cancelled' && inputs.stages == ''
         continue-on-error: true
         timeout-minutes: 3
         env:
@@ -154,9 +194,11 @@ jobs:
           fi
       # One open issue while the import fails (scripts/alert-issue.mjs), closed by the next clean run.
       # A step that failed is one the stage report says failed; in shadow mode the art steps
-      # always do (no keys), so they count only once the keys are here.
+      # always do (no keys), so they count only once the keys are here. A run of chosen stages
+      # neither opens nor closes it: its report covers those stages only, and the admin who
+      # started it sees its outcome.
       - name: Report a failing import
-        if: always() && steps.import.outcome != 'cancelled'
+        if: always() && steps.import.outcome != 'cancelled' && inputs.stages == ''
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

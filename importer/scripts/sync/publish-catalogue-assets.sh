@@ -32,7 +32,14 @@ esac
 if [ "$mode" = staged ]; then
   # STAGED_ART_STAGE: the quarantine stage its holds go under, so the application's own run (the
   # story covers, which only it can fetch) never replaces the import's holds.
-  plan=.cache/staged-art/asset-plan.json stage=${STAGED_ART_STAGE:-staged-art} kinds=(image)
+  # A run of chosen stages (ARKPEDIA_IMPORT_STAGES) reports under staged-art-selected instead, so
+  # the art it leaves out never replaces the nightly's holds for kinds it did not run. The whole
+  # refresh stages again whatever is still unpublished, so it clears those (put back if this
+  # stage fails, with the rest of what it changed).
+  default_stage=staged-art
+  if [ -n "${ARKPEDIA_IMPORT_STAGES:-}" ]; then default_stage=staged-art-selected; fi
+  plan=.cache/staged-art/asset-plan.json stage=${STAGED_ART_STAGE:-$default_stage} kinds=(image)
+  if [ "$stage" = staged-art ]; then echo '[]' | node scripts/lib/quarantine.mjs staged-art-selected; fi
   python3 scripts/sync/publish-catalogue-assets.py plan-staged "$plan"
 else
   plan=.cache/catalogue/asset-plan.json stage=catalogue-art kinds=(image skin)
