@@ -33,6 +33,17 @@ is past the published tables and its mirror already carries the new version, and
 `import.yml` with `reason: patch`. That import's commit on `imports` says "patch", and the
 application's content watcher compiles it as soon as it sees it.
 
+**Some stages, by hand.** `import.yml` with `stages: story-map` (comma-separated; the admin's
+story map refresh starts it this way) runs only those stages, with `staged-art`, which publishes
+the art they staged, and `completeness`, the release's gate. Every other record stays as last
+published, the stages it passed over keep their quarantine holds, and the run is named
+"Import stages: story-map" so the admin can find it. Its commit says "patch", with the stages in
+the body, so it is compiled at once. When `imports` holds an import the application has not
+compiled yet, the run starts from those records (with main's importer) instead of dropping them.
+It neither opens nor closes the "Import failing" and "Guide suggestions" issues, and art it leaves
+out is held under `staged-art-selected`, which the next whole import clears. A name the refresh
+does not declare fails the run before any stage; blank runs every stage.
+
 The same check discovers recent event announcements on the official EN news site by
 comparing their IDs with the published news cache. A new announcement can trigger an
 import before the client patch, without waiting for new mirror tables. Running imports

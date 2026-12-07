@@ -7,6 +7,8 @@
  *                                      [--keep <path>]... [--timeout-minutes <n>] -- <command> [args...]
  *   node scripts/content/run-stage.mjs end [--strict]
  *
+ * With ARKPEDIA_IMPORT_STAGES=<name>[,<name>...] only those stages run (stageSelection below).
+ *
  * Before a stage starts, everything under data/ and public/ is mirrored into
  * .cache/stage-snapshot, copying only what changed since the previous stage. When the
  * command fails or times out, every file it changed there is put back and every file it
@@ -267,9 +269,36 @@ function restoreOutputs(saved) {
 
 /* ---- report -------------------------------------------------------------------- */
 
-export function beginRun(root, now = new Date()) {
+export function beginRun(root, now = new Date(), selection = stageSelection(root)) {
   fs.rmSync(path.join(root, SNAPSHOT), { recursive: true, force: true });
-  writeJson(path.join(root, REPORT), { version: 1, startedAt: now.toISOString(), stages: [] });
+  writeJson(path.join(root, REPORT), { version: 1, startedAt: now.toISOString(), ...(selection ? { selected: [...selection].sort() } : {}), stages: [] });
+}
+
+/* ---- selection ------------------------------------------------------------------ */
+
+/*
+ * A run of chosen stages only: ARKPEDIA_IMPORT_STAGES=story-map (import.yml's `stages` input,
+ * which the admin's story map refresh dispatches). The named stages run, with staged-art, which
+ * publishes the art they staged, and completeness, the release's gate; every other stage is
+ * passed over without an entry in the report, so its records stay as last published and its
+ * quarantine holds stay as they were (recordStageHolds keeps a stage the run did not include).
+ * A need passed over counts as met: its published output is what the chosen stage reads.
+ * Unset or blank is the whole refresh. A list that does not name only declared stages fails
+ * `begin`, before any stage runs, never falling back to the whole refresh.
+ */
+export const SELECTION_ENV = 'ARKPEDIA_IMPORT_STAGES';
+export const ALWAYS_SELECTED = ['staged-art', 'completeness'];
+export function stageSelection(root, value = process.env[SELECTION_ENV]) {
+  if (value === undefined || value === null || !String(value).trim()) return null;
+  const names = String(value).split(',').map(name => name.trim());
+  if (names.some(name => !/^[a-z0-9][a-z0-9-]*$/.test(name))) {
+    throw new Error(`${SELECTION_ENV} takes stage names separated by commas, not ${JSON.stringify(value)}`);
+  }
+  const declared = declaredStages(root);
+  if (!declared) throw new Error(`${SELECTION_ENV} needs the refresh's stage definitions (${STAGE_DEFINITIONS.join(', ')})`);
+  const unknown = names.filter(name => !declared.has(name));
+  if (unknown.length) throw new Error(`${SELECTION_ENV} names ${unknown.join(', ')}, which the refresh does not declare`);
+  return new Set([...names, ...ALWAYS_SELECTED]);
 }
 function readReport(root) {
   const file = path.join(root, REPORT);
@@ -323,9 +352,10 @@ export function parseRunArgs(args) {
 
 /** Why a stage must not run, from what the stages it needs did earlier in this run: the first
  * such need, and what became of it. */
-function blockedBy(report, needs) {
+function blockedBy(report, needs, selection = null) {
   for (const need of needs) {
     const result = report.stages.findLast(entry => entry.stage === need);
+    if (!result && selection && !selection.has(need)) continue;
     if (!result) return { need, reason: `needs ${need}, which has not run` };
     if (result.status !== 'ok') return { need, reason: `needs ${need}, which ${HOW[result.status] ?? result.status}` };
   }
@@ -427,8 +457,13 @@ export async function runStage(root, options) {
   if (report.stages.some(entry => entry.stage === name)) throw new Error(`Stage ${name} already ran in this run`);
   const kept = keep.map(file => relative(root, file));
   for (const file of kept) if (!inTree(file)) throw new Error(`--keep takes a path under data/ or public/, not ${file}`);
+  const selection = stageSelection(root);
+  if (selection && !selection.has(name)) {
+    console.log(`== ${name}: not selected for this run (${SELECTION_ENV})`);
+    return { status: 'not-selected', exitCode: 0 };
+  }
   const facts = { stage: name, ...(invariant ? { invariant } : {}), ...(needs.length ? { needs } : {}) };
-  const blocked = blockedBy(report, needs);
+  const blocked = blockedBy(report, needs, selection);
   if (blocked) {
     const { reason } = blocked;
     record(root, { ...facts, status: 'skipped', reason, hold: HOLD.skipped(blocked.need), durationMs: 0 });
