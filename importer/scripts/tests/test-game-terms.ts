@@ -80,6 +80,8 @@ test('a term with two senses matches only its own', () => {
   assert.ok(promotion.test('Unlocks at Elite 2') && !promotion.test('Elite or Leader enemies'));
   assert.ok(enemy.test('Elite or Leader enemies') && !enemy.test('Unlocks at Elite 2'));
   assert.ok(englishPattern({ en: 'Block' }).test('Block +1') && !englishPattern({ en: 'Block' }).test('blocked enemies'));
+  assert.ok(englishPattern({ en: 'Operator' }).test('allied Operators') && englishPattern({ en: 'DP' }).test('gain 3 DP'));
+  assert.ok(!englishPattern({ en: 'DP' }).test('DPS Calculator') && !englishPattern({ en: 'DP' }).test('dp'), 'an abbreviation in capitals, no plural');
 });
 
 test('the stage writes the same bytes twice, and a short table fails it', () => {

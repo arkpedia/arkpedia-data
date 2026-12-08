@@ -79,8 +79,14 @@ export function clientTerms(tables) {
 }
 
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Where an English text uses the term: the term's own pattern, else the word itself. */
-export const englishPattern = term => new RegExp(term.match ?? `(?<![\\p{L}\\p{N}])${escape(term.en)}(?![\\p{L}\\p{N}])`, 'iu');
+/** Where an English text uses the term: the term's own pattern, else the word itself and its
+ *  plural. An abbreviation (DP, ATK, LMD) matches in capitals only and takes no plural: "DPS"
+ *  is not DP. The site's check matches the same way (arkpedia-app lib/i18n/gameTerms.ts). */
+export function englishPattern(term) {
+  if (term.match) return new RegExp(term.match, 'iu');
+  const abbreviation = term.en === term.en.toUpperCase();
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escape(term.en)}${abbreviation ? '' : '(?:s|es)?'}(?![\\p{L}\\p{N}])`, abbreviation ? 'u' : 'iu');
+}
 
 /** Of the English texts that use the term, how many the client has, and the share of those
  *  that contain the form or one of its accepted alternatives. */
