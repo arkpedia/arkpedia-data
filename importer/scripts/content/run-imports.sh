@@ -60,6 +60,11 @@ stage cn-outfit-shops --needs catalogue,upstream-cn -- node scripts/sync/sync-cn
 stage catalogue-assets --needs catalogue -- bash scripts/sync/publish-catalogue-assets.sh
 stage media-pins -- node scripts/sync/refresh-media-pins.mjs
 bash scripts/sync/refresh-stage-data.sh
+# JP's and KR's own event and banner art (the regional schedule's `art`, an address on Yostar's
+# hosts): copied into the image repository and pinned, from main only, then each window pointed at
+# its copy, which is all the site shows (scripts/sync/stamp-regional-art.mjs).
+stage regional-board-art --needs regional-schedules -- bash scripts/sync/publish-regional-board-art.sh
+stage regional-art-paths --needs regional-schedules -- node scripts/sync/stamp-regional-art.mjs
 # Confirm CN limited/crossover rules after both clients and regional schedules are read.
 # Global mechanics must agree once available; JO/Orienteering retain regional rosters.
 stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/sync/sync-pull-odds.mjs

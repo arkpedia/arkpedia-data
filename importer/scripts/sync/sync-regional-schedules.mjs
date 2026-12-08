@@ -304,6 +304,21 @@ export async function regionalNotices(server, fetcher, now) {
   return result;
 }
 
+/**
+ * A JP or KR window keeps the art already copied into the image repository (`art.path`, stamped by
+ * stamp-regional-art.mjs) once the board no longer shows it, so the site keeps the server's own art
+ * after the notice is gone. The board still decides: a different picture replaces it (and is
+ * stamped once copied), so a wrong join can heal. Art never copied is not kept, as before. Changes
+ * `next` in place.
+ */
+export function keepMirroredArt(next, previous) {
+  for (const kind of ['events', 'banners']) for (const [name, old] of Object.entries(previous?.[kind] ?? {})) {
+    const row = next[kind]?.[name];
+    if (!row || !old?.art?.path) continue;
+    if (!row.art || row.art.sha1 === old.art.sha1) row.art = old.art;
+  }
+}
+
 export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, now = defaultNow().getTime() } = {}) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const at = path.join(root, OUTPUT);
@@ -358,6 +373,7 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
         const row = next[kind][id];
         if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') next[kind][id] = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
       }
+      keepMirroredArt(next, previous.servers?.[server]);
       // Preserve confirmed historical shops after their notice leaves the bounded feed.
       const keys = new Set(next.skinWindows.map(row => `${row.source}/${row.startAt}/${row.endAt}`));
       next.skinWindows.push(...(previous.skinParserVersion === 2 ? previous.servers?.[server]?.skinWindows ?? [] : []).filter(row => !keys.has(`${row.source}/${row.startAt}/${row.endAt}`)));

@@ -211,7 +211,7 @@ jobs:
             const fs = require("fs");
             const file = "source/data/stage-report.json";
             const stages = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")).stages ?? []) : [];
-            const shadow = process.env.ART_KEYS ? [] : ["catalogue-assets", "staged-art", "global-announcement-art"];
+            const shadow = process.env.ART_KEYS ? [] : ["catalogue-assets", "staged-art", "global-announcement-art", "regional-board-art"];
             const failed = stages.filter(s => s.status !== "ok" && !shadow.includes(s.stage)).map(s => `- \`${s.stage}\`: ${s.status}${s.exit !== undefined ? ` (${s.exit})` : ""}`);
             if (process.env.IMPORT_FAILED && !failed.length) failed.push("- the import stopped before its steps finished");
             process.stdout.write(failed.join("\n"));')
