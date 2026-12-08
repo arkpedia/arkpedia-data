@@ -68,6 +68,12 @@ stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/syn
 # this run read (scripts/imports/shadow-official-tables.py). After the stage refresh, which
 # checks out the CN and EN tables; the stage checks out the JP and KR ones itself.
 stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-official-tables.py
+# The game's own names for operators, outfits and branches in Japanese, Korean and Simplified
+# Chinese, joined on the game's ids, for the site's language layer (data/official-names.json).
+# After the stage refresh (EN tables) and upstream-cn (CN tables); it checks out the JP and KR
+# tables itself, from the same repository and pinned commit as the EN ones. A table that is
+# missing or cut short fails it, and yesterday's names stay.
+stage official-names --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-names.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
