@@ -47,6 +47,7 @@ import { cnTableUrl, pinnedRef } from '../content/pin-upstream.mjs';
 // names (-7 Global, 8 CN): the one helper the catalogue and the CN announcements date by, so a
 // window this writes and the one catalogue-model.mjs writes are one string for one day.
 import { serverDay } from '../lib/server-day.mjs';
+import { syncEstimatedBannerDates } from './estimated-banner-dates.mjs';
 
 const root = process.cwd();
 const EN = `${process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata/en'}/gamedata/excel`;
@@ -221,9 +222,11 @@ const enPoolById = poolById(gachaEn.gachaPoolClient || []);
 /* --- events_<year>.json ------------------------------------------------------ */
 
 let changed = 0;
+const allEvents = [];
 for (const file of fs.readdirSync(path.join(root, 'data', 'events')).filter((f) => /^events_\d{4}\.json$/.test(f))) {
   const at = path.join(root, 'data', 'events', file);
   const rows = JSON.parse(fs.readFileSync(at, 'utf-8'));
+  allEvents.push(...rows);
   const log = [];
   for (const e of rows) {
     const key = fold(e.name);
@@ -262,9 +265,10 @@ for (const b of banners) {
   // The banner reconciler runs immediately before this stage and resolves it.
   const gl = b.globalScheduleStatus === 'announced' ? null : apply(g, enCands, SERVER_TIME.en.offset, `${b.name} [global]`, `${RAW.en}/gacha_table.json`);
   const cl = apply(c, cnCands, SERVER_TIME.cn.offset, `${b.name} [cn]`, `${RAW.cn}/gacha_table.json`);
-  if (gl) { b.global_date = g.dateRange; b.global_window = { startAt: g.startAt, endAt: g.endAt, timingSource: g.timingSource }; bannerLog.push(gl); }
+  if (gl) { b.global_date = g.dateRange; b.global_window = { startAt: g.startAt, endAt: g.endAt, timingSource: g.timingSource }; if (b.global_date_estimated) b.global_date_estimated = false; bannerLog.push(gl); }
   if (cl) { b.cn_date = c.dateRange; b.cn_window = { startAt: c.startAt, endAt: c.endAt, timingSource: c.timingSource }; bannerLog.push(cl); }
 }
+bannerLog.push(...syncEstimatedBannerDates({ banners, events: allEvents }));
 if (bannerLog.length) {
   fs.writeFileSync(bannersAt, `${JSON.stringify(banners, null, 2)}\n`);
   console.log('headhunting_banners.json:');
