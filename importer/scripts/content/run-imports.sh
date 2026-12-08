@@ -74,6 +74,12 @@ stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-off
 # tables itself, from the same repository and pinned commit as the EN ones. A table that is
 # missing or cut short fails it, and yesterday's names stay.
 stage official-names --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-names.mjs
+# The game's own words for its terms (Stun, Arts damage, Sanity, recruitment tags) in the same
+# three languages (data/game-terms.json): the glossary the site's translations keep to. Each
+# curated form is checked against that client's own skill, talent and item texts by id; a form
+# the client does not write fails the stage, and yesterday's glossary stays. After
+# official-names, whose JP and KR checkout it reuses.
+stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-game-terms.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
