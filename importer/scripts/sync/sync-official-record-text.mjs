@@ -30,6 +30,22 @@
  *     written as a kind and the client's talent name, for the site's text layer to word.
  *   - Profiles, archive files and voice lines: a later stage.
  *
+ * KEYWORD LINKS. The game underlines a status in its text and explains it on a tap
+ * (`<$ba.stun>スタン</>`). The text here is plain, so each operator also carries `links`:
+ * for a string that holds such a link, by its place in the operator's text (`skills/0/levels/3`,
+ * `baseSkills/<buff id>/description`), as one string of `start:length:term id` per link, space
+ * apart, counted in UTF-16 units as JavaScript counts them (`"11:3:ba.stun 15:4:ba.dt.erosion"`,
+ * a string so the indented file keeps a place on one line), and `terms`: each linked term's name and the client's
+ * own explanation. A link is found by rendering the client's tables a second time with every
+ * link turned into a marker, and kept only where the marked rendering, markers removed,
+ * equals the plain one. A term the game links in two variants (ba.dt.erosion for what an
+ * enemy does to an operator, ba.dt.erosion2 for what an operator does to an enemy, "- Ally"
+ * in EN) is one term with both explanations, as the site's English keywords are
+ * (combat-keywords.mjs). The positions are kept rather than the words, because a term's word
+ * is often in a client's text unlinked: JP 移動 is linked 50 times and written plainly 411
+ * times (2026-12-08), and Japanese, Korean and Chinese have no word boundaries to tell them
+ * apart.
+ *
  * The file has no times and its keys are sorted, so a quiet night writes the same bytes.
  * A table that is missing or too short, or a language that pairs with too few operators,
  * fails the stage, and yesterday's file stays.
@@ -66,7 +82,85 @@ const talentNamesOf = character => rows(character?.talents).flatMap(talent => ro
 export function clientTables(read) {
   const characters = { ...(read('character_table.json') ?? {}), ...(read('char_patch_table.json')?.patchChars ?? {}) };
   const equip = read('uniequip_table.json') ?? {};
-  return { characters, skills: read('skill_table.json') ?? {}, building: read('building_data.json') ?? {}, equip, battle: read('battle_equip_table.json') ?? {} };
+  return { characters, skills: read('skill_table.json') ?? {}, building: read('building_data.json') ?? {}, equip, battle: read('battle_equip_table.json') ?? {},
+    terms: read('gamedata_const.json')?.termDescriptionDict ?? {} };
+}
+
+/* ---- keyword links ---- */
+
+// Private-use characters: no table writes them, and stripRichText leaves them alone.
+const OPEN = '\uE000', MID = '\uE001', CLOSE = '\uE002';
+const LINK = /<\$([a-z0-9_.]+)>((?:(?!<\/>)[^\uE000-\uE002])*?)<\/>/gi;
+const MARKER = /\uE000([^\uE001]*)\uE001([^\uE002]*)\uE002/g;
+
+/** The tables with every keyword link turned into a marker that survives the rendering. */
+export function markedTables(tables) {
+  const mark = value => JSON.parse(JSON.stringify(value).replace(LINK, (_, id, words) => `${OPEN}${id}${MID}${words}${CLOSE}`));
+  return { ...tables, characters: mark(tables.characters), skills: mark(tables.skills), building: mark(tables.building), equip: mark(tables.equip), battle: mark(tables.battle) };
+}
+
+/** A marked string as its plain text and the links in it, or null where it has none. */
+export function linksOf(marked) {
+  if (typeof marked !== 'string' || !marked.includes(OPEN)) return null;
+  const links = [];
+  let plain = '';
+  let at = 0;
+  for (const match of marked.matchAll(MARKER)) {
+    plain += marked.slice(at, match.index);
+    const words = match[2];
+    if (words) links.push([plain.length, words.length, match[1]]);
+    plain += words;
+    at = match.index + match[0].length;
+  }
+  plain += marked.slice(at);
+  return /[\uE000-\uE002]/.test(plain) ? null : { plain, links };
+}
+
+/* A term's two variants: what an enemy does to an operator (ba.dt.erosion) and what an operator
+   does to an enemy (ba.dt.erosion2, "Corrosion - Ally" in EN). EN's names decide the pairing. */
+const allyOf = (id, enTerms) => (String(enTerms[`${id}2`]?.termName ?? '').endsWith(' - Ally') ? `${id}2` : null);
+const baseOf = (id, enTerms) => {
+  const base = /^(.*\D)2$/.exec(id)?.[1];
+  return base && allyOf(base, enTerms) === id ? base : id;
+};
+
+/** A linked term in a client's words: its name, and the explanation for each side it has. */
+function clientTerm(id, terms, enTerms) {
+  const own = terms[id];
+  if (!own?.termName) return null;
+  const ally = allyOf(id, enTerms);
+  const enemies = ally && terms[ally]?.description ? stripRichText(terms[ally].description) : null;
+  return { name: String(own.termName).trim(), description: stripRichText(own.description), ...(enemies ? { enemies } : {}) };
+}
+
+/**
+ * The links in an operator's text: walks the plain text and the marked rendering together and
+ * keeps the links of each string whose marked rendering, markers removed, is the plain one.
+ */
+export function operatorLinks(plainText, markedText, client, enTerms) {
+  const links = {};
+  const terms = {};
+  const walk = (plain, marked, at) => {
+    if (typeof plain === 'string') {
+      const found = linksOf(marked);
+      if (!found || found.plain !== plain) return;
+      const kept = [];
+      for (const [start, length, id] of found.links) {
+        const base = baseOf(id, enTerms);
+        const term = terms[base] ?? clientTerm(base, client.terms, enTerms);
+        if (!term) continue;
+        terms[base] = term;
+        kept.push(`${start}:${length}:${base}`);
+      }
+      if (kept.length) links[at.join('/')] = kept.join(' ');
+      return;
+    }
+    if (plain && typeof plain === 'object' && marked && typeof marked === 'object') {
+      for (const key of Object.keys(plain)) walk(plain[key], marked[key], [...at, key]);
+    }
+  };
+  walk(plainText, markedText, []);
+  return Object.keys(links).length ? { links: sorted(links), terms: sorted(terms) } : null;
 }
 
 function attempt(fn) {
@@ -242,10 +336,14 @@ export function officialRecordText(records, en, clients) {
   const languages = {};
   for (const language of Object.keys(LANGUAGES)) {
     const operators = {};
+    const client = clients[language];
+    const marked = markedTables(client);
     for (const record of records) {
       if (!record.name) continue;
-      const text = operatorText(record, en, clients[language]);
-      if (text) operators[record.name] = { id: record.internalName, ...text };
+      const text = operatorText(record, en, client);
+      if (!text) continue;
+      const keywords = attempt(() => operatorLinks(text, operatorText(record, en, marked), client, en.terms ?? {}));
+      operators[record.name] = { id: record.internalName, ...text, ...(keywords ?? {}) };
     }
     languages[language] = sorted(operators);
   }
@@ -283,7 +381,7 @@ export function syncOfficialRecordText(root, excel) {
   for (const [language, operators] of Object.entries(file.text)) {
     const values = Object.values(operators);
     const items = kind => values.reduce((sum, op) => sum + (Array.isArray(op[kind]) ? op[kind].filter(Boolean).length : op[kind] && typeof op[kind] === 'object' ? Object.keys(op[kind]).length : op[kind] ? 1 : 0), 0);
-    counts[language] = { operators: values.length, skills: items('skills'), talents: items('talents'), traits: items('trait'), potentials: items('potentials'), baseSkills: items('baseSkills'), modules: items('modules') };
+    counts[language] = { operators: values.length, skills: items('skills'), talents: items('talents'), traits: items('trait'), potentials: items('potentials'), baseSkills: items('baseSkills'), modules: items('modules'), links: items('links') };
     if (values.length < records.length * LEAST_SHARE) throw new Error(`${language}: only ${values.length} of ${records.length} operators paired`);
   }
   const next = `${JSON.stringify(file, null, 1)}\n`;

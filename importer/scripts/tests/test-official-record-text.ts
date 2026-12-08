@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 // @ts-expect-error JavaScript importer is also run directly by the refresh job.
-import { operatorText, officialRecordText, syncOfficialRecordText, LANGUAGES, OUTPUT } from '../sync/sync-official-record-text.mjs';
+import { operatorText, officialRecordText, syncOfficialRecordText, linksOf, LANGUAGES, OUTPUT } from '../sync/sync-official-record-text.mjs';
 
 /* One operator as the EN client and the JP client carry it, in the tables' own shapes: a skill
    whose text is a blackboard template, a talent, a trait with a placeholder, a potential, a base
@@ -28,7 +28,19 @@ const skill = (lang: 'en' | 'jp', atk = 0.2) => ({
     blackboard: [{ key: 'atk', value: atk * level }], duration: 10, spData: { initSp: 0, spCost: 10 },
   })),
 });
+const terms = (lang: 'en' | 'jp') => (lang === 'en' ? {
+  'ba.stun': { termId: 'ba.stun', termName: 'Stun', description: 'Unable to move, block, attack, or use skills' },
+  'ba.addash': { termId: 'ba.addash', termName: 'Move', description: 'Moves to a position' },
+  'ba.dt.erosion': { termId: 'ba.dt.erosion', termName: 'Corrosion', description: 'After Corrosion reaches 1000, DEF -100' },
+  'ba.dt.erosion2': { termId: 'ba.dt.erosion2', termName: 'Corrosion - Ally', description: 'Explodes at 1000, dealing <@ba.vup>5000</> Elemental Damage' },
+} : {
+  'ba.stun': { termId: 'ba.stun', termName: 'スタン', description: '移動、ブロック、攻撃およびスキル発動不可' },
+  'ba.addash': { termId: 'ba.addash', termName: '移動', description: '指定位置へ移動する' },
+  'ba.dt.erosion': { termId: 'ba.dt.erosion', termName: '侵蝕損傷', description: '侵蝕損傷が1000になると防御力-100' },
+  'ba.dt.erosion2': { termId: 'ba.dt.erosion2', termName: '侵蝕損傷・味方', description: '1000蓄積すると爆発し、<@ba.vup>5000</>の元素ダメージ' },
+});
 const tables = (lang: 'en' | 'jp') => ({
+  terms: terms(lang) as Record<string, { termId: string; termName: string; description: string }>,
   characters: { char_900_alpha: character(lang) },
   skills: { skchr_alpha_1: skill(lang) },
   building: { buffs: { manu_alpha: { buffName: lang === 'en' ? 'Craft' : '加工', description: lang === 'en' ? 'Productivity<@cc.vup>+10%</>' : '製造効率<@cc.vup>+10%</>', roomType: 'MANUFACTURE' } } },
@@ -72,6 +84,38 @@ test('every kind pairs by game id and gives the client\'s own words', () => {
       { effects: [{ kind: 'talentImproved', name: 'タル', text: '治療+15%' }] },
     ],
   });
+});
+
+test('a keyword the game links is kept by position, with the client\'s explanation', () => {
+  const [en, jp] = [tables('en'), tables('jp')];
+  en.characters.char_900_alpha.talents[0].candidates[0].description = '<$ba.stun>Stuns</> the target; <$ba.dt.erosion2>Corrosion</> +10%';
+  // 移動 is written plainly first (movement speed) and linked second: only the link is kept.
+  jp.characters.char_900_alpha.talents[0].candidates[0].description = '移動速度低下、<$ba.addash>移動</>して<$ba.stun>スタン</>、<$ba.dt.erosion2><@ba.vup>侵蝕損傷</></>+10%';
+  const edited = record();
+  edited.talents[0].rows[0].description = 'Stuns the target; Corrosion +10%';
+  const file = officialRecordText([edited], en, { ja: jp, ko: jp, 'zh-CN': jp });
+  const alpha = file.text.ja.Alpha;
+  const row = '移動速度低下、移動してスタン、侵蝕損傷+10%';
+  assert.equal(alpha.talents[0].rows[0], row, 'the text itself stays plain');
+  assert.deepEqual(alpha.links, { 'talents/0/rows/0': '7:2:ba.addash 11:3:ba.stun 15:4:ba.dt.erosion' });
+  assert.equal(row.slice(7, 9), '移動');
+  // The two variants are one term, named as the client names the base one.
+  assert.deepEqual(alpha.terms['ba.dt.erosion'], { name: '侵蝕損傷', description: '侵蝕損傷が1000になると防御力-100', enemies: '1000蓄積すると爆発し、5000の元素ダメージ' });
+  assert.deepEqual(alpha.terms['ba.stun'], { name: 'スタン', description: '移動、ブロック、攻撃およびスキル発動不可' });
+  // Text with no link carries none.
+  assert.equal(Object.keys(alpha.links).length, 1);
+});
+
+test('a link is read only where the marked text is the plain text', () => {
+  assert.deepEqual(linksOf('a\uE000ba.stun\uE001Stun\uE002 b'), { plain: 'aStun b', links: [[1, 4, 'ba.stun']] });
+  assert.equal(linksOf('no links'), null);
+  assert.equal(linksOf('a\uE000broken'), null);
+  // A term with no client entry is not linked.
+  const [en, jp] = [tables('en'), tables('jp')];
+  jp.characters.char_900_alpha.talents[0].candidates[0].description = '<$ba.unknown>治療</>+10%';
+  const file = officialRecordText([record()], en, { ja: jp, ko: jp, 'zh-CN': jp });
+  assert.equal(file.text.ja.Alpha.talents[0].rows[0], '治療+10%');
+  assert.equal(file.text.ja.Alpha.links, undefined);
 });
 
 test('a record whose English was edited by hand keeps its English there', () => {
@@ -139,6 +183,7 @@ function tree() {
     fs.writeFileSync(path.join(excel[client], 'building_data.json'), JSON.stringify({ buffs: pad(t.building.buffs, 700, {}) }));
     fs.writeFileSync(path.join(excel[client], 'uniequip_table.json'), JSON.stringify({ ...t.equip, equipDict: pad(t.equip.equipDict, 400, {}) }));
     fs.writeFileSync(path.join(excel[client], 'battle_equip_table.json'), JSON.stringify(t.battle));
+    fs.writeFileSync(path.join(excel[client], 'gamedata_const.json'), JSON.stringify({ termDescriptionDict: t.terms }));
   }
   fs.mkdirSync(path.join(root, 'data', 'operators-6star'), { recursive: true });
   fs.writeFileSync(path.join(root, 'data', 'operators-6star', 'Alpha.json'), JSON.stringify(record()));
