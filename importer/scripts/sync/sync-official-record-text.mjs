@@ -38,7 +38,8 @@
  * a string so the indented file keeps a place on one line), and `terms`: each linked term's name and the client's
  * own explanation. A link is found by rendering the client's tables a second time with every
  * link turned into a marker, and kept only where the marked rendering, markers removed,
- * equals the plain one. A term the game links in two variants (ba.dt.erosion for what an
+ * equals the plain one. A word the game only colours as a keyword (`<@ba.kw>元素損傷</>`) counts
+ * as a link where it is exactly one term's name. A term the game links in two variants (ba.dt.erosion for what an
  * enemy does to an operator, ba.dt.erosion2 for what an operator does to an enemy, "- Ally"
  * in EN) is one term with both explanations, as the site's English keywords are
  * (combat-keywords.mjs). The positions are kept rather than the words, because a term's word
@@ -93,9 +94,32 @@ const OPEN = '\uE000', MID = '\uE001', CLOSE = '\uE002';
 const LINK = /<\$([a-z0-9_.]+)>((?:(?!<\/>)[^\uE000-\uE002])*?)<\/>/gi;
 const MARKER = /\uE000([^\uE001]*)\uE001([^\uE002]*)\uE002/g;
 
-/** The tables with every keyword link turned into a marker that survives the rendering. */
+// The game colours a keyword without linking it (`<@ba.kw>元素損傷</>` in Botani's trait).
+const KEYWORD = /<@ba\.kw>([^<\uE000-\uE002]*)<\/>/g;
+
+/** Each status or damage term's name in a client, where exactly one term has it, by name. */
+function termNames(terms) {
+  const ids = new Map();
+  for (const [id, term] of Object.entries(terms ?? {})) {
+    if (!id.startsWith('ba.') || !term?.termName) continue;
+    // An ally variant (ba.dt.erosion2) is its base's term.
+    const base = /^(.*\D)2$/.exec(id)?.[1];
+    const own = base && terms[base] ? base : id;
+    ids.set(term.termName, [...new Set([...(ids.get(term.termName) ?? []), own])]);
+  }
+  return new Map([...ids].filter(([, found]) => found.length === 1).map(([name, [id]]) => [name, id]));
+}
+
+/**
+ * The tables with every keyword link turned into a marker that survives the rendering. A word
+ * the game colours as a keyword without a link is marked too when it is exactly one term's
+ * name, as the English page explains "Elemental Injury" wherever it reads it.
+ */
 export function markedTables(tables) {
-  const mark = value => JSON.parse(JSON.stringify(value).replace(LINK, (_, id, words) => `${OPEN}${id}${MID}${words}${CLOSE}`));
+  const names = termNames(tables.terms);
+  const mark = value => JSON.parse(JSON.stringify(value)
+    .replace(LINK, (_, id, words) => `${OPEN}${id}${MID}${words}${CLOSE}`)
+    .replace(KEYWORD, (whole, words) => (names.has(words) ? `${OPEN}${names.get(words)}${MID}${words}${CLOSE}` : whole)));
   return { ...tables, characters: mark(tables.characters), skills: mark(tables.skills), building: mark(tables.building), equip: mark(tables.equip), battle: mark(tables.battle) };
 }
 

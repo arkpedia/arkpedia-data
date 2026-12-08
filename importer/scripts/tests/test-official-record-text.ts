@@ -106,6 +106,16 @@ test('a keyword the game links is kept by position, with the client\'s explanati
   assert.equal(Object.keys(alpha.links).length, 1);
 });
 
+test('a word coloured as a keyword is a link only where it is exactly one term\'s name', () => {
+  const [en, jp] = [tables('en'), tables('jp')];
+  // スタン is a term's name; 治療 is not, so it stays plain.
+  jp.characters.char_900_alpha.talents[0].candidates[0].description = '<@ba.kw>スタン</>と<@ba.kw>治療</>+10%';
+  const file = officialRecordText([record()], en, { ja: jp, ko: jp, 'zh-CN': jp });
+  assert.equal(file.text.ja.Alpha.talents[0].rows[0], 'スタンと治療+10%');
+  assert.deepEqual(file.text.ja.Alpha.links, { 'talents/0/rows/0': '0:3:ba.stun' });
+  assert.deepEqual(Object.keys(file.text.ja.Alpha.terms), ['ba.stun']);
+});
+
 test('a link is read only where the marked text is the plain text', () => {
   assert.deepEqual(linksOf('a\uE000ba.stun\uE001Stun\uE002 b'), { plain: 'aStun b', links: [[1, 4, 'ba.stun']] });
   assert.equal(linksOf('no links'), null);
