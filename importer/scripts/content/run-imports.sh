@@ -85,6 +85,13 @@ stage official-names --needs upstream-cn,upstream-en --timeout-minutes 20 -- nod
 # the client does not write fails the stage, and yesterday's glossary stays. After
 # official-names, whose JP and KR checkout it reuses.
 stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-game-terms.mjs
+# The game's own words for each operator's record text (skills, talents, trait, potentials,
+# base skills, modules) in the same three languages (data/official-record-text.json). An item
+# is written only where the EN tables, rendered by the English refresh's own code, give the
+# record's English at that place, and the client's numbers equal Global's; anything else
+# stays English. After the English refresh, whose records it pairs with, and official-names,
+# whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
+stage official-record-text --needs upstream-cn,upstream-en,operator-english --timeout-minutes 20 -- node scripts/sync/sync-official-record-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
