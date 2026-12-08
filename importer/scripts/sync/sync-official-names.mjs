@@ -159,7 +159,13 @@ export function syncOfficialNames(root, excel) {
   const at = path.join(root, OUTPUT);
   const changed = !fs.existsSync(at) || fs.readFileSync(at, 'utf8') !== next;
   if (changed) fs.writeFileSync(at, next);
-  return { counts, changed, operators: site.operators.length, outfits: site.skins.length };
+  // What the site has and no client names, for the run's log: a branch here is one the EN
+  // client spells another way (or gives to two ids), and the site prints English for it.
+  const unnamed = {
+    operators: site.operators.map(operator => operator.name).filter(name => name && !names.operators[name]).sort(),
+    branches: [...new Set(site.operators.map(operator => operator.branch).filter(Boolean))].filter(branch => !names.branches[branch]).sort(),
+  };
+  return { counts, changed, unnamed, operators: site.operators.length, outfits: site.skins.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -181,6 +187,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     for (const [language, count] of Object.entries(result.counts)) {
       console.log(`  ${language}: ${count.operators} of ${result.operators} operators, ${count.outfits} of ${result.outfits} outfits, ${count.branches} branches`);
     }
+    for (const [kind, list] of Object.entries(result.unnamed)) if (list.length) console.log(`  ${kind} no client names (English stays): ${list.join(', ')}`);
     console.log(result.changed ? `Wrote ${OUTPUT}.` : `${OUTPUT} is unchanged.`);
   } catch (error) {
     console.error(error);

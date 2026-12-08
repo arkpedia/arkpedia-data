@@ -123,6 +123,7 @@ test('the stage writes the file from the records and tables, and a quiet night w
     const first = syncOfficialNames(root, excel);
     assert.equal(first.changed, true);
     assert.deepEqual(first.counts.ja, { operators: 40, outfits: 40, branches: 40 });
+    assert.deepEqual(first.unnamed, { operators: [], branches: [] });
     const written = fs.readFileSync(path.join(root, OUTPUT), 'utf8');
     const file = JSON.parse(written);
     assert.deepEqual(file.operators['Operator 3'], { id: 'char_0003_test', ja: 'jp:Operator 3', ko: 'kr:Operator 3', 'zh-CN': 'cn:Operator 3' });
@@ -134,6 +135,10 @@ test('the stage writes the file from the records and tables, and a quiet night w
     const mtime = fs.statSync(path.join(root, OUTPUT)).mtimeMs;
     assert.equal(syncOfficialNames(root, excel).changed, false);
     assert.equal(fs.readFileSync(path.join(root, OUTPUT), 'utf8'), written);
+    // An operator no client knows, in a branch the EN client does not spell that way: both are
+    // named in the run's result, for its log.
+    fs.writeFileSync(path.join(root, 'data/operators-6star', 'Newcomer.json'), JSON.stringify({ name: 'Newcomer', internalName: 'char_9999_new', branch: 'Site Spelling' }));
+    assert.deepEqual(syncOfficialNames(root, excel).unnamed, { operators: ['Newcomer'], branches: ['Site Spelling'] });
     assert.equal(fs.statSync(path.join(root, OUTPUT)).mtimeMs, mtime);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
