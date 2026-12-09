@@ -93,4 +93,14 @@ the same unified publisher, lease and budgets (`simulator-pins.mjs`, batches of 
 The step is best effort: it cannot fail the release or hold the live pointer back.
 Published revisions are skipped later, and no batch starts after 20 minutes, so a
 large first backlog is finished over several releases. Only `image`, `skin`, `sd`
-and `l2d` art repositories are accepted from that list.
+and `l2d` art repositories are accepted from that list. Revisions that already have a
+public readiness receipt are left out before batching, so every batch is new work.
+
+For a large backlog, run the **Simulator art** workflow (`simulator-art.yml`) by hand
+on `main`. It copies the same list in batches of 25 for up to 3 hours (both
+adjustable), with the same publisher, lease, budgets and `public-assets` environment.
+It shares the Content release's concurrency group, so they never hold the publisher
+lease at the same time: a release pushed meanwhile waits for it. Dispatching it while
+a release is already waiting in that queue replaces the waiting release, so start it
+when no release is queued. A failed batch does not stop the others; rerun for the
+rest.
