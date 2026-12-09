@@ -83,3 +83,14 @@ hashes reuse completed immutable media instead of copying that archive for every
 new event pack. The publisher still refuses reuse unless clean production reports
 `nativeMediaDelivery: 1`, and still applies its lease, byte budgets and create-only
 verification. Normal content releases continue using the repository flag.
+
+## Stage simulator art
+
+The stage simulator (`arkpedia/arkpedia-stage-simulator`) loads its own commit-pinned
+art and lists every revision in `data/arkpedia-asset-pins.json` on its `master`
+branch. After a release's own media, the Content release copies those revisions with
+the same unified publisher, lease and budgets (`simulator-pins.mjs`, batches of 10).
+The step is best effort: it cannot fail the release or hold the live pointer back.
+Published revisions are skipped later, and no batch starts after 20 minutes, so a
+large first backlog is finished over several releases. Only `image`, `skin`, `sd`
+and `l2d` art repositories are accepted from that list.
