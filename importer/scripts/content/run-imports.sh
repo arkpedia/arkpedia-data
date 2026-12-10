@@ -145,6 +145,14 @@ stage reward-names -- node scripts/sync/sync-reward-names.mjs
 stage voices --needs charwords -- env ARKPEDIA_EN_CHARWORDS=.cache/upstream/en-gamedata/en/gamedata/excel/charword_table.json \
   ARKPEDIA_EN_SKINS=.cache/upstream/en-gamedata/en/gamedata/excel/skin_table.json \
   ARKPEDIA_EN_SUPPLEMENTAL_CHARWORDS="$supplemental_charwords" npm run voices:refresh
+# The game's own words for each operator's story text (profile, basic info, physical exam,
+# archive files, voice lines) in Japanese, Korean and Simplified Chinese
+# (data/official-operator-story.json). Every item is joined by game id and written only where
+# the EN tables give the record's English there and the client's shape (stories, rows, voice
+# ids) equals EN's; anything else stays English. After the English refresh and the voice lines,
+# whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
+# missing or short table fails it; yesterday's stays.
+stage official-operator-story --needs upstream-cn,upstream-en,operator-english,voices --timeout-minutes 20 -- node scripts/sync/sync-official-operator-story.mjs
 # Monster Siren's new albums and songs, before the lyrics that key on them.
 stage albums -- npm run albums:refresh
 # Explicit lobby uses from PRTS, matched to released songs and known event identities.
