@@ -29,9 +29,9 @@
  *     line, a client that words the line apart from its outfit name, as KR does for 14
  *     outfits) is written for neither, and the site prints English.
  *
- * The record's English is not compared with the EN table word for word: 52 of 494 blurbs
- * (2026-12-10) differ from the EN client's in spacing, quotes or a revised phrase, and the
- * outfit's blurb is the same item all the same.
+ * The record's English is not compared with the EN table word for word: 114 of 494 blurbs
+ * (2026-12-10) differ from the EN client's, 62 in spacing only and 52 in quotes or a revised
+ * phrase, and the outfit's blurb is the same item all the same.
  *
  * WHAT STAYS OUT, on purpose:
  *
