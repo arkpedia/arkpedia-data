@@ -130,3 +130,51 @@ test('videoKind and videoVoice detect CN PV types and CN/JP voice tags', () => {
   assert.equal(videoVoice('《明日方舟》活动PV（日文配音）'), 'jp');
   assert.equal(videoVoice('Arknights Official Trailer - Abnormal Spectrum'), undefined);
 });
+
+test('resolveEventVideos matches #ContingencyContract hashtag trailers while preserving numeric #N matching', () => {
+  const ccb = 'Contingency Contract Obliteration';
+  const vb2 = 'Vector Breakthrough #2: Trial from Misery';
+  const { events, rejected } = resolveEventVideos({
+    channels: [
+      {
+        id: 'UCR0J2NYGuC8epsa1O4DMmXQ',
+        region: 'en',
+        platform: 'youtube',
+        uploads: [
+          {
+            videoId: 'vD0ghiulGaY',
+            title: 'Arknights Official Trailer - #ContingencyContract Season #5 Battleplan Obliteration',
+            published: '2026-12-09T09:00:19Z',
+          },
+          {
+            videoId: 'vb2videoId11',
+            title: 'Arknights Official Trailer - Vector Breakthrough #2: Trial from Misery',
+            published: '2026-09-01T09:00:00Z',
+          },
+        ],
+      },
+    ],
+    events: [
+      {
+        name: ccb,
+        start: Date.parse('2026-12-10T15:00:00.000Z'),
+        end: Date.parse('2026-12-24T11:00:00.000Z'),
+      },
+      {
+        name: vb2,
+        start: Date.parse('2026-09-02T15:00:00.000Z'),
+        end: Date.parse('2026-09-16T11:00:00.000Z'),
+      },
+    ],
+    pages: [ccb, vb2],
+    inherits: new Map(),
+    featured: new Map(),
+    albums: [],
+    overrides: {},
+  });
+
+  assert.equal(rejected.length, 0);
+  assert.equal(events[ccb]?.[0]?.videoId, 'vD0ghiulGaY');
+  assert.equal(events[ccb]?.[0]?.kind, 'trailer');
+  assert.equal(events[vb2]?.[0]?.videoId, 'vb2videoId11');
+});

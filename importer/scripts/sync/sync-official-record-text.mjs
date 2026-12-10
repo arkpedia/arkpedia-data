@@ -7,7 +7,7 @@
  *
  * What it covers, per operator: skill names and every level's description, talent names and
  * rows, the trait, potential benefits, base skill names and descriptions, module names,
- * unlock missions and each stage's effect lines.
+ * unlock missions, each stage's effect lines, and displayed summons by token id.
  *
  * HOW AN ITEM IS PAIRED. The record's English was built from the EN client's tables by
  * sync-operator-english.mjs. Every item here is rendered from the EN tables by the same code
@@ -63,6 +63,7 @@ import { normaliseBaseSkillText, stripRichText } from '../lib/gametext.mjs';
 import { officialTrait, skillRows } from './sync-operator-english.mjs';
 import { moduleStages } from './module-stages.mjs';
 import { LANGUAGES } from './sync-official-names.mjs';
+import { summonPhases } from '../build/build-operator-summons.mjs';
 
 export const OUTPUT = 'data/official-record-text.json';
 export { LANGUAGES };
@@ -333,8 +334,25 @@ function moduleText(recordModules, characterId, en, client) {
   return out;
 }
 
+function summonText(summons, en, client, owner) {
+  const out = {};
+  for (const summon of summons) {
+    const enToken = en.characters[summon.id];
+    const clientToken = client.characters[summon.id];
+    if (!enToken || !clientToken?.phases?.length
+      || !en.characters[owner]?.displayTokenDict?.[summon.id]
+      || !client.characters[owner]?.displayTokenDict?.[summon.id]) continue;
+    const name = enToken.name === summon.name ? stripRichText(clientToken.name) : '';
+    const paired = summon.description && stripRichText(enToken.description) === summon.description
+      && !!attempt(() => same(summon.phases, summonPhases(enToken)) && same(summon.phases, summonPhases(clientToken)));
+    const description = paired ? stripRichText(clientToken.description) : '';
+    if (name || description) out[summon.id] = { ...(name ? { name } : {}), ...(description ? { description } : {}) };
+  }
+  return out;
+}
+
 /** One operator's text in one client, or null when nothing paired. */
-export function operatorText(record, en, client) {
+export function operatorText(record, en, client, summons = []) {
   const id = record.internalName;
   const enCharacter = en.characters[id];
   const clientCharacter = client.characters[id];
@@ -352,11 +370,13 @@ export function operatorText(record, en, client) {
   if (Object.keys(baseSkills).length) text.baseSkills = sorted(baseSkills);
   const modules = moduleText(record.modules, id, en, client);
   if (Object.keys(modules).length) text.modules = sorted(modules);
+  const tokens = summonText(summons, en, client, id);
+  if (Object.keys(tokens).length) text.summons = sorted(tokens);
   return Object.keys(text).length ? text : null;
 }
 
 /** The text file from the site's records and each client's tables. */
-export function officialRecordText(records, en, clients) {
+export function officialRecordText(records, en, clients, summons = {}) {
   const languages = {};
   for (const language of Object.keys(LANGUAGES)) {
     const operators = {};
@@ -364,9 +384,10 @@ export function officialRecordText(records, en, clients) {
     const marked = markedTables(client);
     for (const record of records) {
       if (!record.name) continue;
-      const text = operatorText(record, en, client);
+      const tokens = rows(summons[record.internalName]);
+      const text = operatorText(record, en, client, tokens);
       if (!text) continue;
-      const keywords = attempt(() => operatorLinks(text, operatorText(record, en, marked), client, en.terms ?? {}));
+      const keywords = attempt(() => operatorLinks(text, operatorText(record, en, marked, tokens), client, en.terms ?? {}));
       operators[record.name] = { id: record.internalName, ...text, ...(keywords ?? {}) };
     }
     languages[language] = sorted(operators);
@@ -400,12 +421,14 @@ export function syncOfficialRecordText(root, excel) {
   const en = readClient(excel.en, 'EN');
   const clients = Object.fromEntries(Object.entries(LANGUAGES).map(([language, region]) => [language, readClient(excel[region], region.toUpperCase())]));
   const records = siteRecords(root);
-  const file = officialRecordText(records, en, clients);
+  const summonsPath = path.join(root, 'data/operator-summons.json');
+  const summons = fs.existsSync(summonsPath) ? JSON.parse(fs.readFileSync(summonsPath, 'utf8')) : {};
+  const file = officialRecordText(records, en, clients, summons);
   const counts = {};
   for (const [language, operators] of Object.entries(file.text)) {
     const values = Object.values(operators);
     const items = kind => values.reduce((sum, op) => sum + (Array.isArray(op[kind]) ? op[kind].filter(Boolean).length : op[kind] && typeof op[kind] === 'object' ? Object.keys(op[kind]).length : op[kind] ? 1 : 0), 0);
-    counts[language] = { operators: values.length, skills: items('skills'), talents: items('talents'), traits: items('trait'), potentials: items('potentials'), baseSkills: items('baseSkills'), modules: items('modules'), links: items('links') };
+    counts[language] = { operators: values.length, skills: items('skills'), talents: items('talents'), traits: items('trait'), potentials: items('potentials'), baseSkills: items('baseSkills'), modules: items('modules'), summons: items('summons'), links: items('links') };
     if (values.length < records.length * LEAST_SHARE) throw new Error(`${language}: only ${values.length} of ${records.length} operators paired`);
   }
   const next = `${JSON.stringify(file, null, 1)}\n`;
