@@ -17,6 +17,14 @@
  *   - a material by its `itemId` in data/material-catalogue.json (30011), in item_table, keyed
  *     by the site's name for it. The catalogue is rebuilt later in the same run, so a material
  *     new tonight is named the night after;
+ *   - any other item an event's reward list prints (Originite Prime, permits, sanity potions,
+ *     event currencies) by the item id data/event-rewards.json gives it, in item_table, keyed by
+ *     the site's name like the materials. Only where the EN client gives every id under that
+ *     name the site's own name: a name the site worded itself ("... Permit (ten-roll)", an
+ *     announcement's name for an item not on Global yet) is not the client's, so the client's
+ *     name for the id would say something else. A name over several ids (each rerun's copy of
+ *     an event currency) is kept in a language only where that client names every id alike;
+ *     a material in the catalogue keeps its catalogue id;
  *   - a stage by its record's `id` (main_01-07) in stage_table, keyed by its slug.
  *
  * The operator records' own `otherLanguages` are not a source: they were typed in from the
@@ -56,6 +64,9 @@ export const OUTPUT = 'data/official-names.json';
 /** Each language and the client whose tables print it. */
 export const LANGUAGES = { ja: 'jp', ko: 'kr', 'zh-CN': 'cn' };
 const OPERATOR_FOLDERS = /^operators-\dstar$/;
+/* What an event's reward list holds that is not an item: those are named elsewhere (operators,
+   outfits) or not at all (furniture, the free roll). */
+const NOT_ITEMS = new Set(['furniture', 'operator', 'outfit', 'free-roll']);
 /* The fewest rows a real table has, well under today's (EN 2026-12: 1,100 characters with
    tokens and traps, 494 named outfits, 76 branches, 1,687 enemies, 1,498 items, 3,433
    stages): a truncated download must not empty the file. */
@@ -83,10 +94,38 @@ export function clientNames(tables) {
 }
 
 /**
+ * The items an event reward list names that the material catalogue does not, with the ids each
+ * name was given and the client's names for it: {site name: {ids, names: {language: name}}}.
+ * A name joins only where the EN client calls every one of its game ids by that name; a language
+ * keeps a name only where that client has every id and names them all alike.
+ */
+export function rewardItemNames(rewardItems, materials, english, clients) {
+  const ids = new Map();
+  for (const item of rewardItems ?? []) {
+    // An item an announcement listed has no game id there (`announcement:<name>`): not a join.
+    if (!item?.name || !item?.id || materials.has(item.name) || String(item.id).startsWith('announcement:')) continue;
+    ids.set(item.name, new Set([...(ids.get(item.name) ?? []), String(item.id)]));
+  }
+  const out = {};
+  for (const [name, set] of ids) {
+    const list = [...set].sort();
+    if (!list.every(id => english.items[id] === name)) continue;
+    const names = {};
+    for (const language of Object.keys(LANGUAGES)) {
+      const found = new Set(list.map(id => clients[language]?.items?.[id]));
+      const [only] = found;
+      if (found.size === 1 && only) names[language] = only;
+    }
+    out[name] = { ids: list, names };
+  }
+  return out;
+}
+
+/**
  * The names file from the site's records and each client's names.
  *
  * @param site {operators: [{name, internalName, branch}], skins: [{name, model, skinId}],
- *   enemies: [{slug, id}], items: [{name, itemId}], stages: [{slug, id}]}
+ *   enemies: [{slug, id}], items: [{name, itemId}], rewardItems: [{name, id}], stages: [{slug, id}]}
  * @param english the EN client's names (clientNames), for the branch ids
  * @param clients {ja: clientNames, ko: clientNames, 'zh-CN': clientNames}
  */
@@ -133,9 +172,15 @@ export function officialNames(site, english, clients) {
     }
     return sorted(out);
   };
+  // The other items a reward list prints, after the materials, under the lowest of their ids.
+  const items = byId(site.items, 'items', 'name', 'itemId');
+  const materials = new Set((site.items ?? []).map(item => item?.name).filter(Boolean));
+  for (const [name, row] of Object.entries(rewardItemNames(site.rewardItems, materials, english, clients))) {
+    if (Object.keys(row.names).length) items[name] = { id: row.ids[0], ...row.names };
+  }
   return {
     version: 1, languages: LANGUAGES, operators: sorted(operators), outfits: sorted(outfits), branches: sorted(branches),
-    enemies: byId(site.enemies, 'enemies', 'slug', 'id'), items: byId(site.items, 'items', 'name', 'itemId'), stages: byId(site.stages, 'stages', 'slug', 'id'),
+    enemies: byId(site.enemies, 'enemies', 'slug', 'id'), items: sorted(items), stages: byId(site.stages, 'stages', 'slug', 'id'),
   };
 }
 
@@ -170,7 +215,17 @@ function siteRecords(root) {
   const stages = folder('stages').map(({ slug, id }) => ({ slug, id }));
   const catalogue = path.join(data, 'material-catalogue.json');
   const items = fs.existsSync(catalogue) ? Object.entries(JSON.parse(fs.readFileSync(catalogue, 'utf8')).items ?? {}).map(([name, row]) => ({ name, itemId: row?.itemId })) : [];
-  return { operators, skins: (Array.isArray(skins) ? skins : skins.skins ?? []).map(({ name, model, skinId }) => ({ name, model, skinId })), enemies, items, stages };
+  // Every item an event's reward list gives, each with the id the tables gave it.
+  const rewardsFile = path.join(data, 'event-rewards.json');
+  const rewardItems = [];
+  const collect = value => {
+    if (Array.isArray(value)) { value.forEach(collect); return; }
+    if (!value || typeof value !== 'object') return;
+    if (typeof value.name === 'string' && typeof value.kind === 'string' && value.id && !NOT_ITEMS.has(value.kind)) rewardItems.push({ name: value.name, id: String(value.id) });
+    Object.values(value).forEach(collect);
+  };
+  if (fs.existsSync(rewardsFile)) collect(JSON.parse(fs.readFileSync(rewardsFile, 'utf8')).events ?? {});
+  return { operators, skins: (Array.isArray(skins) ? skins : skins.skins ?? []).map(({ name, model, skinId }) => ({ name, model, skinId })), enemies, items, rewardItems, stages };
 }
 
 /** Writes data/official-names.json under `root` from the four clients' excel folders. */
@@ -179,12 +234,16 @@ export function syncOfficialNames(root, excel) {
   const clients = Object.fromEntries(Object.entries(LANGUAGES).map(([language, region]) => [language, readTables(excel[region], region.toUpperCase())]));
   const site = siteRecords(root);
   const names = officialNames(site, english, clients);
+  const materials = new Set(site.items.map(item => item.name).filter(Boolean));
+  // The reward items whose site name is the EN client's: the ones a client could name.
+  const rewards = Object.keys(rewardItemNames(site.rewardItems, materials, english, clients)).length;
   const counts = Object.fromEntries(Object.keys(LANGUAGES).map(language => [language, {
     operators: Object.values(names.operators).filter(row => row[language]).length,
     outfits: Object.values(names.outfits).filter(row => row[language]).length,
     branches: Object.values(names.branches).filter(row => row[language]).length,
     enemies: Object.values(names.enemies).filter(row => row[language]).length,
-    items: Object.values(names.items).filter(row => row[language]).length,
+    items: Object.entries(names.items).filter(([name, row]) => materials.has(name) && row[language]).length,
+    rewards: Object.entries(names.items).filter(([name, row]) => !materials.has(name) && row[language]).length,
     stages: Object.values(names.stages).filter(row => row[language]).length,
   }]));
   // The site's released operators are in the JP and KR clients almost to a row; a join that
@@ -196,6 +255,9 @@ export function syncOfficialNames(root, excel) {
     for (const [kind, share] of [['enemies', 0.6], ['items', 0.6], ['stages', 0.5]]) {
       if (count[kind] < site[kind].length * share) throw new Error(`${language}: only ${count[kind]} of ${site[kind].length} ${kind} have a name`);
     }
+    // The other reward items apart, so they cannot hide a broken material join: most are on
+    // every client (2026-12-10: JP and KR 141 of 141, CN 140); an event not on JP or KR yet is a few.
+    if (count.rewards < rewards * 0.6) throw new Error(`${language}: only ${count.rewards} of ${rewards} reward items have a name`);
   }
   const next = `${JSON.stringify(names, null, 2)}\n`;
   const at = path.join(root, OUTPUT);
@@ -207,7 +269,7 @@ export function syncOfficialNames(root, excel) {
     operators: site.operators.map(operator => operator.name).filter(name => name && !names.operators[name]).sort(),
     branches: [...new Set(site.operators.map(operator => operator.branch).filter(Boolean))].filter(branch => !names.branches[branch]).sort(),
   };
-  return { counts, changed, unnamed, operators: site.operators.length, outfits: site.skins.length, enemies: site.enemies.length, items: site.items.length, stages: site.stages.length };
+  return { counts, changed, unnamed, operators: site.operators.length, outfits: site.skins.length, enemies: site.enemies.length, items: site.items.length, rewards, stages: site.stages.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -228,7 +290,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     });
     for (const [language, count] of Object.entries(result.counts)) {
       console.log(`  ${language}: ${count.operators} of ${result.operators} operators, ${count.outfits} of ${result.outfits} outfits, ${count.branches} branches, `
-        + `${count.enemies} of ${result.enemies} enemies, ${count.items} of ${result.items} materials, ${count.stages} of ${result.stages} stages`);
+        + `${count.enemies} of ${result.enemies} enemies, ${count.items} of ${result.items} materials, ${count.rewards} of ${result.rewards} other reward items, ${count.stages} of ${result.stages} stages`);
     }
     for (const [kind, list] of Object.entries(result.unnamed)) if (list.length) console.log(`  ${kind} no client names (English stays): ${list.join(', ')}`);
     console.log(result.changed ? `Wrote ${OUTPUT}.` : `${OUTPUT} is unchanged.`);
