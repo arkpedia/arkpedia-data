@@ -88,7 +88,7 @@ stage official-names --needs upstream-cn,upstream-en --timeout-minutes 20 -- nod
 # official-names, whose JP and KR checkout it reuses.
 stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-game-terms.mjs
 # The game's own words for each operator's record text (skills, talents, trait, potentials,
-# base skills, modules) in the same three languages (data/official-record-text.json). An item
+# base skills, modules and summons) in the same three languages (data/official-record-text.json). An item
 # is written only where the EN tables, rendered by the English refresh's own code, give the
 # record's English at that place, and the client's numbers equal Global's; anything else
 # stays English. After the English refresh, whose records it pairs with, and official-names,
