@@ -26,6 +26,7 @@
  *     an event currency) is kept in a language only where that client names every id alike;
  *     a material in the catalogue keeps its catalogue id;
  *   - a stage by its record's `id` (main_01-07) in stage_table, keyed by its slug.
+ *     Integrated Strategies and Reclamation use the level IDs from their own mode tables.
  *
  * The operator records' own `otherLanguages` are not a source: they were typed in from the
  * wiki, and against these tables 54 of 404 Japanese and 17 of 396 Korean names differed
@@ -39,9 +40,8 @@
  *   - Traditional Chinese. No mirror carries the TW client's tables, and a zh-TW name
  *     derived from the zh-CN one would be a guess: the two clients name operators apart.
  *   - Class names (Vanguard, Guard, ...). No table carries them; they are interface text.
- *   - Stages outside stage_table: Integrated Strategies, Contingency Contract, Reclamation
- *     and the other modes with tables of their own (840 of 4,262 site stages, 2026-12-10).
- *     The site prints their English names.
+ *   - Contingency Contract and modes without an entry in stage_table, roguelike_topic_table
+ *     or sandbox_perm_table. The site prints their English names.
  *
  * A name that equals the English one is kept: it is that client's official name.
  *
@@ -59,6 +59,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { modeStageNames } from './official-mode-stage-names.mjs';
 
 export const OUTPUT = 'data/official-names.json';
 /** Each language and the client whose tables print it. */
@@ -198,6 +199,9 @@ function readTables(excel, label) {
     const count = Object.keys(names[kind]).length;
     if (count < fewest) throw new Error(`${label}: ${count} ${kind} with a name, fewer than the ${fewest} a real table has`);
   }
+  // Guard the ordinary stage table independently. Mode records cannot make up for a truncated file.
+  const modes = modeStageNames(read('roguelike_topic_table.json'), read('sandbox_perm_table.json'));
+  names.stages = { ...modes, ...names.stages };
   return names;
 }
 
@@ -212,7 +216,7 @@ function siteRecords(root) {
   const folder = name => (fs.existsSync(path.join(data, name)) ? fs.readdirSync(path.join(data, name)).filter(file => file.endsWith('.json')).sort()
     .map(file => JSON.parse(fs.readFileSync(path.join(data, name, file), 'utf8'))) : []);
   const enemies = folder('enemies').flatMap(file => (file.enemies ?? []).map(({ slug, id }) => ({ slug, id })));
-  const stages = folder('stages').map(({ slug, id }) => ({ slug, id }));
+  const stages = folder('stages').map(({ slug, id, content }) => ({ slug, id, kind: content?.kind }));
   const catalogue = path.join(data, 'material-catalogue.json');
   const items = fs.existsSync(catalogue) ? Object.entries(JSON.parse(fs.readFileSync(catalogue, 'utf8')).items ?? {}).map(([name, row]) => ({ name, itemId: row?.itemId })) : [];
   // Every item an event's reward list gives, each with the id the tables gave it.
@@ -249,6 +253,11 @@ export function syncOfficialNames(root, excel) {
   // The site's released operators are in the JP and KR clients almost to a row; a join that
   // found few of them read the wrong table or lost the ids, and must not replace the file.
   for (const [language, count] of Object.entries(counts)) {
+    for (const kind of ['integrated_strategies', 'reclamation']) {
+      const stages = site.stages.filter(stage => stage.kind === kind);
+      const joined = stages.filter(stage => names.stages[stage.slug]?.[language]).length;
+      if (joined < stages.length * 0.8) throw new Error(`${language}: only ${joined} of ${stages.length} ${kind} stages have a name`);
+    }
     if (count.operators < site.operators.length * 0.6) throw new Error(`${language}: only ${count.operators} of ${site.operators.length} operators have a name`);
     // Every site enemy and material joins today; four in five stages do (the rest are modes
     // with tables of their own). Far fewer is a broken join, not a slow client.
