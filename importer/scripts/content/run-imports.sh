@@ -144,6 +144,8 @@ stage medal-layouts -- python3 scripts/imports/import-medal-layouts.py
 # and any operator whose avatar the client ships while the site has no icon for them yet.
 stage client-art -- python3 scripts/imports/shadow-client-art.py
 stage medal-catalogue -- node scripts/build/build-medal-catalogue.mjs
+# Official client text follows the Global catalogue without rewriting its IDs or art.
+stage official-medal-text --needs official-names,medal-catalogue -- node scripts/sync/sync-official-medal-text.mjs
 # Each event's all-stages medal out of that catalogue, for the Pull Planner's rerun ticks.
 stage rerun-clear-medals --needs medal-catalogue -- node scripts/build/build-rerun-clear-medals.mjs
 stage reward-names -- node scripts/sync/sync-reward-names.mjs
