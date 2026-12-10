@@ -17,6 +17,7 @@
  *   - a material by its `itemId` in data/material-catalogue.json (30011), in item_table, keyed
  *     by the site's name for it. The catalogue is rebuilt later in the same run, so a material
  *     new tonight is named the night after;
+ *   - a faction by its team ID (handbook_team_table); the display lookup keeps the site's labels.
  *   - a stage by its record's `id` (main_01-07) in stage_table, keyed by its slug.
  *
  * The operator records' own `otherLanguages` are not a source: they were typed in from the
@@ -51,6 +52,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { clientFactions, factionNames } from './official-factions.mjs';
 
 export const OUTPUT = 'data/official-names.json';
 /** Each language and the client whose tables print it. */
@@ -79,7 +81,8 @@ export function clientNames(tables) {
     if (text(row?.subProfessionName)) branches[id] = text(row.subProfessionName);
   }
   const byName = source => Object.fromEntries(Object.entries(source ?? {}).flatMap(([id, row]) => (text(row?.name) ? [[id, text(row.name)]] : [])));
-  return { characters, outfits, branches, enemies: byName(tables.enemies?.enemyData), items: byName(tables.items?.items), stages: byName(tables.stages?.stages) };
+  const factions = clientFactions(tables.teams);
+  return { characters, outfits, branches, ...(tables.teams ? { factions } : {}), enemies: byName(tables.enemies?.enemyData), items: byName(tables.items?.items), stages: byName(tables.stages?.stages) };
 }
 
 /**
@@ -133,8 +136,9 @@ export function officialNames(site, english, clients) {
     }
     return sorted(out);
   };
+  const factions = factionNames(english.factions, Object.fromEntries(Object.keys(LANGUAGES).map(lang => [lang, clients[lang]?.factions])));
   return {
-    version: 1, languages: LANGUAGES, operators: sorted(operators), outfits: sorted(outfits), branches: sorted(branches),
+    version: 1, languages: LANGUAGES, ...(Object.keys(factions).length ? { factions: sorted(factions) } : {}), operators: sorted(operators), outfits: sorted(outfits), branches: sorted(branches),
     enemies: byId(site.enemies, 'enemies', 'slug', 'id'), items: byId(site.items, 'items', 'name', 'itemId'), stages: byId(site.stages, 'stages', 'slug', 'id'),
   };
 }
@@ -147,12 +151,13 @@ function readTables(excel, label) {
   };
   const names = clientNames({
     characters: read('character_table.json'), patch: read('char_patch_table.json'), skins: read('skin_table.json'), modules: read('uniequip_table.json'),
-    enemies: read('enemy_handbook_table.json'), items: read('item_table.json'), stages: read('stage_table.json'),
+    teams: read('handbook_team_table.json'), enemies: read('enemy_handbook_table.json'), items: read('item_table.json'), stages: read('stage_table.json'),
   });
   for (const [kind, fewest] of Object.entries(FEWEST)) {
     const count = Object.keys(names[kind]).length;
     if (count < fewest) throw new Error(`${label}: ${count} ${kind} with a name, fewer than the ${fewest} a real table has`);
   }
+  if (Object.keys(names.factions ?? {}).length < 20) throw new Error(`${label}: faction table is incomplete`);
   return names;
 }
 
