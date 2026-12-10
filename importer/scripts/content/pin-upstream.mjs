@@ -44,6 +44,8 @@ export const MIRRORS = [
   { repository: 'ArknightsAssets/ArknightsAssets2', branch: 'en' },
   // The CN client's furniture shop thumbnails; retain them beside Global's.
   { repository: 'ArknightsAssets/ArknightsAssets2', branch: 'cn', key: 'ArknightsAssets/ArknightsAssets2:cn' },
+  // Arknights: Endfield's game tables, for the Endfield tier-list dataset (sync-endfield-tier-list.mjs).
+  { repository: 'rmxlinux/EndfieldData', branch: 'main' },
 ];
 /*
  * Where the CN tables (gamedata/excel and gamedata/levels) may come from, in order: ALL of
