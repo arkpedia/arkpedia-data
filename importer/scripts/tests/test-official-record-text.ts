@@ -238,3 +238,30 @@ test('the nightly import runs the stage after the English refresh and official-n
   assert.ok(run.indexOf('stage official-record-text ') > run.indexOf('stage operator-english '), 'after the English refresh, whose records it pairs with');
   assert.ok(run.indexOf('stage official-record-text ') > run.indexOf('stage official-names '), 'after official-names, whose JP and KR checkout it reuses');
 });
+
+test('summon names join by token id and descriptions require matching Global source and stats', () => {
+  const [en, jp] = [tables('en'), tables('jp')];
+  const tokenId = 'token_001_alpha';
+  const stats = { maxHp: 100, atk: 20, def: 10, magicResistance: 0, cost: 5, blockCnt: 1, baseAttackTime: 1, respawnTime: 10 };
+  const defaultPhase = { maxLevel: 1, attributesKeyFrames: [{ level: 1, data: stats }] };
+  const owner = 'char_900_alpha';
+  const addToken = (table: ReturnType<typeof tables>, shown: boolean, name: string, description: string, phase = defaultPhase) => ({
+    ...table,
+    characters: {
+      [owner]: { ...table.characters[owner], displayTokenDict: { [tokenId]: shown } },
+      [tokenId]: { name, description, phases: [phase] },
+      unrelated: { name, description, phases: [phase] },
+    },
+  });
+  const global = addToken(en, true, 'Token', 'Blocks one enemy');
+  const client = addToken(jp, true, 'トークン', '敵を1体までブロック');
+  const summon = { id: tokenId, name: 'Token', description: 'Blocks one enemy', phases: [{ maxLevel: 1, frames: [{ level: 1, stats }] }] };
+  assert.deepEqual(operatorText(record(), global, client, [summon]).summons, { [tokenId]: { name: 'トークン', description: '敵を1体までブロック' } });
+  assert.equal(operatorText(record(), global, client, [{ ...summon, id: 'unrelated' }]).summons, undefined);
+  assert.deepEqual(operatorText(record(), global, client, [{ ...summon, description: 'Hand-edited source' }]).summons, { [tokenId]: { name: 'トークン' } });
+  const changedStats = addToken(jp, true, 'トークン', '敵を2体までブロック', { ...defaultPhase, attributesKeyFrames: [{ level: 1, data: { ...stats, blockCnt: 2 } }] });
+  assert.deepEqual(operatorText(record(), global, changedStats, [summon]).summons, { [tokenId]: { name: 'トークン' } });
+  assert.deepEqual(operatorText(record(), addToken(en, true, 'Token', 'Blocks one enemy', changedStats.characters[tokenId].phases[0]), client, [summon]).summons, { [tokenId]: { name: 'トークン' } });
+  assert.equal(operatorText(record(), addToken(en, false, 'Token', 'Blocks one enemy'), client, [summon]).summons, undefined);
+  assert.equal(operatorText(record(), global, addToken(jp, false, 'トークン', '敵を1体までブロック'), [summon]).summons, undefined);
+});
