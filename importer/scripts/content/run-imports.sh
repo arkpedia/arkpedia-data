@@ -92,6 +92,13 @@ stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node sc
 # stays English. After the English refresh, whose records it pairs with, and official-names,
 # whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
 stage official-record-text --needs upstream-cn,upstream-en,operator-english --timeout-minutes 20 -- node scripts/sync/sync-official-record-text.mjs
+# The game's own words for what the site prints about an outfit (its blurb and collection line)
+# and each outfit series' name, in the same three languages (data/official-skin-text.json),
+# joined on the skin id and the brand id. A client's text is written only where it is cut the
+# way the record's English was; anything else stays English. After the catalogue, which writes
+# data/skins.json, and official-names, whose JP and KR checkout it reuses. A missing or short
+# table fails it; yesterday's stays.
+stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-skin-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
