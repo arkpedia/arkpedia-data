@@ -53,13 +53,16 @@ does not count as new content. GitHub scheduling and the import/publication runt
 still add latency; this is not an instant social-media listener.
 
 The `announced-windows` stage reconciles uniquely named EN events and banners from
-cached official notices. Stage-phase durations, banner durations and shop closes stay
-separate. Collaboration prefixes in section headings are accepted. Ambiguous event
-identities and unreadable stage durations retain the previous record and enter
-quarantine. Confirmed records include the official source URL and populate EN's
-regional schedule even before the client's activity/pool exists; JP/KR require their
-own confirmation. The official notice fixture 5092 guards Thunder in the Azure Dream's
-November 16 opening, November 30 stage/banner close and December 7 shop close.
+cached official notices, as well as Joint Operation announcements (dates and 6★/5★
+lineups), and `recurring-banners` reconciles shipped EN Joint Operation client pools
+(`NORM_EN_*` named `Joint Operation`) via `global-client-banners.mjs`. Stage-phase
+durations, banner durations and shop closes stay separate. Collaboration prefixes in
+section headings are accepted. Ambiguous event identities and unreadable stage durations
+retain the previous record and enter quarantine. Confirmed records include the official
+source URL and populate EN's regional schedule even before the client's activity/pool
+exists; JP/KR require their own confirmation. The official notice fixture 5092 guards
+Thunder in the Azure Dream's November 16 opening, November 30 stage/banner close and
+December 7 shop close.
 
 Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a step that fails has
 its changes put back and costs only its own records. `run-imports.sh` and
