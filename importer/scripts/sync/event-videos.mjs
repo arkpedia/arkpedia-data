@@ -87,7 +87,9 @@ const OPERATOR_EP = /^\s*arknights\s+ep\s*[-–]\s*(.+?)\s*$/i;
 /** A name as words: letters, digits and '#' (Vector Breakthrough #2), lower case, curly quotes
  *  straightened, every other mark a space. "Zwillingstürme im Herbst" keeps its ü. */
 export function words(text) {
-  return String(text ?? '').normalize('NFKC').toLowerCase()
+  return String(text ?? '')
+    .replace(/#([A-Za-z][A-Za-z0-9]*)/g, (_, tag) => tag.replace(/([a-z0-9])([A-Z])/g, '$1 $2'))
+    .normalize('NFKC').toLowerCase()
     .replace(/[‘’ʼ]/g, "'")
     .replace(/'/g, '')
     .replace(/[^\p{L}\p{N}#]+/gu, ' ')

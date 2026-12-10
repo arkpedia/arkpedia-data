@@ -418,7 +418,7 @@ export function buildEventRewards(events, tables, posts, cn) {
     };
     const addNews = section => {
       const lines = section.lines.slice(0, NEWS_LINES);
-      if (!lines.length || (own.length >= 6 && fold(section.title).includes(own)) || sameGroup('news', section.title)) return;
+      if (!lines.length || (own.length >= 6 && (fold(section.title).includes(own) || fold(postEventName(section.title)).includes(own))) || sameGroup('news', section.title)) return;
       const pictures = sectionArt(section);
       groups.push({ kind: 'news', title: section.title, source: post.url, ...(Number.isFinite(post.publishTime) ? { published: new Date(post.publishTime).toISOString() } : {}), items: [], lines,
         ...(pictures.length ? { art: pictures } : {}), ...(postArt ? { postArt } : {}) });
