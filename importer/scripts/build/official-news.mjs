@@ -321,6 +321,7 @@ export function postWindow(lines, publishTime) {
 export function postEventName(title) {
   return String(title ?? '')
     .replace(/^\s*(?:\[[^\]]*\]\s*)?(?:new\s+)?(?:sidestory|side story|story collection(?: event)?|main theme episode\s*\d+|collab event|intermezzi)\s*:\s*/i, '')
+    .replace(/^\s*contingency\s+contract\s*:?\s*(?:season\s*#?\d+\s+)?(?:operation|battleplan)\s+/i, 'Contingency Contract ')
     .replace(/\s+(?:limited-time\s+event\s+)?(?:open|now open|rerun|begins|is open)\s*!?\s*$/i, '')
     .trim();
 }

@@ -75,6 +75,8 @@ stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/syn
 stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-official-tables.py
 # The game's own names for operators, outfits and branches in Japanese, Korean and Simplified
 # Chinese, joined on the game's ids, for the site's language layer (data/official-names.json).
+# Also enemies, stages, materials and the other items events' reward lists print, by the ids in
+# event-rewards.json, which the stage refresh writes.
 # After the stage refresh (EN tables) and upstream-cn (CN tables); it checks out the JP and KR
 # tables itself, from the same repository and pinned commit as the EN ones. A table that is
 # missing or cut short fails it, and yesterday's names stay.
@@ -92,6 +94,28 @@ stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node sc
 # stays English. After the English refresh, whose records it pairs with, and official-names,
 # whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
 stage official-record-text --needs upstream-cn,upstream-en,operator-english --timeout-minutes 20 -- node scripts/sync/sync-official-record-text.mjs
+# The game's own words for each enemy's handbook text (description, abilities, race) in the
+# same three languages (data/official-enemy-text.json), keyed by slug as official-names keys
+# enemy names. Written only where the EN handbook, rendered by the enemy records' own code,
+# gives the record's English, and an ability list only where the client's lines match it in
+# number and format; anything else stays English. After the stage refresh's enemy-records,
+# whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
+# missing or short table fails it; yesterday's stays.
+stage official-enemy-text --needs upstream-cn,upstream-en,enemy-records --timeout-minutes 20 -- node scripts/sync/sync-official-enemy-text.mjs
+# The game's own words for the stage pages' record text in the same three languages
+# (data/official-stage-text.json): stage descriptions, chapter, event and mode names, storyline
+# headings, map tiles and the devices a map starts with, joined on the game's ids and written
+# only where the EN table gives the site's English. After the stage refresh, whose records it
+# pairs with, and official-names, whose JP and KR checkout it reuses. A missing or short table
+# fails it; yesterday's stays.
+stage official-stage-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-stage-text.mjs
+# The game's own words for what the site prints about an outfit (its blurb and collection line)
+# and each outfit series' name, in the same three languages (data/official-skin-text.json),
+# joined on the skin id and the brand id. A client's text is written only where it is cut the
+# way the record's English was; anything else stays English. After the catalogue, which writes
+# data/skins.json, and official-names, whose JP and KR checkout it reuses. A missing or short
+# table fails it; yesterday's stays.
+stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-skin-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
@@ -129,6 +153,14 @@ stage reward-names -- node scripts/sync/sync-reward-names.mjs
 stage voices --needs charwords -- env ARKPEDIA_EN_CHARWORDS=.cache/upstream/en-gamedata/en/gamedata/excel/charword_table.json \
   ARKPEDIA_EN_SKINS=.cache/upstream/en-gamedata/en/gamedata/excel/skin_table.json \
   ARKPEDIA_EN_SUPPLEMENTAL_CHARWORDS="$supplemental_charwords" npm run voices:refresh
+# The game's own words for each operator's story text (profile, basic info, physical exam,
+# archive files, voice lines) in Japanese, Korean and Simplified Chinese
+# (data/official-operator-story.json). Every item is joined by game id and written only where
+# the EN tables give the record's English there and the client's shape (stories, rows, voice
+# ids) equals EN's; anything else stays English. After the English refresh and the voice lines,
+# whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
+# missing or short table fails it; yesterday's stays.
+stage official-operator-story --needs upstream-cn,upstream-en,operator-english,voices --timeout-minutes 20 -- node scripts/sync/sync-official-operator-story.mjs
 # Monster Siren's new albums and songs, before the lyrics that key on them.
 stage albums -- npm run albums:refresh
 # Explicit lobby uses from PRTS, matched to released songs and known event identities.
