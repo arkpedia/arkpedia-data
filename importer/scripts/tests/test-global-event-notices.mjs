@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { eventNoticeWindow, reconcileGlobalEventNotices, applyAnnouncedENWindows } from '../sync/global-event-notices.mjs';
+import { globalBannerNotices, reconcileGlobalClientBanners } from '../sync/global-client-banners.mjs';
 import { unpublishedNews, dispatchPlan } from '../content/client-version-dispatch.mjs';
 
 const post = JSON.parse(fs.readFileSync(new URL('./fixtures/official-news/5092.json', import.meta.url), 'utf8'));
@@ -95,4 +96,177 @@ test('news discovery compares first-party recent event IDs and fails closed with
   assert.deepEqual(await unpublishedNews(fetcher, () => [{name: '5091.json'}], 'main', new Date(now)), [5092]);
   await assert.rejects(unpublishedNews(fetcher, () => [], 'main', new Date(now)), /baseline unavailable/);
   await assert.rejects(unpublishedNews(async () => ({ok: false, status: 503}), () => [], 'main', new Date(now)), /503/);
+});
+
+const jo5299 = {
+  id: 5299,
+  title: 'CONTINGENCY CONTRACT: SEASON #5 BATTLEPLAN OBLITERATION OPEN',
+  publishTime: 1796698253706,
+  url: 'https://www.arknights.global/news/5299',
+  lines: [
+    '01 CONTINGENCY CONTRACT: SEASON #5 BATTLEPLAN OBLITERATION OPEN',
+    'DURATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+    '02 TARGETED OPERATOR HEADHUNTING OPEN: JOINT OPERATION',
+    'DURATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+    'DETAILS: During the event, the Targeted Operator Headhunting, [Joint Operation], opens, and ONLY the following Operators will appear in the 6★ and 5★ Operator List of this Standard Headhunting:',
+    '★★★★★★: Lemuen / Vulpisfoglia / Nasti / Nymph',
+    '★★★★★: Vetochki / Ripresa / Harmonie / Firewhistle / Kichisei / Fang the Fire-Sharpened',
+    'NOTE: This is a [Standard Headhunting].',
+  ],
+};
+
+const joOperators = [
+  ...['Lemuen', 'Vulpisfoglia', 'Nasti', 'Nymph', 'Ulpianus', 'Mantra', 'Narantuya', 'Reed the Flame Shadow'].map((name, i) => ({
+    internalName: `char_6_${i}`, name, rarity: 6,
+  })),
+  ...['Vetochki', 'Ripresa', 'Harmonie', 'Firewhistle', 'Kichisei', 'Fang the Fire-Sharpened', 'Grain Buds', 'Cairn', 'Figurino', 'Cantabile', 'Tippi'].map((name, i) => ({
+    internalName: `char_5_${i}`, name, rarity: 5,
+  })),
+];
+
+test('official Joint Operation notice confirms JO #22 timing, lineup, and regional window idempotently', () => {
+  const joNow = Date.parse('2026-12-10T15:50:00Z');
+  const jo21 = {
+    name: 'Joint Operation #21', pull_type: 'joint', global_date: '2026/08/20–2026/09/03',
+    globalPoolId: 'NORM_EN_41_0_3', six_stars: ['Mantra', 'Ulpianus', 'Narantuya', 'Reed the Flame Shadow'],
+    five_stars: ['Grain Buds', 'Cairn', 'Harmonie', 'Figurino', 'Cantabile', 'Tippi'],
+  };
+  const jo22 = {
+    name: '[jo] Joint Operation 22', category: 'special', year: 2026, global_date: null,
+    banner_image: '/headhunting-banner-images/Joint Operation 22.webp',
+    cnPoolId: 'NORM_74_0_5', cn_date: '2026/06/26–2026/07/10', pull_type: 'joint',
+    six_stars: ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph'],
+    five_stars: ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened'],
+    four_stars: [], rate_up_six_stars: [], lineupSource: 'wiki',
+    global_date_estimated: true, globalLineupPending: true,
+  };
+  const banners = [jo21, jo22];
+  assert.deepEqual(reconcileGlobalEventNotices({ events: [], banners, posts: [jo5299], operators: joOperators, now: joNow }), ['[jo] Joint Operation 22']);
+  assert.equal(jo22.global_date, '2026/12/10–2026/12/24');
+  assert.equal(jo22.global_date_estimated, false);
+  assert.equal(jo22.globalLineupPending, undefined);
+  assert.equal(jo22.globalScheduleStatus, 'announced');
+  assert.equal(jo22.lineupSource, 'announcement');
+  assert.deepEqual(jo22.global_window, {
+    startAt: '2026-12-10T15:00:00.000Z',
+    endAt: '2026-12-24T11:00:00.000Z',
+    timingSource: 'https://www.arknights.global/news/5299',
+  });
+  assert.deepEqual(jo22.six_stars, ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph']);
+  assert.deepEqual(jo22.five_stars, ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened']);
+  assert.deepEqual(reconcileGlobalEventNotices({ events: [], banners, posts: [jo5299], operators: joOperators, now: joNow }), []);
+
+  const enEvents = {}, enBanners = {};
+  applyAnnouncedENWindows(enEvents, enBanners, [], banners);
+  assert.deepEqual(enBanners['[jo] Joint Operation 22'], {
+    startAt: '2026-12-10T15:00:00.000Z',
+    endAt: '2026-12-24T11:00:00.000Z',
+    timingSource: 'https://www.arknights.global/news/5299',
+    status: 'announced',
+  });
+});
+
+test('Joint Operation notice advances by edition when Global swaps operators or lacks a CN forecast', () => {
+  const joNow = Date.parse('2026-12-10T15:50:00Z');
+  const jo21 = { name: 'Joint Operation #21', pull_type: 'joint', globalPoolId: 'NORM_EN_41_0_3', global_date: '2026/08/20–2026/09/03' };
+  const jo22Swapped = {
+    name: '[jo] Joint Operation 22', category: 'special', pull_type: 'joint', global_date: null,
+    cnPoolId: 'NORM_74_0_5', six_stars: ['Ulpianus', 'Lemuen', 'Vulpisfoglia', 'Nymph'],
+    five_stars: ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened'],
+    global_date_estimated: true, globalLineupPending: true,
+  };
+  assert.deepEqual(reconcileGlobalEventNotices({ events: [], banners: [jo21, jo22Swapped], posts: [jo5299], operators: joOperators, now: joNow }), ['[jo] Joint Operation 22']);
+  assert.deepEqual(jo22Swapped.six_stars, ['Lemuen', 'Vulpisfoglia', 'Nasti', 'Nymph']);
+  assert.equal(jo22Swapped.lineupSource, 'announcement');
+
+  const withoutForecast = [structuredClone(jo21)];
+  assert.deepEqual(reconcileGlobalEventNotices({ events: [], banners: withoutForecast, posts: [jo5299], operators: joOperators, now: joNow }), ['Joint Operation #22']);
+  assert.equal(withoutForecast[1].name, 'Joint Operation #22');
+  assert.equal(withoutForecast[1].banner_image, '/headhunting-banner-images/Joint Operation 22.webp');
+  assert.equal(withoutForecast[1].globalScheduleStatus, 'announced');
+});
+
+test('Joint Operation parser handles D URATION typo and rejects bad lineups safely', () => {
+  const typoPost = {
+    id: 4434,
+    url: 'https://www.arknights.global/news/4434',
+    publishTime: Date.parse('2026-12-08T02:50:00Z'),
+    lines: [
+      '02 TARGETED OPERATOR HEADHUNTING OPEN: JOINT OPERATION',
+      'D URATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+      '★★★★★★: Lemuen / Vulpisfoglia / Nasti / Nymph',
+      '★★★★★: Vetochki / Ripresa / Harmonie / Firewhistle / Kichisei / Fang the Fire-Sharpened',
+    ],
+  };
+  const parsed = globalBannerNotices([typoPost]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].kind, 'JOINT');
+  assert.equal(parsed[0].startAt, '2026-12-10T15:00:00.000Z');
+
+  const badPost = structuredClone(jo5299);
+  badPost.lines[5] = '★★★★★★: Lemuen / Vulpisfoglia / Unknown Operator';
+  const forecast = {
+    name: '[jo] Joint Operation 22', pull_type: 'joint', global_date: null,
+    global_date_estimated: true, globalLineupPending: true,
+    six_stars: ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph'],
+  };
+  const issues = [];
+  const changes = reconcileGlobalEventNotices({
+    events: [],
+    banners: [{ name: 'Joint Operation #21', pull_type: 'joint', globalPoolId: 'NORM_EN_41_0_3' }, forecast],
+    posts: [badPost],
+    operators: joOperators,
+    now: Date.parse('2026-12-10T15:50:00Z'),
+    onProblem: (_, reason) => issues.push(reason),
+  });
+  assert.deepEqual(changes, []);
+  assert.deepEqual(issues, ['Unreadable Joint Operation lineup']);
+  assert.equal(forecast.globalLineupPending, true);
+  assert.equal(forecast.globalScheduleStatus, undefined);
+});
+
+test('reconcileGlobalClientBanners links EN Joint Operation pools with and without official notices', () => {
+  const joNow = Date.parse('2026-12-10T16:00:00Z');
+  const jo21 = { name: 'Joint Operation #21', pull_type: 'joint', globalPoolId: 'NORM_EN_41_0_3', global_date: '2026/08/20–2026/09/03' };
+  const gachaTable = {
+    gachaPoolClient: [
+      { gachaPoolId: 'NORM_EN_41_0_3', gachaRuleType: 'NORMAL', gachaPoolName: 'Joint Operation', openTime: Date.parse('2026-08-20T15:00:00Z') / 1000, endTime: Date.parse('2026-09-03T10:59:59Z') / 1000 },
+      { gachaPoolId: 'NORM_EN_42_0_8', gachaRuleType: 'NORMAL', gachaPoolName: 'Joint Operation', openTime: Date.parse('2026-12-10T15:00:00Z') / 1000, endTime: Date.parse('2026-12-24T10:59:59Z') / 1000 },
+    ],
+  };
+
+  // Case A: already confirmed by official EN notice before client pool shipped
+  const announced = {
+    name: '[jo] Joint Operation 22', category: 'special', pull_type: 'joint',
+    global_date: '2026/12/10–2026/12/24', global_date_estimated: false, globalScheduleStatus: 'announced',
+    global_window: { startAt: '2026-12-10T15:00:00.000Z', endAt: '2026-12-24T11:00:00.000Z', timingSource: 'https://www.arknights.global/news/5299' },
+    six_stars: ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph'],
+    five_stars: ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened'],
+    lineupSource: 'announcement', banner_image: '/headhunting-banner-images/Joint Operation 22.webp',
+  };
+  const resAnnounced = reconcileGlobalClientBanners({ banners: [structuredClone(jo21), announced], gachaTable, operators: joOperators, clientSource: 'https://example.com/gacha_table.json', posts: [jo5299], now: joNow });
+  assert.equal(resAnnounced.changed, true);
+  assert.equal(announced.globalPoolId, 'NORM_EN_42_0_8');
+  assert.equal(announced.globalScheduleStatus, 'announced');
+  assert.equal(announced.global_window.timingSource, 'https://www.arknights.global/news/5299');
+  assert.equal(announced.lineupSource, 'announcement');
+  assert.equal(announced.banner_image, '/headhunting-banner-images/Joint Operation 22.webp');
+
+  // Case B: EN client pool ships without an official notice -> links via predecessor chain, withholds CN operators
+  const forecast = {
+    name: '[jo] Joint Operation 22', category: 'special', pull_type: 'joint', cnPoolId: 'NORM_74_0_5',
+    global_date: null, global_date_estimated: true, globalLineupPending: true,
+    six_stars: ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph'], five_stars: ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened'],
+    banner_image: '/headhunting-banner-images/Joint Operation 22.webp', lineupSource: 'wiki',
+  };
+  const resClientOnly = reconcileGlobalClientBanners({ banners: [structuredClone(jo21), forecast], gachaTable, operators: joOperators, clientSource: 'https://example.com/gacha_table.json', posts: [], now: joNow });
+  assert.equal(resClientOnly.changed, true);
+  assert.equal(forecast.globalPoolId, 'NORM_EN_42_0_8');
+  assert.equal(forecast.global_date, '2026/12/10–2026/12/24');
+  assert.equal(forecast.globalScheduleStatus, 'datamined');
+  assert.equal(forecast.globalLineupPending, true);
+  assert.equal(forecast.lineupSource, 'pending');
+  assert.deepEqual(forecast.six_stars, []);
+  assert.equal(forecast.banner_image, null);
+  assert.equal(resClientOnly.quarantine[0].action, 'published-partial');
 });
