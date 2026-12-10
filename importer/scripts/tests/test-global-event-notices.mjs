@@ -270,3 +270,41 @@ test('reconcileGlobalClientBanners links EN Joint Operation pools with and witho
   assert.equal(forecast.banner_image, null);
   assert.equal(resClientOnly.quarantine[0].action, 'published-partial');
 });
+
+test('Contingency Contract announcement 5299 confirms both event window and Joint Operation #22', () => {
+  const ccbNow = Date.parse('2026-12-10T16:00:00Z');
+  const ccbEvent = {
+    name: 'Contingency Contract Obliteration',
+    global: { dateRange: '2026/12/10–2026/12/24', note: 'ESTIMATED Global date, not officially confirmed' },
+  };
+  const jo21 = { name: 'Joint Operation #21', pull_type: 'joint', globalPoolId: 'NORM_EN_41_0_3', global_date: '2026/08/20–2026/09/03' };
+  const jo22 = {
+    name: '[jo] Joint Operation 22', category: 'special', pull_type: 'joint',
+    global_date: null, global_date_estimated: true, globalLineupPending: true,
+    six_stars: ['Nasti', 'Lemuen', 'Vulpisfoglia', 'Nymph'],
+    five_stars: ['Ripresa', 'Firewhistle', 'Vetochki', 'Harmonie', 'Kichisei', 'Fang the Fire-Sharpened'],
+  };
+  const changes = reconcileGlobalEventNotices({
+    events: [ccbEvent],
+    banners: [jo21, jo22],
+    posts: [jo5299],
+    operators: joOperators,
+    now: ccbNow,
+  });
+  assert.deepEqual(changes, ['Contingency Contract Obliteration', '[jo] Joint Operation 22']);
+  assert.deepEqual(ccbEvent.global, {
+    dateRange: '2026/12/10–2026/12/24',
+    note: null,
+    startAt: '2026-12-10T15:00:00.000Z',
+    endAt: '2026-12-24T11:00:00.000Z',
+    timingSource: 'https://www.arknights.global/news/5299',
+  });
+  assert.equal(jo22.globalScheduleStatus, 'announced');
+  assert.deepEqual(reconcileGlobalEventNotices({
+    events: [ccbEvent],
+    banners: [jo21, jo22],
+    posts: [jo5299],
+    operators: joOperators,
+    now: ccbNow,
+  }), []);
+});
