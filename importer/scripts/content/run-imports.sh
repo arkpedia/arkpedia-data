@@ -81,6 +81,8 @@ stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-off
 # tables itself, from the same repository and pinned commit as the EN ones. A table that is
 # missing or cut short fails it, and yesterday's names stay.
 stage official-names --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-names.mjs
+# The story readers keep their own groups and part order. This stage supplies optional display titles by client story ID.
+stage official-story-titles --needs official-names -- node scripts/sync/sync-official-story-titles.mjs
 # The game's own words for its terms (Stun, Arts damage, Sanity, recruitment tags) in the same
 # three languages (data/game-terms.json): the glossary the site's translations keep to. Each
 # curated form is checked against that client's own skill, talent and item texts by id; a form
