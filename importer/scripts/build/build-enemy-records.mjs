@@ -58,6 +58,7 @@ import { excel, levelsDir } from '../stage-pipeline/lib/gamedata.mjs';
 import { asList, enemySlugs, plain } from '../stage-pipeline/lib/level.mjs';
 import { text } from '../stage-pipeline/lib/text.mjs';
 import { beginStage } from '../lib/quarantine.mjs';
+import { handbookAbilities, handbookDescription } from './enemy-handbook-text.mjs';
 
 const ROOT = process.env.ARKPEDIA_ROOT || process.cwd();
 const BUNDLES = path.join(ROOT, 'data/enemies');
@@ -287,7 +288,6 @@ function buildRecord(id, entry, rows, { slugOf, races, bands, icon }) {
   const base = rows?.[0]?.enemyData || {};
   const name = plain(entry.name);
   const index = text(entry.enemyIndex);
-  const description = text(entry.description);
   const tags = asList(valueOf(base.enemyTags));
   return {
     slug: slugOf.get(id),
@@ -298,15 +298,12 @@ function buildRecord(id, entry, rows, { slugOf, races, bands, icon }) {
     sort: entry.sortId,
     hidden: Boolean(entry.hideInHandbook),
     icon,
-    // '-' is the handbook's placeholder for no description, as it is for no index.
-    flavour_text: description === '-' ? null : description,
+    flavour_text: handbookDescription(entry),
     race: tags.map((tag) => races[tag]?.raceName).find(Boolean) ?? null,
     movement: MOVEMENT[valueOf(base.motion)] ?? 'Ground',
     attack_position: ATTACK_POSITION[valueOf(base.applyWay)] ?? null,
     damage_type: asList(entry.damageType).map((t) => DAMAGE_TYPE[t] ?? t),
-    abilities: asList(entry.abilityList)
-      .map((a) => ({ text: text(a.text), format: String(a.textFormat || 'NORMAL').toLowerCase() }))
-      .filter((a) => a.text),
+    abilities: handbookAbilities(entry),
     levels: levels(rows, bands),
   };
 }

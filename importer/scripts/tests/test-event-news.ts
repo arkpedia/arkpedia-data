@@ -112,3 +112,38 @@ test("the board's banner items are the news of the event their banner opens with
   assert.deepEqual(boardGroups([cpt], banners, undefined), {});
   assert.doesNotThrow(() => assertEventRewards({ [cpt.name]: { groups: [...result[cpt.name], ...(groupsOf([cpt], [post])[cpt.name].groups as TableRewardGroup[])] } }));
 });
+
+test('Contingency Contract announcement 5299 attaches official news and packs without duplicating section 01', () => {
+  const ccb = { name: 'Contingency Contract Obliteration', global: { dateRange: '2026/12/10–2026/12/24', startAt: '2026-12-10T15:00:00.000Z', endAt: '2026-12-24T11:00:00.000Z' } };
+  const ccbPost = {
+    id: 5299,
+    title: 'CONTINGENCY CONTRACT: SEASON #5 BATTLEPLAN OBLITERATION OPEN',
+    publishTime: 1796698253706,
+    url: 'https://www.arknights.global/news/5299',
+    lines: [
+      '01 CONTINGENCY CONTRACT: SEASON #5 BATTLEPLAN OBLITERATION OPEN',
+      'DURATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+      'SEASON DETAILS: Test details.',
+      '02 TARGETED OPERATOR HEADHUNTING OPEN: JOINT OPERATION',
+      'DURATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+      '03 SUPPLY & CHIPS EVERYDAY ACCESS',
+      'DURATION: December 10, 2026, 08:00 – December 24, 2026, 03:59 (UTC-7)',
+      'DETAILS: All stages in Supplies and Chips stay open during the period above.',
+      '05 LIMITED-TIME PACKS AVAILABLE',
+      'DURATION: December 10, 2026, 08:00 - December 24, 2026, 03:59 (UTC-7)',
+      'Rhodes Island Funding Box',
+      'CONTENTS: Originite Prime * 16, LMD * 700,000',
+      '06 CONTINGENCY CONTRACT STORE UPDATE',
+      'UPDATE TIME: December 10, 2026, 08:00 (UTC-7)',
+    ],
+  };
+  const groups = groupsOf([ccb], [ccbPost])[ccb.name].groups as TableRewardGroup[];
+  const notices = groups.filter(g => g.kind === 'notice');
+  assert.deepEqual(notices.map(g => g.title), ['SUPPLY & CHIPS EVERYDAY ACCESS']);
+  const news = groups.filter(g => g.kind === 'news');
+  assert.deepEqual(news.map(g => g.title), ['CONTINGENCY CONTRACT STORE UPDATE']);
+  const packs = groups.filter(g => g.kind === 'packs');
+  assert.equal(packs.length, 1);
+  assert.equal(packs[0].packs?.[0]?.name, 'Rhodes Island Funding Box');
+  assert.doesNotThrow(() => assertEventRewards({ [ccb.name]: { groups } }));
+});
