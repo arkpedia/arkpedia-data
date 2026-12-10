@@ -137,6 +137,9 @@ stage event-music -- node scripts/sync/sync-event-music.mjs
 # Arknights: Endfield's albums and songs, from its label's YouTube channel
 # (data/endfield-albums.json, scripts/sync/sync-endfield-albums.mjs).
 stage endfield-albums -- npm run endfield-albums:refresh
+# Arknights: Endfield's tier-list entities, from pinned EndfieldData tables and the Endfield wiki
+# (data/endfield-tier-list.json, scripts/sync/sync-endfield-tier-list.mjs).
+stage endfield-tier-list -- npm run endfield-tier-list:refresh
 # Each event's PVs and official videos (data/event-videos.json), from the official YouTube
 # channels' uploads (data/official-videos.json): after the albums, whose operator EPs it
 # reads. Feeds on main's run only (scripts/sync/sync-official-videos.mjs). The application files
