@@ -242,7 +242,7 @@ export function syncOfficialStageText(root, excel) {
   const described = site.stages.filter(stage => stage.description).length;
   // The EN table pairing with few descriptions is the wrong table, or the records' ids lost.
   if (paired.descriptions < described * 0.8) throw new Error(`EN: only ${paired.descriptions} of ${described} stage descriptions match the EN table`);
-  const totals = { descriptions: paired.descriptions, contents: Object.keys(site.contents).length, storylines: paired.storylines, tiles: Object.keys(site.tiles).length, devices: Object.keys(site.devices).length };
+  const totals = { descriptions: paired.descriptions, contents: Object.keys(site.contents).length, storylines: site.storyGroups.length, tiles: Object.keys(site.tiles).length, devices: Object.keys(site.devices).length };
   const counts = Object.fromEntries(Object.keys(LANGUAGES).map(language => [language,
     Object.fromEntries(Object.keys(totals).map(kind => [kind, Object.values(file[kind]).filter(row => row[language]).length]))]));
   for (const [language, count] of Object.entries(counts)) {

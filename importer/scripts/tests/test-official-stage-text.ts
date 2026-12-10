@@ -267,6 +267,13 @@ test('a table that is cut short, missing, or that pairs with few of the site\'s 
       fs.writeFileSync(path.join(thin.excel.jp, 'stage_table.json'), JSON.stringify(table));
       assert.throws(() => syncOfficialStageText(root, { ...excel, jp: thin.excel.jp }), /ja: only 0 of 40 descriptions pair with the client/);
     } finally { fs.rmSync(thin.root, { recursive: true, force: true }); }
+    // The EN storylines no longer naming the site's headings: none pair, and that fails too
+    // rather than writing an empty section.
+    const lines = path.join(excel.en, 'stage_table.json');
+    const enStages = fs.readFileSync(lines, 'utf8');
+    fs.writeFileSync(lines, JSON.stringify({ ...JSON.parse(enStages), storylines: Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`ssLine_${index}`, { storylineName: `Renamed ${index}` }])) }));
+    assert.throws(() => syncOfficialStageText(root, excel), /ja: only 0 of 1 storylines pair with the client/);
+    fs.writeFileSync(lines, enStages);
     // The EN table no longer giving the records' descriptions: the wrong table, not a slow client.
     fs.writeFileSync(path.join(excel.en, 'stage_table.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(excel.en, 'stage_table.json'), 'utf8')), stages: Object.fromEntries(Array.from({ length: 2600 }, (_, index) => [`other_${index}`, {}])) }));
     assert.throws(() => syncOfficialStageText(root, excel), /EN: only 0 of 40 stage descriptions match the EN table/);
