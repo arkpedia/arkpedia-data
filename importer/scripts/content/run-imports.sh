@@ -75,6 +75,8 @@ stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/syn
 stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-official-tables.py
 # The game's own names for operators, outfits and branches in Japanese, Korean and Simplified
 # Chinese, joined on the game's ids, for the site's language layer (data/official-names.json).
+# Also enemies, stages, materials and the other items events' reward lists print, by the ids in
+# event-rewards.json, which the stage refresh writes.
 # After the stage refresh (EN tables) and upstream-cn (CN tables); it checks out the JP and KR
 # tables itself, from the same repository and pinned commit as the EN ones. A table that is
 # missing or cut short fails it, and yesterday's names stay.
@@ -100,6 +102,20 @@ stage official-record-text --needs upstream-cn,upstream-en,operator-english --ti
 # whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
 # missing or short table fails it; yesterday's stays.
 stage official-enemy-text --needs upstream-cn,upstream-en,enemy-records --timeout-minutes 20 -- node scripts/sync/sync-official-enemy-text.mjs
+# The game's own words for the stage pages' record text in the same three languages
+# (data/official-stage-text.json): stage descriptions, chapter, event and mode names, storyline
+# headings, map tiles and the devices a map starts with, joined on the game's ids and written
+# only where the EN table gives the site's English. After the stage refresh, whose records it
+# pairs with, and official-names, whose JP and KR checkout it reuses. A missing or short table
+# fails it; yesterday's stays.
+stage official-stage-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-stage-text.mjs
+# The game's own words for what the site prints about an outfit (its blurb and collection line)
+# and each outfit series' name, in the same three languages (data/official-skin-text.json),
+# joined on the skin id and the brand id. A client's text is written only where it is cut the
+# way the record's English was; anything else stays English. After the catalogue, which writes
+# data/skins.json, and official-names, whose JP and KR checkout it reuses. A missing or short
+# table fails it; yesterday's stays.
+stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-skin-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
