@@ -18,6 +18,7 @@ export function eventNoticeWindow(post) {
   const eventName = bare(postEventName(post.title));
   const section = newsSections(post.lines ?? []).find(({ title }) =>
     /(?:SIDESTORY|SIDE STORY|STORY COLLECTION|INTERMEZZI|COLLAB EVENT)/i.test(title)
+    || (/^CONTINGENCY CONTRACT\b.*\bOPEN$/i.test(title) && bare(postEventName(title)) === eventName)
     || (/ LIMITED-TIME EVENT OPEN$/i.test(title) && bare(postEventName(title)) === eventName));
   if (!section) return null;
   const durations = section.lines.flatMap((line, index) => /^DURATION:/i.test(line)
