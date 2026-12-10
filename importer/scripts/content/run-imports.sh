@@ -92,6 +92,14 @@ stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node sc
 # stays English. After the English refresh, whose records it pairs with, and official-names,
 # whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
 stage official-record-text --needs upstream-cn,upstream-en,operator-english --timeout-minutes 20 -- node scripts/sync/sync-official-record-text.mjs
+# The game's own words for each enemy's handbook text (description, abilities, race) in the
+# same three languages (data/official-enemy-text.json), keyed by slug as official-names keys
+# enemy names. Written only where the EN handbook, rendered by the enemy records' own code,
+# gives the record's English, and an ability list only where the client's lines match it in
+# number and format; anything else stays English. After the stage refresh's enemy-records,
+# whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
+# missing or short table fails it; yesterday's stays.
+stage official-enemy-text --needs upstream-cn,upstream-en,enemy-records --timeout-minutes 20 -- node scripts/sync/sync-official-enemy-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
