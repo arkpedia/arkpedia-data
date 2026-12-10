@@ -210,6 +210,11 @@ function tree(count = 700, drop: Partial<Record<string, number>> = {}) {
     fs.writeFileSync(path.join(dir, 'enemy_handbook_table.json'), JSON.stringify({ enemyData: table(enemyIds, 'Enemy') }));
     fs.writeFileSync(path.join(dir, 'item_table.json'), JSON.stringify({ items: table(itemIds, 'Material') }));
     fs.writeFileSync(path.join(dir, 'stage_table.json'), JSON.stringify({ stages: table(stageIds, 'Stage') }));
+    const teams = Object.fromEntries(Array.from({ length: 30 }, (_, index) => [
+      `team_${index}`, { powerId: `team_${index}`, powerName: say(`Team ${index}`), powerCode: `T${index}` },
+    ]));
+    teams.egir = { powerId: 'egir', powerName: say('Ægir'), powerCode: 'Ægir' };
+    fs.writeFileSync(path.join(dir, 'handbook_team_table.json'), JSON.stringify(teams));
     fs.writeFileSync(path.join(dir, 'roguelike_topic_table.json'), JSON.stringify({
       details: { rogue_test: { stages: { s: { levelId: 'Obt/Roguelike/Main', name: say('Test corridor'), levelReplaceIds: ['Obt/Roguelike/Variant'] } } } },
     }));
@@ -229,6 +234,7 @@ test('the stage writes the file from the records and tables, and a quiet night w
     assert.deepEqual(first.counts.ja, { operators: 40, outfits: 40, branches: 40, enemies: 40, items: 40, rewards: 20, stages: 40 });
     assert.equal(first.rewards, 20);
     assert.deepEqual(first.unnamed, { operators: [], branches: [] });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, OUTPUT), 'utf8')).factions.Aegir, { id: 'egir', ja: 'jp:Ægir', ko: 'kr:Ægir', 'zh-CN': 'cn:Ægir' });
     const written = fs.readFileSync(path.join(root, OUTPUT), 'utf8');
     const file = JSON.parse(written);
     assert.deepEqual(file.operators['Operator 3'], { id: 'char_0003_test', ja: 'jp:Operator 3', ko: 'kr:Operator 3', 'zh-CN': 'cn:Operator 3' });
