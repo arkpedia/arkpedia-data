@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The game's own names for operators, outfits and branches in the languages its other
- * clients print: Japanese from the JP client, Korean from the KR client, Simplified Chinese
+ * The game's own names for operators, outfits, branches, enemies, materials and stages in the
+ * languages its other clients print: Japanese from the JP client, Korean from the KR client, Simplified Chinese
  * from the CN client. Written to data/official-names.json for the site's language layer,
  * which shows a reader of one of those languages the name their own game shows.
  *
@@ -11,7 +11,13 @@
  *     for Amiya's other forms, char_patch_table;
  *   - an outfit by its `skinId` in data/skins.json (char_002_amiya@winter#1), in skin_table;
  *   - a branch by the id the EN client's uniequip_table gives the site's branch name
- *     (Marksman -> fastshot), and only when that English name belongs to one id.
+ *     (Marksman -> fastshot), and only when that English name belongs to one id;
+ *   - an enemy by its record's `id` (enemy_1007_slime) in enemy_handbook_table, keyed by the
+ *     record's slug, which the enemy pages and the search link by;
+ *   - a material by its `itemId` in data/material-catalogue.json (30011), in item_table, keyed
+ *     by the site's name for it. The catalogue is rebuilt later in the same run, so a material
+ *     new tonight is named the night after;
+ *   - a stage by its record's `id` (main_01-07) in stage_table, keyed by its slug.
  *
  * The operator records' own `otherLanguages` are not a source: they were typed in from the
  * wiki, and against these tables 54 of 404 Japanese and 17 of 396 Korean names differed
@@ -25,6 +31,9 @@
  *   - Traditional Chinese. No mirror carries the TW client's tables, and a zh-TW name
  *     derived from the zh-CN one would be a guess: the two clients name operators apart.
  *   - Class names (Vanguard, Guard, ...). No table carries them; they are interface text.
+ *   - Stages outside stage_table: Integrated Strategies, Contingency Contract, Reclamation
+ *     and the other modes with tables of their own (840 of 4,262 site stages, 2026-12-10).
+ *     The site prints their English names.
  *
  * A name that equals the English one is kept: it is that client's official name.
  *
@@ -48,14 +57,14 @@ export const OUTPUT = 'data/official-names.json';
 export const LANGUAGES = { ja: 'jp', ko: 'kr', 'zh-CN': 'cn' };
 const OPERATOR_FOLDERS = /^operators-\dstar$/;
 /* The fewest rows a real table has, well under today's (EN 2026-12: 1,100 characters with
-   tokens and traps, 494 named outfits, 76 branches): a truncated download must not empty
-   the file. */
-const FEWEST = { characters: 600, outfits: 300, branches: 50 };
+   tokens and traps, 494 named outfits, 76 branches, 1,687 enemies, 1,498 items, 3,433
+   stages): a truncated download must not empty the file. */
+const FEWEST = { characters: 600, outfits: 300, branches: 50, enemies: 1200, items: 1000, stages: 2500 };
 
 const text = value => (typeof value === 'string' ? value.trim() : '');
 const sorted = object => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-/** One client's names by game id: {characters, outfits, branches}, each id -> name. */
+/** One client's names by game id: {characters, outfits, branches, enemies, items, stages}, each id -> name. */
 export function clientNames(tables) {
   const characters = {};
   for (const source of [tables.patch?.patchChars, tables.characters]) {
@@ -69,13 +78,15 @@ export function clientNames(tables) {
   for (const [id, row] of Object.entries(tables.modules?.subProfDict ?? {})) {
     if (text(row?.subProfessionName)) branches[id] = text(row.subProfessionName);
   }
-  return { characters, outfits, branches };
+  const byName = source => Object.fromEntries(Object.entries(source ?? {}).flatMap(([id, row]) => (text(row?.name) ? [[id, text(row.name)]] : [])));
+  return { characters, outfits, branches, enemies: byName(tables.enemies?.enemyData), items: byName(tables.items?.items), stages: byName(tables.stages?.stages) };
 }
 
 /**
  * The names file from the site's records and each client's names.
  *
- * @param site {operators: [{name, internalName, branch}], skins: [{name, model, skinId}]}
+ * @param site {operators: [{name, internalName, branch}], skins: [{name, model, skinId}],
+ *   enemies: [{slug, id}], items: [{name, itemId}], stages: [{slug, id}]}
  * @param english the EN client's names (clientNames), for the branch ids
  * @param clients {ja: clientNames, ko: clientNames, 'zh-CN': clientNames}
  */
@@ -111,7 +122,21 @@ export function officialNames(site, english, clients) {
     const names = named('branches', found[0]);
     if (Object.keys(names).length) branches[branch] = { id: found[0], ...names };
   }
-  return { version: 1, languages: LANGUAGES, operators: sorted(operators), outfits: sorted(outfits), branches: sorted(branches) };
+  // Enemies and stages by the slug the site links them by, materials by the site's name; each
+  // row keeps the game id it was joined on.
+  const byId = (records, kind, key, id) => {
+    const out = {};
+    for (const record of records ?? []) {
+      if (!record?.[key] || !record?.[id]) continue;
+      const names = named(kind, String(record[id]));
+      if (Object.keys(names).length) out[record[key]] = { id: String(record[id]), ...names };
+    }
+    return sorted(out);
+  };
+  return {
+    version: 1, languages: LANGUAGES, operators: sorted(operators), outfits: sorted(outfits), branches: sorted(branches),
+    enemies: byId(site.enemies, 'enemies', 'slug', 'id'), items: byId(site.items, 'items', 'name', 'itemId'), stages: byId(site.stages, 'stages', 'slug', 'id'),
+  };
 }
 
 function readTables(excel, label) {
@@ -120,7 +145,10 @@ function readTables(excel, label) {
     if (!fs.existsSync(at)) throw new Error(`${label}: ${at} is missing`);
     return JSON.parse(fs.readFileSync(at, 'utf8'));
   };
-  const names = clientNames({ characters: read('character_table.json'), patch: read('char_patch_table.json'), skins: read('skin_table.json'), modules: read('uniequip_table.json') });
+  const names = clientNames({
+    characters: read('character_table.json'), patch: read('char_patch_table.json'), skins: read('skin_table.json'), modules: read('uniequip_table.json'),
+    enemies: read('enemy_handbook_table.json'), items: read('item_table.json'), stages: read('stage_table.json'),
+  });
   for (const [kind, fewest] of Object.entries(FEWEST)) {
     const count = Object.keys(names[kind]).length;
     if (count < fewest) throw new Error(`${label}: ${count} ${kind} with a name, fewer than the ${fewest} a real table has`);
@@ -136,7 +164,13 @@ function siteRecords(root) {
       return { name, internalName, branch };
     }));
   const skins = JSON.parse(fs.readFileSync(path.join(data, 'skins.json'), 'utf8'));
-  return { operators, skins: (Array.isArray(skins) ? skins : skins.skins ?? []).map(({ name, model, skinId }) => ({ name, model, skinId })) };
+  const folder = name => (fs.existsSync(path.join(data, name)) ? fs.readdirSync(path.join(data, name)).filter(file => file.endsWith('.json')).sort()
+    .map(file => JSON.parse(fs.readFileSync(path.join(data, name, file), 'utf8'))) : []);
+  const enemies = folder('enemies').flatMap(file => (file.enemies ?? []).map(({ slug, id }) => ({ slug, id })));
+  const stages = folder('stages').map(({ slug, id }) => ({ slug, id }));
+  const catalogue = path.join(data, 'material-catalogue.json');
+  const items = fs.existsSync(catalogue) ? Object.entries(JSON.parse(fs.readFileSync(catalogue, 'utf8')).items ?? {}).map(([name, row]) => ({ name, itemId: row?.itemId })) : [];
+  return { operators, skins: (Array.isArray(skins) ? skins : skins.skins ?? []).map(({ name, model, skinId }) => ({ name, model, skinId })), enemies, items, stages };
 }
 
 /** Writes data/official-names.json under `root` from the four clients' excel folders. */
@@ -149,11 +183,19 @@ export function syncOfficialNames(root, excel) {
     operators: Object.values(names.operators).filter(row => row[language]).length,
     outfits: Object.values(names.outfits).filter(row => row[language]).length,
     branches: Object.values(names.branches).filter(row => row[language]).length,
+    enemies: Object.values(names.enemies).filter(row => row[language]).length,
+    items: Object.values(names.items).filter(row => row[language]).length,
+    stages: Object.values(names.stages).filter(row => row[language]).length,
   }]));
   // The site's released operators are in the JP and KR clients almost to a row; a join that
   // found few of them read the wrong table or lost the ids, and must not replace the file.
   for (const [language, count] of Object.entries(counts)) {
     if (count.operators < site.operators.length * 0.6) throw new Error(`${language}: only ${count.operators} of ${site.operators.length} operators have a name`);
+    // Every site enemy and material joins today; four in five stages do (the rest are modes
+    // with tables of their own). Far fewer is a broken join, not a slow client.
+    for (const [kind, share] of [['enemies', 0.6], ['items', 0.6], ['stages', 0.5]]) {
+      if (count[kind] < site[kind].length * share) throw new Error(`${language}: only ${count[kind]} of ${site[kind].length} ${kind} have a name`);
+    }
   }
   const next = `${JSON.stringify(names, null, 2)}\n`;
   const at = path.join(root, OUTPUT);
@@ -165,7 +207,7 @@ export function syncOfficialNames(root, excel) {
     operators: site.operators.map(operator => operator.name).filter(name => name && !names.operators[name]).sort(),
     branches: [...new Set(site.operators.map(operator => operator.branch).filter(Boolean))].filter(branch => !names.branches[branch]).sort(),
   };
-  return { counts, changed, unnamed, operators: site.operators.length, outfits: site.skins.length };
+  return { counts, changed, unnamed, operators: site.operators.length, outfits: site.skins.length, enemies: site.enemies.length, items: site.items.length, stages: site.stages.length };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -185,7 +227,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       kr: path.join(regional, 'kr/gamedata/excel'),
     });
     for (const [language, count] of Object.entries(result.counts)) {
-      console.log(`  ${language}: ${count.operators} of ${result.operators} operators, ${count.outfits} of ${result.outfits} outfits, ${count.branches} branches`);
+      console.log(`  ${language}: ${count.operators} of ${result.operators} operators, ${count.outfits} of ${result.outfits} outfits, ${count.branches} branches, `
+        + `${count.enemies} of ${result.enemies} enemies, ${count.items} of ${result.items} materials, ${count.stages} of ${result.stages} stages`);
     }
     for (const [kind, list] of Object.entries(result.unnamed)) if (list.length) console.log(`  ${kind} no client names (English stays): ${list.join(', ')}`);
     console.log(result.changed ? `Wrote ${OUTPUT}.` : `${OUTPUT} is unchanged.`);
