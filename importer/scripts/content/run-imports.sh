@@ -75,6 +75,8 @@ stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/syn
 stage official-tables --timeout-minutes 30 -- python3 scripts/imports/shadow-official-tables.py
 # The game's own names for operators, outfits and branches in Japanese, Korean and Simplified
 # Chinese, joined on the game's ids, for the site's language layer (data/official-names.json).
+# Also enemies, stages, materials and the other items events' reward lists print, by the ids in
+# event-rewards.json, which the stage refresh writes.
 # After the stage refresh (EN tables) and upstream-cn (CN tables); it checks out the JP and KR
 # tables itself, from the same repository and pinned commit as the EN ones. A table that is
 # missing or cut short fails it, and yesterday's names stay.
