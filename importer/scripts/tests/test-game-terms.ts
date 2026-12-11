@@ -68,6 +68,30 @@ test('alternatives count for the check, and the glossary keeps the first', () =>
   assert.deepEqual(agreement(english, clients.ja, ARTS, ['無い']), { texts: 8, share: 0 });
 });
 
+test('a term with more senses than the client\'s word is checked on its evidence alone, and every text there must agree', () => {
+  // Mission texts as the clients carry them (2026-12-11): "Trust to N%" is 信頼度 in JP, but
+  // where EN says "increase their Trust" JP says "high five" (ハイタッチ).
+  const missions = (language: 'en' | 'jp') => {
+    const rows: Record<string, { description: string }> = {};
+    for (let at = 0; at < 6; at += 1) rows[`trust_${at}`] = { description: language === 'en' ? `Increase any Operator's Trust to ${10 * (at + 1)}%` : `オペレーター1名の信頼度を${10 * (at + 1)}%にする` };
+    for (let at = 0; at < 20; at += 1) rows[`touch_${at}`] = { description: language === 'en' ? 'Interact with Operators in the Base and increase their Trust 1 time(s)' : '基地でオペレーターと1回ハイタッチ' };
+    return { missions: rows };
+  };
+  const en = clientTerms({ ...client('en'), missions: missions('en') });
+  const ja = { ...clients, ja: clientTerms({ ...client('jp'), missions: missions('jp') }) };
+  assert.equal(en.texts.get('mission:trust_0'), "Increase any Operator's Trust to 10%", 'mission texts are read');
+  const trust = { id: 'trust', en: 'Trust', kind: 'game', note: 'n', forms: { ja: '信頼度' } };
+  // On every text that says "Trust", the form is in 6 of 26: under the share.
+  assert.throws(() => gameTerms(config([trust]), en, ja), /trust \(ja\): "信頼度" is in 23% of 26 texts/);
+  const evident = { ...trust, evidence: { match: '\\bTrust (?:to|by) \\d', minimumTexts: 5 } };
+  assert.deepEqual(gameTerms(config([evident]), en, ja).terms.trust.agreement, { ja: 1 });
+  // On its evidence one text without the form fails it, and so do too few texts.
+  const oneOff = { ...ja, ja: { ...ja.ja, texts: new Map([...ja.ja.texts, ['mission:trust_0', 'オペレーター1名を10%にする']]) } };
+  assert.throws(() => gameTerms(config([evident]), en, oneOff), /trust \(ja\): "信頼度" is in 83% of 6 texts, under 100%/);
+  assert.throws(() => gameTerms(config([{ ...evident, evidence: { match: '\\bTrust to 1\\d', minimumTexts: 5 } }]), en, ja), /only 1 texts use/);
+  assert.throws(() => gameTerms(config([{ ...evident, evidence: { match: 'x', minimumTexts: 2 } }]), en, ja), /evidence needs a match pattern and minimumTexts of 5 or more/);
+});
+
 test('a currency takes each client\'s item name, and the EN name must be the term', () => {
   const orundum = { id: 'orundum', en: 'Orundum', kind: 'currency', note: 'n', item: '4003' };
   assert.deepEqual(gameTerms(config([orundum]), english, clients).terms.orundum, { en: 'Orundum', kind: 'currency', source: 'item', note: 'n', ja: '合成玉', ko: '합성옥', 'zh-CN': '合成玉' });
@@ -104,6 +128,7 @@ test('the stage writes the same bytes twice, and a short table fails it', () => 
       fs.writeFileSync(path.join(dir, 'item_table.json'), JSON.stringify(tables.items));
       fs.writeFileSync(path.join(dir, 'skill_table.json'), JSON.stringify(tables.skills));
       fs.writeFileSync(path.join(dir, 'character_table.json'), JSON.stringify(tables.characters));
+      fs.writeFileSync(path.join(dir, 'mission_table.json'), JSON.stringify({ missions: {} }));
       excel[region] = dir;
     }
     const first = syncGameTerms(root, excel);

@@ -30,10 +30,10 @@
     { "id": "headhunting-permit", "en": "Headhunting Permit", "kind": "currency", "note": "One headhunting pull.", "item": "7003" },
     { "id": "recruitment-permit", "en": "Recruitment Permit", "kind": "currency", "note": "Starts one Recruitment (the tag-based hiring, not headhunting).", "item": "7001" },
     { "id": "module-data-block", "en": "Module Data Block", "kind": "currency", "note": "Unlocks and upgrades modules.", "item": "mod_unlock_token" },
-    { "id": "outfit", "en": "Outfit", "kind": "game", "note": "A cosmetic skin for an operator." },
-    { "id": "module", "en": "Module", "kind": "game", "note": "An operator's equipment that adds a trait upgrade and stats." },
-    { "id": "elite-promotion", "en": "Elite", "kind": "game", "note": "Promotion rank, as in 'Elite 2'. Not an elite enemy.", "match": "\\belite\\s*[0-2]\\b|\\bE[0-2]\\b" },
-    { "id": "trust", "en": "Trust", "kind": "game", "note": "An operator's bond level, up to 200%." },
-    { "id": "arts", "en": "Arts", "kind": "setting", "note": "Originium Arts, the setting's magic. A proper noun in English; never 'art' as in painting." }
+    { "id": "outfit", "en": "Outfit", "kind": "game", "note": "A cosmetic skin for an operator.", "forms": { "ja": "コーデ", "ko": "컬렉션", "zh-CN": "时装" }, "evidence": { "match": "\\b[Oo]utfits?\\b", "minimumTexts": 5 } },
+    { "id": "module", "en": "Module", "kind": "game", "note": "An operator's equipment that adds a trait upgrade and stats.", "forms": { "ja": "モジュール", "ko": "모듈", "zh-CN": "模组" } },
+    { "id": "elite-promotion", "en": "Elite", "kind": "game", "note": "Promotion rank, as in 'Elite 2'. Not an elite enemy.", "match": "\\belite\\s*[0-2]\\b|\\bE[0-2]\\b", "forms": { "ja": "昇進", "ko": "정예화", "zh-CN": ["精英阶段", "精英"] } },
+    { "id": "trust", "en": "Trust", "kind": "game", "note": "An operator's bond level, up to 200%.", "forms": { "ja": ["信頼度", "信頼"], "ko": "신뢰도", "zh-CN": "信赖" }, "evidence": { "match": "\\bTrust (?:to|by) \\d", "minimumTexts": 5 } },
+    { "id": "arts", "en": "Arts", "kind": "setting", "note": "Originium Arts, the setting's magic. A proper noun in English; never 'art' as in painting.", "forms": { "ja": "アーツ", "ko": "아츠", "zh-CN": "源石技艺" }, "evidence": { "match": "\\bOriginium Arts\\b", "minimumTexts": 5 } }
   ]
 }

@@ -18,7 +18,15 @@
  *     talent, trait and item texts whose English uses the term, the share whose text in that
  *     client (same id) contains the form must reach `minimumAgreement`. A form the client
  *     does not write, or a term too rare in those texts to check, fails the stage. A currency
- *     takes its forms from the item's own name in each client instead.
+ *     takes its forms from the item's own name in each client instead. Mission texts are read
+ *     too: the interface's own words (Elite, Trust, Module, Outfit) are rare in skills.
+ *   - `evidence`, for a curated term whose English word has more senses in the game's texts
+ *     than the client's word covers. English "Trust" is the operator's bond level, but JP also
+ *     says "high five" (ハイタッチ) where EN says "increase their Trust"; "Arts" is mostly
+ *     "Arts damage" (法术伤害), and the setting's magic is 源石技艺 only in "Originium Arts".
+ *     `evidence.match` picks the English texts where the word has the glossary's sense alone,
+ *     and EVERY one of them must hold the form, from at least `evidence.minimumTexts` (5 or
+ *     more) texts. `match` still says where the site's own text uses the term.
  *
  * What is left out, each on purpose: a term a client does not have (no guess, no
  * transliteration), and Traditional Chinese, whose client tables no mirror carries.
@@ -52,8 +60,8 @@ const sorted = object => Object.fromEntries(Object.entries(object).sort(([a], [b
 export const plain = value => text(value).replace(/<[@$/][^>]*>|<\/>|\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim();
 
 /** One client's texts by game id, for the agreement check: skills (each level), traits,
- *  talents and items. */
-export function clientTexts({ skills, characters, items }) {
+ *  talents, items and missions. */
+export function clientTexts({ skills, characters, items, missions }) {
   const texts = new Map();
   const put = (id, value) => { const found = plain(value); if (found) texts.set(id, found); };
   for (const [id, skill] of Object.entries(skills ?? {})) (skill?.levels ?? []).forEach((level, at) => put(`skill:${id}:${at}`, level?.description));
@@ -62,6 +70,7 @@ export function clientTexts({ skills, characters, items }) {
     (character?.talents ?? []).forEach((talent, at) => (talent?.candidates ?? []).forEach((candidate, which) => put(`talent:${id}:${at}:${which}`, candidate?.description)));
   }
   for (const [id, item] of Object.entries(items?.items ?? {})) put(`item:${id}`, [item?.usage, item?.description].filter(Boolean).join(' '));
+  for (const [id, mission] of Object.entries(missions?.missions ?? {})) put(`mission:${id}`, mission?.description);
   return texts;
 }
 
@@ -90,8 +99,7 @@ export function englishPattern(term) {
 
 /** Of the English texts that use the term, how many the client has, and the share of those
  *  that contain the form or one of its accepted alternatives. */
-export function agreement(english, client, term, forms) {
-  const pattern = englishPattern(term);
+export function agreement(english, client, term, forms, pattern = englishPattern(term)) {
   let texts = 0, agree = 0;
   for (const [id, value] of english.texts) {
     if (!pattern.test(value) || !client.texts.has(id)) continue;
@@ -120,6 +128,9 @@ export function gameTerms(config, english, clients) {
   }
   for (const term of config.terms) {
     if (terms[term.id]) throw new Error(`${term.id} is in config/game-terms.json twice, or takes a game id`);
+    if (term.evidence && !(typeof term.evidence.match === 'string' && Number.isInteger(term.evidence.minimumTexts) && term.evidence.minimumTexts >= 5)) {
+      throw new Error(`${term.id}: evidence needs a match pattern and minimumTexts of 5 or more`);
+    }
     const row = { en: term.en, kind: term.kind, source: 'curated', note: term.note, ...(term.match ? { match: term.match } : {}) };
     if (term.item) {
       if (english.items[term.item] !== term.en) failures.push(`${term.id}: item ${term.item} is "${english.items[term.item] ?? 'missing'}" in EN, not "${term.en}"`);
@@ -133,9 +144,12 @@ export function gameTerms(config, english, clients) {
         const forms = [term.forms[language] ?? []].flat();
         if (!forms.length) continue;
         const [form, ...also] = forms;
-        const found = agreement(english, clients[language], term, forms);
-        if (found.texts < config.minimumTexts) failures.push(`${term.id} (${language}): only ${found.texts} texts use "${term.en}", fewer than the ${config.minimumTexts} that check a form`);
-        else if (found.share < config.minimumAgreement) failures.push(`${term.id} (${language}): "${form}" is in ${Math.round(found.share * 100)}% of ${found.texts} texts, under ${Math.round(config.minimumAgreement * 100)}%`);
+        const evidence = term.evidence;
+        const found = agreement(english, clients[language], term, forms, evidence ? new RegExp(evidence.match, 'u') : undefined);
+        const fewest = evidence ? evidence.minimumTexts : config.minimumTexts;
+        const needed = evidence ? 1 : config.minimumAgreement;
+        if (found.texts < fewest) failures.push(`${term.id} (${language}): only ${found.texts} texts use "${evidence ? evidence.match : term.en}", fewer than the ${fewest} that check a form`);
+        else if (found.share < needed) failures.push(`${term.id} (${language}): "${form}" is in ${Math.round(found.share * 100)}% of ${found.texts} texts, under ${Math.round(needed * 100)}%`);
         row[language] = form;
         if (also.length) (row.also ??= {})[language] = also;
         shares[language] = Math.round(found.share * 100) / 100;
@@ -155,7 +169,7 @@ function readTables(excel, label) {
     return JSON.parse(fs.readFileSync(at, 'utf8'));
   };
   const found = clientTerms({ constants: read('gamedata_const.json'), gacha: read('gacha_table.json'), items: read('item_table.json'),
-    skills: read('skill_table.json'), characters: read('character_table.json') });
+    skills: read('skill_table.json'), characters: read('character_table.json'), missions: read('mission_table.json') });
   const counts = { terms: Object.keys(found.terms).length, tags: Object.keys(found.tags).length, texts: found.texts.size };
   for (const [kind, fewest] of Object.entries(FEWEST)) {
     if (counts[kind] < fewest) throw new Error(`${label}: ${counts[kind]} ${kind}, fewer than the ${fewest} a real table has`);
