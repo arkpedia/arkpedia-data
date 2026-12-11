@@ -118,6 +118,12 @@ stage official-stage-text --needs upstream-cn,upstream-en --timeout-minutes 20 -
 # data/skins.json, and official-names, whose JP and KR checkout it reuses. A missing or short
 # table fails it; yesterday's stays.
 stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-official-skin-text.mjs
+# The game's own words for Stronghold Protocol (alliances, decisions, strategies, equipment) in
+# the same three languages (data/official-stronghold-text.json), joined to the records through
+# the EN client's own season table by id. An effect line only where the EN client prints the
+# record's English; a client on another season gives alliance names only. After official-names,
+# whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
+stage official-stronghold-text --needs upstream-cn,upstream-en,official-names -- node scripts/sync/sync-official-stronghold-text.mjs
 # Every operator's costs -- promotions, skill levels, masteries, module stages -- written
 # over whatever the record had, from the Global tables or, for a CN-only operator, the CN
 # ones (scripts/sync/sync-operator-costs.mjs). Then it reads every record back and fails
