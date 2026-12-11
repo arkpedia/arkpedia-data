@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { buildMedalCatalogue } from '../build/build-medal-catalogue.mjs';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildMedalCatalogue, holdIncompleteSets } from '../build/build-medal-catalogue.mjs';
 
 test('official catalogue preserves descriptions, grouping, trim variants, and published icons only', () => {
   const table = { medalList: [
@@ -18,6 +22,55 @@ test('official catalogue preserves descriptions, grouping, trim variants, and pu
   assert.equal(result.sets[0].color, '#5b3100');
   assert.throws(() => buildMedalCatalogue({}, new Set()));
   assert.throws(() => buildMedalCatalogue({ ...table, medalList: [table.medalList[1]] }, new Set()), /unknown medal/);
+});
+
+const layout = id => ({ width: 10, height: 10, positions: [{ id, x: 1, y: 1 }] });
+const set = (id, medal, extra = {}) => ({ id, name: id, description: '', type: 'activityMedal', medals: [medal], color: '#394b54', background: null, ...extra });
+const catalogue = sets => ({ version: 1, medals: [{ id: 'medal_a' }, { id: 'medal_b' }, { id: 'medal_c' }], sets, categories: [] });
+
+test('a set without its published background or client positions is held, never published incomplete', () => {
+  const complete = set('done', 'medal_a', { layout: layout('medal_a'), background: '/profile-medals/done-background.webp' });
+  const fresh = set('fresh', 'medal_b', { layout: layout('medal_b') });
+  const regressed = set('regressed', 'medal_c');
+  const previous = { sets: [set('regressed', 'medal_c', { layout: layout('medal_c'), background: '/profile-medals/regressed-background.webp' })] };
+  const { catalogue: result, held } = holdIncompleteSets(catalogue([complete, fresh, regressed]), previous);
+  assert.deepEqual(result.sets.map(s => s.id), ['done', 'regressed']);
+  assert.equal(result.sets[1].background, '/profile-medals/regressed-background.webp', 'a set complete before keeps that version');
+  assert.equal(result.medals.length, 3, "a held set's medals stay in the catalogue");
+  assert.deepEqual(held, [
+    { key: 'medal-set:fresh', action: 'omitted-new', reason: 'the image sync has not published its set background' },
+    { key: 'medal-set:regressed', action: 'kept-previous', reason: 'the image sync has not published its set background; the Global client has no medal positions for it' },
+  ]);
+  // A previous version naming a medal the table no longer has is not kept.
+  const stale = { sets: [set('regressed', 'medal_gone', { layout: layout('medal_gone'), background: '/profile-medals/regressed-background.webp' })] };
+  assert.deepEqual(holdIncompleteSets(catalogue([regressed]), stale).held.map(h => h.action), ['omitted-new']);
+  assert.deepEqual(holdIncompleteSets(catalogue([complete]), null).held, []);
+});
+
+test('the stage command holds an incomplete set in data/quarantine.json and publishes the rest', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'medal-catalogue-'));
+  try {
+    const en = path.join(root, 'en-gamedata');
+    fs.mkdirSync(path.join(en, 'en/gamedata/excel'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'data/assets'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'public'), { recursive: true });
+    fs.writeFileSync(path.join(en, 'en/gamedata/excel/medal_table.json'), JSON.stringify({
+      medalList: [{ medalId: 'medal_a', medalName: 'A', medalType: 'activityMedal' }, { medalId: 'medal_b', medalName: 'B', medalType: 'activityMedal' }],
+      medalTypeData: { activity: { medalGroupId: 'activityMedal', medalName: 'Event Medal', sortId: 1, groupData: [
+        { groupId: 'groupDone', groupName: 'Done', medalId: ['medal_a'] }, { groupId: 'groupNew', groupName: 'New', medalId: ['medal_b'] }] } } }));
+    fs.writeFileSync(path.join(root, 'data/assets/external-asset-index.json'), JSON.stringify({ files: ['profile-medals/groupdone-background.webp'] }));
+    fs.writeFileSync(path.join(root, 'data/medal-set-layouts.json'), JSON.stringify({ bundles: { 'ui/medal/[uc]groupframe.ab': { layouts: { groupDone: layout('medal_a'), groupNew: layout('medal_b') } } } }));
+    fs.writeFileSync(path.join(root, 'data/quarantine.json'), `${JSON.stringify({ version: 1, entries: [] }, null, 2)}\n`);
+    const script = fileURLToPath(new URL('../build/build-medal-catalogue.mjs', import.meta.url));
+    execFileSync(process.execPath, [script], { cwd: root, env: { ...process.env, ARKPEDIA_EN: en, ARKPEDIA_NOW: '2026-12-11T05:00:00Z' } });
+    const written = JSON.parse(fs.readFileSync(path.join(root, 'public/medal-catalogue.json'), 'utf8'));
+    assert.deepEqual(written.sets.map(s => s.id), ['groupDone']);
+    assert.ok(written.sets.every(s => s.layout && s.background));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'data/quarantine.json'), 'utf8')).entries, [
+      { key: 'medal-set:groupNew', stage: 'medal-catalogue', reason: 'the image sync has not published its set background', action: 'omitted-new', firstSeen: '2026-12-11' }]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('the nightly import builds the catalogue after the client positions it reads', () => {
