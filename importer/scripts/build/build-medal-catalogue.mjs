@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { beginStage } from '../lib/quarantine.mjs';
 
 export function buildMedalCatalogue(table, published, geometry = {}) {
   if (!Array.isArray(table.medalList) || !table.medalList.length || !table.medalTypeData) throw new Error('The EN medal table is missing medals or categories.');
@@ -20,10 +21,43 @@ export function buildMedalCatalogue(table, published, geometry = {}) {
   if (sets.some(s => !Array.isArray(s.medals) || !s.medals.length || s.medals.some(id => !ids.has(id)))) throw new Error('A medal set references an unknown medal.');
   return { version: 1, medals, sets, categories: types.map(t => ({ id: t.medalGroupId, name: t.medalName })) };
 }
+/**
+ * A set is published only with its client positions and its official background, the two the
+ * site draws it from (the application's test-medal-catalogue.mjs refuses a release without
+ * them). A patch import reads a new set from the client tables before the asset mirror the
+ * image sync copies from has its art: on 2026-12-11 the import ran at 03:37 UTC, the mirror
+ * took the patch at 04:08, and the day's release failed over one new contract set. So a set
+ * that is not complete is held instead: one complete in the previous catalogue keeps that
+ * version (kept-previous), a new one waits (omitted-new). Each hold is a data/quarantine.json
+ * entry, listed in the daily 'Content quarantined' issue and called overdue there if the art
+ * never arrives; the set's medals stay in the catalogue either way.
+ */
+export function holdIncompleteSets(catalogue, previous) {
+  const complete = set => Boolean(set?.layout && set.background);
+  const ids = new Set(catalogue.medals.map(m => m.id));
+  const before = new Map((Array.isArray(previous?.sets) ? previous.sets : []).map(set => [set.id, set]));
+  const held = [];
+  const sets = catalogue.sets.flatMap(set => {
+    if (complete(set)) return [set];
+    const reason = [!set.background && 'the image sync has not published its set background', !set.layout && 'the Global client has no medal positions for it'].filter(Boolean).join('; ');
+    const last = before.get(set.id);
+    const keep = complete(last) && Array.isArray(last.medals) && last.medals.length && last.medals.every(id => ids.has(id));
+    held.push({ key: `medal-set:${set.id}`, action: keep ? 'kept-previous' : 'omitted-new', reason });
+    return keep ? [last] : [];
+  });
+  return { catalogue: { ...catalogue, sets }, held };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const source = path.join(process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata', 'en/gamedata/excel/medal_table.json');
-  const catalogue = buildMedalCatalogue(JSON.parse(fs.readFileSync(source, 'utf8')), new Set(JSON.parse(fs.readFileSync('data/assets/external-asset-index.json', 'utf8')).files),
+  const output = 'public/medal-catalogue.json';
+  const built = buildMedalCatalogue(JSON.parse(fs.readFileSync(source, 'utf8')), new Set(JSON.parse(fs.readFileSync('data/assets/external-asset-index.json', 'utf8')).files),
     fs.existsSync('data/medal-set-layouts.json') ? JSON.parse(fs.readFileSync('data/medal-set-layouts.json', 'utf8')) : {});
-  fs.writeFileSync('public/medal-catalogue.json', `${JSON.stringify(catalogue)}\n`);
+  const { catalogue, held } = holdIncompleteSets(built, fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : null);
+  const report = beginStage(process.cwd(), 'medal-catalogue');
+  held.forEach(entry => report.add(entry));
+  report.commit();
+  fs.writeFileSync(output, `${JSON.stringify(catalogue)}\n`);
   console.log(`Medal catalogue: ${catalogue.medals.length} medals and ${catalogue.sets.length} sets.`);
+  for (const entry of held) console.log(`  ! held ${entry.key} (${entry.action}): ${entry.reason}`);
 }
