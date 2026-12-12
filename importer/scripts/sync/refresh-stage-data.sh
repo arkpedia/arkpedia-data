@@ -224,6 +224,8 @@ stage recurring-banners -- node scripts/sync/sync-recurring-banners.mjs
 # (scripts/sync/kernel-pool.mjs). One way only: a move is never taken back.
 stage kernel-pool -- node scripts/sync/sync-kernel-pool.mjs
 stage event-windows -- node scripts/sync/sync-event-windows.mjs
+# CN is ahead of Global. Use its repeatable drops, keyed by the calendar activity ID.
+stage event-stage-drops --needs upstream-cn,upstream-en -- node scripts/sync/sync-event-stage-drops.mjs
 # Permanent RA themes are outside activity_table; import each launch by its stable topic ID.
 stage ra-releases -- node scripts/sync/sync-ra-releases.mjs
 # Prepare raw timing inputs, then publish the notice-corrected Global projections once.
