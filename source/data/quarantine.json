@@ -398,9 +398,17 @@
     {
       "key": "banner:SINGLE_80_0_3",
       "stage": "catalogue",
-      "reason": "[Headhunting] 现实之上六百米 (SINGLE_80_0_3) is published from the CN client without an English name, its rate-up lineup and key art, which only a wiki row for its window supplies.",
+      "reason": "[Headhunting] 现实之上六百米 (SINGLE_80_0_3) is published from the CN client without an English name, which only a wiki row for its window supplies.",
       "action": "published-partial",
       "firstSeen": "2026-12-10"
+    },
+    {
+      "key": "shop-batch:4912:new:1",
+      "stage": "cn-outfit-shops",
+      "reason": "The CN notice lists an outfit without a matching catalogue record and documented OP price",
+      "action": "omitted-new",
+      "sourceRef": "https://ak.hypergryph.com/news/4912",
+      "firstSeen": "2026-12-12"
     },
     {
       "key": "shop-event:4913",
@@ -416,13 +424,6 @@
       "reason": "Kernel #67 (Global): missing asset headhunting-banner-images/Kernel 67 (Global).webp",
       "action": "published-partial",
       "firstSeen": "2026-11-30"
-    },
-    {
-      "key": "banner:SINGLE_80_0_3",
-      "stage": "completeness",
-      "reason": "[Headhunting] 现实之上六百米: no key art yet",
-      "action": "published-partial",
-      "firstSeen": "2026-12-10"
     },
     {
       "key": "enemy:ama_10_isomer_enemy_1591_mutwin_2",
@@ -674,19 +675,39 @@
       "firstSeen": "2026-11-13"
     },
     {
-      "key": "event-store:[Event] Unrealized Realities Rerun",
-      "stage": "event-stores",
-      "reason": "[Event] Unrealized Realities Rerun: its wiki store page 未许之地2026 cannot be used: CN store page unavailable: missingtitle; no earlier parse with a store is cached, so the event page shows no store from the wiki.",
-      "action": "omitted-new",
-      "sourceRef": "https://arknights.wiki.gg/wiki/%E6%9C%AA%E8%AE%B8%E4%B9%8B%E5%9C%B02026",
-      "firstSeen": "2026-12-10"
-    },
-    {
       "key": "activity-type:act1football",
       "stage": "mode-exclusions",
       "reason": "Positional Football Championship (act1football) is a ACT_FOOTBALL activity, a type data/game-modes.json does not classify, so it is listed as an ordinary event. Say what it is there: excludedActivityTypes for a mode that closes for good, a seasonalChallenges entry, or storyActivityTypes for a story episode.",
       "action": "published-partial",
       "firstSeen": "2026-11-24"
+    },
+    {
+      "key": "official-tables:cn",
+      "stage": "official-tables",
+      "reason": "The cn tables could not be decoded from the official servers; the site reads Kengxxiao/ArknightsGameData as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-12"
+    },
+    {
+      "key": "official-tables:en",
+      "stage": "official-tables",
+      "reason": "The en tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-12"
+    },
+    {
+      "key": "official-tables:jp",
+      "stage": "official-tables",
+      "reason": "The jp tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-12"
+    },
+    {
+      "key": "official-tables:kr",
+      "stage": "official-tables",
+      "reason": "The kr tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-12"
     },
     {
       "key": "pack-art:02295a0aad7f5055933f",
@@ -1370,27 +1391,6 @@
       "reason": "/six-star-skins/Тоска - Elite 2.webp: an automatic palette, since it has no review in data/color-palette-reviews.json and no recipe in data/color-palette-features.json; review it (npm run palettes:review) or add its five feature choices",
       "action": "published-partial",
       "firstSeen": "2026-11-01"
-    },
-    {
-      "key": "banner:[Headhunting] 现实之上六百米",
-      "stage": "recurring-banners",
-      "reason": "[Headhunting] 现实之上六百米 is published without its operators, which the client, the announcement or the wiki's yearly banner page supplies.",
-      "action": "published-partial",
-      "firstSeen": "2026-12-10"
-    },
-    {
-      "key": "stage:story-chapters",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-11"
-    },
-    {
-      "key": "stage:story-covers",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-11"
     },
     {
       "key": "reward-icon:Anniversary Wheel of Fortune] Furniture",
