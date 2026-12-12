@@ -175,6 +175,26 @@ export function eventActivity(event, english) {
   return near.length === 1 ? near[0][0] : null;
 }
 
+/** JP and KR's Contingency Contract seasons are keyed in crisis_v2_table, outside activity_table. */
+export function regionalCrisisEvent(event, seasons, notices, server, source) {
+  const season = event.crisisSeasonId ? seasons?.[event.crisisSeasonId] : null;
+  if (!season?.name) return null;
+  const span = window(season.startTs, season.endTs, source);
+  if (!span) return null;
+  const name = fold(season.name);
+  // The KR site brackets the season name and lists the banner and shop in the same heading.
+  const titled = notices.flatMap(post => {
+    const displayTitle = post.title?.split(' / ')[0].trim();
+    if (!displayTitle) return [];
+    const title = displayTitle.replaceAll('[', '').replaceAll(']', '');
+    return fold(title).includes(name) ? [{ ...post, title, displayTitle }] : [];
+  });
+  const record = noticeOpening({ ...span, localName: season.name }, titled, server);
+  const notice = titled.find(post => post.url === record.timingSource);
+  // The in-game KR board omits 시즌; match its heading using the exact client season name.
+  return { ...record, ...(notice ? { localName: notice.displayTitle } : {}), ...(server === 'kr' ? { boardName: season.name } : {}) };
+}
+
 export function buildRegionalSchedule({ server, tables, english, events, banners, skins, stages, contents, rewards = [], notices = [], board = null, shopOverrides = [], onProblem, base }) {
   const source = table => `${base}/${table}_table.json`;
   if (Object.keys(tables.activity?.basicInfo ?? {}).length < 100 || (tables.gacha?.gachaPoolClient?.length ?? 0) < 100
@@ -190,6 +210,12 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
     const id = eventActivity(event, english.activity.basicInfo);
     return id && activities[id] ? [[event.name, { ...activities[id], activityId: id }]] : [];
   }));
+  if (server !== 'en') {
+    for (const event of events) {
+      const record = regionalCrisisEvent(event, tables.crisis_v2?.seasonInfoDataMap, notices, server, source('crisis_v2'));
+      if (record) eventWindows[event.name] = record;
+    }
+  }
   // Permanent themes have an opening, not an invented event close. A single
   // calendar-day marker lets Schedule show launch day while the mode stays permanent.
   for (const event of events.filter(event => event.modeId)) {
@@ -371,7 +397,11 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
       // A notice-feed outage or old notice leaving the bounded list cannot undo its confirmed opening.
       for (const kind of ['activities', 'events', 'banners']) for (const [id, old] of Object.entries(previous.servers?.[server]?.[kind] ?? {})) {
         const row = next[kind][id];
-        if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') next[kind][id] = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
+        if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') {
+          const preserved = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
+          if (kind === 'events' && row.timingSource === `${base}/crisis_v2_table.json`) preserved.localName = old.localName;
+          next[kind][id] = preserved;
+        }
       }
       keepMirroredArt(next, previous.servers?.[server]);
       // Preserve confirmed historical shops after their notice leaves the bounded feed.

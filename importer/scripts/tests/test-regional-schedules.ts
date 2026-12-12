@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 // @ts-expect-error Plain Node ingestion.
-import { boardOpening, englishNoticeSkinWindows, eventActivity, noticeOpening, noticeSkinWindows, buildRegionalSchedule } from '../sync/sync-regional-schedules.mjs';
+import { boardOpening, englishNoticeSkinWindows, eventActivity, regionalCrisisEvent, noticeOpening, noticeSkinWindows, buildRegionalSchedule } from '../sync/sync-regional-schedules.mjs';
 
 /*
  * What the regional ingestion reads out of each client's own notices and in-game board
@@ -25,6 +25,41 @@ test('a named regional announcement corrects maintenance preloading without shif
   assert.equal(noticeOpening(client, [{ ...notices[0], lines: [...notices[0].lines, '2026年10月14日（水）17:00'] }], 'jp').startAt, client.startAt);
   const korean = { ...client, localName: '서약' };
   assert.equal(noticeOpening(korean, [{ ...notices[0], title: '한정 헤드헌팅 서약', lines: ['10월 14일(수) 16:00 부터 개방'] }], 'kr').startAt, time.startAt);
+});
+
+test('a JP Contingency Contract event uses its season and matching first-party notice', () => {
+  const event = { name: 'Contingency Contract Obliteration', crisisSeasonId: 'crisis_v2_season_5_1' };
+  const seasons = { crisis_v2_season_5_1: { name: '作戦コード「澄墨」', startTs: 1796886000, endTs: 1798052399 } };
+  const source = 'https://example.test/jp/crisis_v2_table.json';
+  const notice = {
+    title: '危機契約#5 作戦コード「澄墨」',
+    url: 'https://www.arknights.jp/news/5298',
+    publishTime: Date.parse('2026-12-08T00:00Z'),
+    lines: ['▼イベント開催期間', '2026年12月10日（木）16:00 ~ 2026年12月24日（木）3:59'],
+  };
+  const window = { startAt: '2026-12-10T07:00:00.000Z', endAt: '2026-12-23T19:00:00.000Z' };
+  assert.deepEqual(regionalCrisisEvent(event, seasons, [notice], 'jp', source), {
+    ...window, localName: notice.title, status: 'announced', timingSource: notice.url,
+  });
+  assert.deepEqual(regionalCrisisEvent(event, seasons, [{ ...notice, title: 'Equipment update' }], 'jp', source), {
+    ...window, localName: '作戦コード「澄墨」', timingSource: source,
+  });
+  assert.equal(regionalCrisisEvent({ ...event, crisisSeasonId: 'other' }, seasons, [notice], 'jp', source), null);
+});
+
+test('the KR crisis notice keeps its season heading and shorter in-game board match name', () => {
+  const event = { name: 'Contingency Contract Obliteration', crisisSeasonId: 'crisis_v2_season_5_1' };
+  const seasons = { crisis_v2_season_5_1: { name: '적묵 작전', startTs: 1796886000, endTs: 1798052399 } };
+  const notice = {
+    title: "위기 협약 시즌 #5 [적묵 작전] / '연합작전' 이벤트 헤드헌팅",
+    url: 'https://cafe.naver.com/f-e/cafes/29703924/articles/1251079',
+    publishTime: Date.parse('2026-12-08T00:00Z'),
+    lines: ['이벤트 기간: 12월 10일 16:00 ~ 12월 24일 03:59'],
+  };
+  assert.deepEqual(regionalCrisisEvent(event, seasons, [notice], 'kr', 'https://example.test/kr/crisis_v2_table.json'), {
+    startAt: '2026-12-10T07:00:00.000Z', endAt: '2026-12-23T19:00:00.000Z',
+    localName: '위기 협약 시즌 #5 [적묵 작전]', boardName: '적묵 작전', status: 'announced', timingSource: notice.url,
+  });
 });
 
 test('the in-game board confirms a JP/KR banner by pool id on its opening day, and never moves a date', () => {
