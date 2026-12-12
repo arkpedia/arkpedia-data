@@ -121,7 +121,9 @@ export function getBannerForEvent(eventName: string, eventGlobalDateRange: strin
   const target = normalize(eventName);
   if (target) {
     const rerun = (name: string) => /\[rerun\]|\brerun\s*$/i.test(name);
-    const explicitMatch = banners.find((b) => b.linked_event && rerun(b.linked_event) === rerun(eventName)
+    // A Joint Operation can share an announcement with the event, but its
+    // standalone schedule row owns the pool, operator lineup and planner link.
+    const explicitMatch = banners.find((b) => b.pull_type !== 'joint' && b.linked_event && rerun(b.linked_event) === rerun(eventName)
       && normalize(b.linked_event) === target
       && (!eventGlobalDateRange || !b.global_date || b.global_date_estimated
         || parseStartDate(b.global_date) === parseStartDate(eventGlobalDateRange)));
@@ -136,4 +138,10 @@ export function getBannerForEvent(eventName: string, eventGlobalDateRange: strin
   const sameDay = banners.filter((b) => (b.pull_type === 'featured' || b.pull_type === 'limited')
     && b.nameStatus !== 'cn-official' && !b.global_date_estimated && parseStartDate(b.global_date) === eventStart);
   return sameDay.length === 1 ? sameDay[0] : null;
+}
+
+/** Before the split, published event and schedule props identified the attached
+ * banner by name only. Keep standalone banner rows and other event banners. */
+export function isJointOperation(name: string | null | undefined): boolean {
+  return !!name && /^(?:\[jo\] )?Joint Operation(?: |$)/i.test(name);
 }

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { eventNoticeWindow, reconcileGlobalEventNotices, applyAnnouncedENWindows, applyReviewedEventNotices } from '../sync/global-event-notices.mjs';
+import { regionalBoardGroups } from '../build/build-event-rewards.mjs';
+import { getBannerForEvent, isJointOperation } from '../../lib/gacha/headhuntingBanners.ts';
 import { globalBannerNotices, reconcileGlobalClientBanners } from '../sync/global-client-banners.mjs';
 import { unpublishedNews, dispatchPlan } from '../content/client-version-dispatch.mjs';
 
@@ -333,5 +335,37 @@ test('My Little Pony confirms the named sign-in campaign independently of its ou
   assert.equal(jp[name].endAt, '2026-12-26T19:00:00.000Z');
   assert.equal(jp[name].timingSource, 'https://www.arknights.jp/news/5331');
   assert.notEqual(jp[name].art.url, en[name].art.url);
-  assert.deepEqual(kr, {});
+  assert.equal(kr[name].status, 'announced');
+  assert.equal(kr[name].localName, '우정은 마법');
+  assert.equal(kr[name].startAt, '2026-12-17T07:00:00.000Z');
+  assert.equal(kr[name].endAt, '2026-12-26T19:00:00.000Z');
+  assert.equal(kr[name].timingSource, 'https://ark-kr-static-online-1300509597.yo-star.com/announce/Android/announcement/1435.html');
+  assert.notEqual(kr[name].art.url, jp[name].art.url);
+
+  // The KR in-game board names the franchise, while section 01 names the sign-in.
+  const board = JSON.parse(fs.readFileSync(new URL('../../data/official-bulletins.json', import.meta.url), 'utf8')).regions.kr;
+  const groups = regionalBoardGroups([campaign], [], { events: kr }, board, 'kr')[name];
+  assert.deepEqual(groups.map(group => group.id), ['5707']);
+  assert.equal(groups[0].source, kr[name].timingSource);
+  assert.equal(groups[0].image, kr[name].art.url);
+
+  const shops = JSON.parse(fs.readFileSync(new URL('../../config/regional-shop-windows.json', import.meta.url), 'utf8')).entries;
+  const outfits = shops.filter(row => row.server === 'kr' && row.event === name);
+  assert.equal(outfits.length, 1);
+  assert.equal(outfits[0].source, kr[name].timingSource);
+  assert.equal(outfits[0].startAt, kr[name].startAt);
+  assert.equal(outfits[0].endAt, '2027-01-06T19:00:00.000Z');
+  assert.deepEqual(outfits[0].skinIds, [
+    'Blemishine / Kindness and Strength', 'Lin / Knowledge and Magic', 'Narantuya / Honesty and Sincerity',
+  ]);
+});
+
+test('the CCB announcement does not move Joint Operation operators onto the event', () => {
+  const eventName = 'Contingency Contract Obliteration';
+  const dates = '2026/12/10–2026/12/24';
+  const joint = { name: '[jo] Joint Operation 22', pull_type: 'joint', linked_event: eventName, global_date: dates };
+  assert.equal(isJointOperation(joint.name), true);
+  assert.equal(getBannerForEvent(eventName, dates, [joint]), null);
+  const featured = { ...joint, name: 'Featured banner', pull_type: 'featured' };
+  assert.equal(getBannerForEvent(eventName, dates, [joint, featured]), featured);
 });
