@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eventNoticeWindow, reconcileGlobalEventNotices, applyAnnouncedENWindows } from '../sync/global-event-notices.mjs';
+import { eventNoticeWindow, reconcileGlobalEventNotices, applyAnnouncedENWindows, applyReviewedEventNotices } from '../sync/global-event-notices.mjs';
 import { globalBannerNotices, reconcileGlobalClientBanners } from '../sync/global-client-banners.mjs';
 import { unpublishedNews, dispatchPlan } from '../content/client-version-dispatch.mjs';
 
@@ -307,4 +307,31 @@ test('Contingency Contract announcement 5299 confirms both event window and Join
     operators: joOperators,
     now: ccbNow,
   }), []);
+});
+
+test('My Little Pony confirms the named sign-in campaign independently of its outfit sale and other servers', () => {
+  const notice = JSON.parse(fs.readFileSync(new URL('../../data/official-news/global/5332.json', import.meta.url), 'utf8'));
+  const name = '[Crossover] Magic and Friendship';
+  const campaign = { name, global: { dateRange: '2026/12/17–2027/01/07', note: 'ESTIMATED Global date' } };
+  const reconcile = article => reconcileGlobalEventNotices({ events: [campaign], banners: [], posts: [article], now: notice.publishTime });
+  assert.deepEqual(reconcile({ ...notice, url: 'https://www.arknights.global/news/9999' }), []);
+  assert.deepEqual(reconcile(notice), [name]);
+  assert.deepEqual(reconcile(notice), []);
+  assert.deepEqual(campaign.global, {
+    dateRange: '2026/12/17–2026/12/27', note: null, startAt: '2026-12-17T15:00:00.000Z',
+    endAt: '2026-12-27T11:00:00.000Z', timingSource: notice.url,
+  });
+  const en = {}, jp = {}, kr = {};
+  applyAnnouncedENWindows(en, {}, [campaign], []);
+  for (const [server, windows] of Object.entries({ en, jp, kr })) applyReviewedEventNotices(server, windows, [campaign]);
+  assert.equal(en[name].status, 'announced');
+  assert.equal(en[name].timingSource, notice.url);
+  assert.equal(en[name].art.url, notice.art[0].url);
+  assert.equal(jp[name].status, 'announced');
+  assert.equal(jp[name].localName, '魔法と友情');
+  assert.equal(jp[name].startAt, '2026-12-17T07:00:00.000Z');
+  assert.equal(jp[name].endAt, '2026-12-26T19:00:00.000Z');
+  assert.equal(jp[name].timingSource, 'https://www.arknights.jp/news/5331');
+  assert.notEqual(jp[name].art.url, en[name].art.url);
+  assert.deepEqual(kr, {});
 });

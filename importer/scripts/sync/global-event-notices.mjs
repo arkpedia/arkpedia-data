@@ -1,4 +1,5 @@
 /** Official EN announcements can confirm dates before the client ships its tables. */
+import { reviewedGlobalEvent, reviewed } from '../lib/regional-event-notices.mjs';
 import { newsSections, parseNoticeWindow, postEventName } from '../build/official-news.mjs';
 import { lineupNameLookup } from './catalogue-model.mjs';
 import { globalBannerNotices } from './global-client-banners.mjs';
@@ -54,7 +55,7 @@ export function reconcileGlobalEventNotices({ events, banners, posts, operators 
   const recent = posts.filter(post => officialEN(post.url) && Number.isFinite(post.publishTime)
     && post.publishTime >= now - 45 * DAY && post.publishTime <= now + DAY).sort((a, b) => a.publishTime - b.publishTime);
   for (const post of recent) {
-    const name = bare(postEventName(post.title));
+    const name = bare(reviewedGlobalEvent(post) ?? postEventName(post.title));
     const matches = events.filter(event => !event.modeId && bare(event.name) === name
       && /rerun/i.test(event.name) === /rerun/i.test(post.title));
     if (matches.length !== 1) { if (matches.length > 1) onProblem(post, 'Ambiguous event identity'); continue; }
@@ -211,5 +212,19 @@ export function applyAnnouncedENWindows(eventWindows, bannerWindows, events, ban
     const span = banner.global_window;
     if (banner.globalScheduleStatus !== 'announced' || banner.global_date_estimated || !officialEN(span?.timingSource) || !valid(span)) continue;
     bannerWindows[banner.name] = { ...bannerWindows[banner.name], ...span, status: 'announced', ...(banner.globalPoolId ? { poolId: banner.globalPoolId } : {}) };
+  }
+}
+
+/** Fill reviewed campaigns missing from the in-game board. EN timing still comes
+ * from the parsed article. Never apply another server's announcement. */
+export function applyReviewedEventNotices(server, eventWindows, events) {
+  for (const row of reviewed) {
+    if (row.server !== server || !events.some(event => event.name === row.event)) continue;
+    const current = eventWindows[row.event];
+    if (server === 'en' && current?.timingSource !== row.timingSource) continue;
+    const { startAt, endAt, timingSource, localName, art } = row;
+    if (server !== 'en' && !valid(row)) throw new Error(`Invalid event notice: ${timingSource}`);
+    eventWindows[row.event] = { ...current, ...(server === 'en' ? {} : { startAt, endAt, timingSource, status: 'announced' }),
+      localName, art: current?.art ?? art };
   }
 }

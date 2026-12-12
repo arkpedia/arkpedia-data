@@ -99,6 +99,15 @@ maintenance openings and supply shop deadlines that the client does not enumerat
 Global stage/content and event-farming compatibility tables project the same corrected
 EN snapshot instead of keeping a separate preload opening.
 
+The `event-stage-drops` stage adds `stageDrops` to current and upcoming calendar
+events and updates the original run's Tier 3 entries in `event_materials.json`.
+It uses the pinned CN `stage_table`, `activity_table` and `item_table`, with English
+material names by item ID from the EN pin. A rerun can keep its first run's stage
+IDs. The zone's activity ID and matching stage and activity windows identify the
+run. Only repeatable, normal material drops on replayable stages open for the full
+event are included. The calendar still supplies the reader's regional timing.
+The schedule export carries all stages, including lower tiers and repeat drops.
+
 All English notice dates use `parseDuration` / `parseNoticeWindow` in
 `importer/scripts/build/official-news.mjs`: skins, banners, Kernel lists, packs and
 reward sections. Omitted years come from the post's publication timestamp, including
