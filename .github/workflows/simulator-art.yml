@@ -1,0 +1,75 @@
+name: Simulator art
+# Copies the stage simulator's pinned art (arkpedia-stage-simulator data/arkpedia-asset-pins.json) to R2 in one
+# long manual run, for backlogs the Content release's 20-minute step would take many releases to finish.
+# Same publisher, lease, budgets and environment as the Content release's mirror job. It shares the Content
+# release's concurrency group on main, so the two never contend for the publisher lease: a release started
+# meanwhile waits for this run (at most its time budget plus one batch).
+on:
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: 'Revisions per publisher batch (1-50)'
+        required: false
+        type: string
+        default: '25'
+      minutes:
+        description: 'Start no batch after this many minutes (10-240)'
+        required: false
+        type: string
+        default: '180'
+permissions:
+  contents: read
+concurrency:
+  group: content-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  copy:
+    if: github.ref == 'refs/heads/main' && vars.ARKPEDIA_UNIFIED_ASSETS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    environment: public-assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/asset-publisher
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+      - name: Install publisher without R2 credentials
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: tools/asset-publisher
+      - name: List the revisions R2 does not hold yet
+        env:
+          BATCH_SIZE: ${{ inputs.batch_size }}
+        run: |
+          set -euo pipefail
+          [[ "$BATCH_SIZE" =~ ^[0-9]+$ ]] && [ "$BATCH_SIZE" -ge 1 ] && [ "$BATCH_SIZE" -le 50 ]
+          node tools/asset-publisher/simulator-pins.mjs "$RUNNER_TEMP/simulator-pins" "$BATCH_SIZE"
+      - name: Publish the stage simulator's pinned art
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          ARKPEDIA_NATIVE_MEDIA_REUSE: ${{ vars.ARKPEDIA_NATIVE_MEDIA_REUSE }}
+          ARKPEDIA_R2_ACCOUNT_ID: '1ff51c10571eaa9934bc451e1bfdb361'
+          ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID: ${{ secrets.ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID }}
+          ARKPEDIA_NATIVE_R2_SECRET_ACCESS_KEY: ${{ secrets.ARKPEDIA_NATIVE_R2_SECRET_ACCESS_KEY }}
+          NATIVE_NEW_BYTES: ${{ vars.ARKPEDIA_NATIVE_ASSETS_MAX_NEW_BYTES }}
+          NATIVE_TOTAL_BYTES: ${{ vars.ARKPEDIA_NATIVE_ASSETS_MAX_TOTAL_BYTES }}
+        run: |
+          set -uo pipefail
+          [[ "$MINUTES" =~ ^[0-9]+$ ]] && [ "$MINUTES" -ge 10 ] && [ "$MINUTES" -le 240 ] || { echo "::error::minutes must be 10-240"; exit 1; }
+          ok=0 failed=0
+          for batch in "$RUNNER_TEMP"/simulator-pins/batch-*.json; do
+            [ -e "$batch" ] || break
+            if [ "$SECONDS" -ge $((MINUTES * 60)) ]; then echo "::notice::Time budget reached; run again for the rest."; break; fi
+            echo "::group::$(basename "$batch")"
+            # A failed batch (for example one over the new-bytes budget) does not stop the others.
+            if node tools/asset-publisher/unified-assets.mjs --apply --pins="$batch" --cache="$RUNNER_TOOL_CACHE/arkpedia-public-git" --max-new-bytes="$NATIVE_NEW_BYTES" --max-total-bytes="$NATIVE_TOTAL_BYTES"; then
+              ok=$((ok + 1))
+            else
+              failed=$((failed + 1)); echo "::warning::$(basename "$batch") failed"
+            fi
+            echo "::endgroup::"
+          done
+          echo "::notice::Simulator art: $ok batches published, $failed failed."
+          [ "$failed" -eq 0 ]
