@@ -175,6 +175,19 @@ export function eventActivity(event, english) {
   return near.length === 1 ? near[0][0] : null;
 }
 
+/** Japan's Contingency Contract seasons are keyed in crisis_v2_table, outside activity_table. */
+export function japaneseCrisisEvent(event, seasons, notices, source) {
+  const season = event.crisisSeasonId ? seasons?.[event.crisisSeasonId] : null;
+  if (!season?.name) return null;
+  const span = window(season.startTs, season.endTs, source);
+  if (!span) return null;
+  const name = fold(season.name);
+  const titled = notices.filter(post => fold(post.title).includes(name));
+  const record = noticeOpening({ ...span, localName: season.name }, titled, 'jp');
+  const notice = titled.find(post => post.url === record.timingSource);
+  return notice ? { ...record, localName: notice.title } : record;
+}
+
 export function buildRegionalSchedule({ server, tables, english, events, banners, skins, stages, contents, rewards = [], notices = [], board = null, shopOverrides = [], onProblem, base }) {
   const source = table => `${base}/${table}_table.json`;
   if (Object.keys(tables.activity?.basicInfo ?? {}).length < 100 || (tables.gacha?.gachaPoolClient?.length ?? 0) < 100
@@ -190,6 +203,12 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
     const id = eventActivity(event, english.activity.basicInfo);
     return id && activities[id] ? [[event.name, { ...activities[id], activityId: id }]] : [];
   }));
+  if (server === 'jp') {
+    for (const event of events) {
+      const record = japaneseCrisisEvent(event, tables.crisis_v2?.seasonInfoDataMap, notices, source('crisis_v2'));
+      if (record) eventWindows[event.name] = record;
+    }
+  }
   // Permanent themes have an opening, not an invented event close. A single
   // calendar-day marker lets Schedule show launch day while the mode stays permanent.
   for (const event of events.filter(event => event.modeId)) {
@@ -371,7 +390,11 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
       // A notice-feed outage or old notice leaving the bounded list cannot undo its confirmed opening.
       for (const kind of ['activities', 'events', 'banners']) for (const [id, old] of Object.entries(previous.servers?.[server]?.[kind] ?? {})) {
         const row = next[kind][id];
-        if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') next[kind][id] = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
+        if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') {
+          const preserved = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
+          if (kind === 'events' && server === 'jp' && row.timingSource === `${base}/crisis_v2_table.json`) preserved.localName = old.localName;
+          next[kind][id] = preserved;
+        }
       }
       keepMirroredArt(next, previous.servers?.[server]);
       // Preserve confirmed historical shops after their notice leaves the bounded feed.
