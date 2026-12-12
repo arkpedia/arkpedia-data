@@ -64,28 +64,32 @@ function plausible(window, at) {
 
 /** { event name: [board items] } for the event items that name exactly one event's regional window. */
 export function boardEventItems(eventWindows, board) {
-  const windows = Object.entries(eventWindows ?? {}).filter(([, window]) => fold(window.localName).length >= MIN_LOCAL_NAME);
+  const windows = Object.entries(eventWindows ?? {}).filter(([, window]) => fold(window.boardName ?? window.localName).length >= MIN_LOCAL_NAME);
   const result = {};
   for (const item of board?.bulletins ?? []) {
     if (item.kind !== 'event') continue;
     const at = dayOf(shownOn(item));
     if (!Number.isFinite(at)) continue;
     const text = fold(`${item.title ?? ''} ${item.heading ?? ''}`);
-    const candidates = windows.filter(([, window]) => text.includes(fold(window.localName)) && plausible(window, at));
+    const candidates = windows.filter(([, window]) => text.includes(fold(window.boardName ?? window.localName)) && plausible(window, at));
     if (candidates.length !== 1) continue;
     (result[candidates[0][0]] ??= []).push(item);
   }
   return result;
 }
 
+/** A reviewed picture from the linked notice may replace a generic board cover in the UI. */
+const itemImage = item => item.noticeArt ?? item.image;
+
 /** The pictures (by hash) that are a board's templates rather than one subject's art. */
 export function templatePictures(board) {
   const titles = new Map();
   for (const item of board?.bulletins ?? []) {
-    if (!SHA1.test(item.image?.sha1 ?? '')) continue;
-    const set = titles.get(item.image.sha1) ?? new Set();
+    const sha1 = itemImage(item)?.sha1;
+    if (!SHA1.test(sha1 ?? '')) continue;
+    const set = titles.get(sha1) ?? new Set();
     set.add(fold(`${item.title ?? ''} ${item.heading ?? ''}`));
-    titles.set(item.image.sha1, set);
+    titles.set(sha1, set);
   }
   return new Set([...titles].filter(([, set]) => set.size > 1).map(([sha1]) => sha1));
 }
@@ -98,7 +102,7 @@ const https = picture => /^https:\/\//.test(String(picture?.url ?? ''));
  * is on https, hashed, and within the size.
  */
 export function pagePicture(item) {
-  const image = item?.image;
+  const image = item && itemImage(item);
   if (!https(image)) return null;
   if (!(Number(image.bytes) > MAX_ART_BYTES)) return { url: image.url, sha1: image.sha1 };
   const small = image.small;
@@ -118,7 +122,7 @@ export function headlineItems(board) {
 
 function filedLongBefore(item) {
   // The board files a picture under /images/YYYYMMDD/, the official site's CMS under /YYYY/MM/DD/.
-  const filed = String(item.image?.url ?? '').match(/\/images\/(\d{4})(\d{2})(\d{2})\/|\/upload\/content\/(\d{4})\/(\d{2})\/(\d{2})\//);
+  const filed = String(itemImage(item)?.url ?? '').match(/\/images\/(\d{4})(\d{2})(\d{2})\/|\/upload\/content\/(\d{4})\/(\d{2})\/(\d{2})\//);
   const at = dayOf(shownOn(item));
   if (!filed || !Number.isFinite(at)) return false;
   const [year, month, day] = filed[1] ? filed.slice(1, 4) : filed.slice(4, 7);
@@ -128,12 +132,12 @@ function filedLongBefore(item) {
 /** One subject's key art from its board items, { url, sha1 }, or null (see the rules above). */
 export function boardArt(items, templates) {
   // Keyed by the original's hash, so an original and its smaller copy are one picture.
-  const pictures = new Map(items
-    .filter(item => SHA1.test(item.image?.sha1 ?? '') && !templates.has(item.image.sha1) && !filedLongBefore(item))
-    .flatMap(item => {
-      const picture = pagePicture(item);
-      return picture && SHA1.test(picture.sha1 ?? '') ? [[item.image.sha1, picture]] : [];
-    }));
+  const pictures = new Map(items.flatMap(item => {
+    const sha1 = itemImage(item)?.sha1;
+    if (!SHA1.test(sha1 ?? '') || templates.has(sha1) || filedLongBefore(item)) return [];
+    const picture = pagePicture(item);
+    return picture && SHA1.test(picture.sha1 ?? '') ? [[sha1, picture]] : [];
+  }));
   if (pictures.size !== 1) return null;
   const [[, { url, sha1 }]] = [...pictures];
   return { url, sha1 };
