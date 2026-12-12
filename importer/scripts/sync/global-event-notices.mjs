@@ -222,9 +222,9 @@ export function applyReviewedEventNotices(server, eventWindows, events) {
     if (row.server !== server || !events.some(event => event.name === row.event)) continue;
     const current = eventWindows[row.event];
     if (server === 'en' && current?.timingSource !== row.timingSource) continue;
-    const { startAt, endAt, timingSource, localName, art } = row;
+    const { startAt, endAt, timingSource, localName, boardName, art } = row;
     if (server !== 'en' && !valid(row)) throw new Error(`Invalid event notice: ${timingSource}`);
     eventWindows[row.event] = { ...current, ...(server === 'en' ? {} : { startAt, endAt, timingSource, status: 'announced' }),
-      localName, art: current?.art ?? art };
+      localName, ...(boardName ? { boardName } : {}), art: current?.art ?? art };
   }
 }
