@@ -403,3 +403,21 @@ test('client Hunter notes rewards are included once and do not duplicate mission
   groups = buildEventRewards([fixture.event], tables, [], null)[fixture.event.name].groups;
   assert.equal(groups.filter((group: Group) => group.title === 'Hunter notes').length, 0);
 });
+
+test('My Little Pony keeps all three Global packs under the January sale deadline', () => {
+  const post = JSON.parse(fs.readFileSync('data/official-news/global/5332.json', 'utf8'));
+  const event = { name: '[Crossover] Magic and Friendship', global: { dateRange: '2026/12/17–2026/12/27' } };
+  const { groups } = buildEventRewards([event], fixture.tables, [post], null)[event.name];
+  const [login, sale] = groups;
+  assert.equal(groups.length, 2);
+  assert.equal(login.kind, 'notice');
+  assert.ok(login.lines.every((line: string) => !line.includes('Pack')));
+  assert.equal(sale.kind, 'packs');
+  assert.equal(sale.region, 'Global');
+  assert.deepEqual(sale.packs.map((pack: { name: string }) => pack.name),
+    ['Friendship Knights Pack', 'Magic Guardian Pack', 'Genuine Friendship Pack']);
+  for (const pack of sale.packs) {
+    assert.equal(pack.start, '2026-12-17T15:00:00.000Z');
+    assert.equal(pack.end, '2027-01-07T11:00:00.000Z');
+  }
+});

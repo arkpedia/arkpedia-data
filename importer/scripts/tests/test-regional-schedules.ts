@@ -216,3 +216,25 @@ test('a failed Global reconciliation retains both compatibility records', t => {
   assert.deepEqual(read('data/content-windows.json'), { current: [7, 8], forecast: [5, 6] });
   assert.deepEqual(read('data/event-farming.json'), { source: { stageSha256: 'new' }, drops: ['corrected'] });
 });
+
+test('My Little Pony collab outfits stay on sale after sign-in ends, across New Year', () => {
+  const article = JSON.parse(fs.readFileSync('data/official-news/global/5332.json', 'utf8'));
+  const skins = JSON.parse(fs.readFileSync('data/skins.json', 'utf8'));
+  const sales = englishNoticeSkinWindows([article], skins);
+  assert.equal(sales.length, 1);
+  assert.equal(sales[0].startAt, '2026-12-17T15:00:00.000Z');
+  assert.equal(sales[0].endAt, '2027-01-07T11:00:00.000Z');
+  assert.equal(sales[0].newRelease, true);
+  assert.deepEqual(sales[0].skinIds, ['Blemishine / Kindness and Strength', 'Lin / Knowledge and Magic', 'Narantuya / Honesty and Sincerity']);
+});
+
+test('separate collab sale headings distinguish new and returning outfits in the same window', () => {
+  const article = JSON.parse(fs.readFileSync('data/official-news/global/2750.json', 'utf8'));
+  const skins = JSON.parse(fs.readFileSync('data/skins.json', 'utf8'));
+  const sales = englishNoticeSkinWindows([article], skins);
+  assert.equal(sales.length, 2);
+  assert.equal(sales[0].newRelease, true);
+  assert.equal(sales[1].newRelease, false);
+  assert.equal(sales[0].skinIds.length, 3);
+  assert.equal(sales[1].skinIds.length, 3);
+});

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyAnnouncedENWindows } from './global-event-notices.mjs';
+import { applyAnnouncedENWindows, applyReviewedEventNotices } from './global-event-notices.mjs';
 import { pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 import { buildEventFarming } from './sync-event-farming.mjs';
@@ -95,12 +95,13 @@ export function englishNoticeSkinWindows(notices, skins, { onProblem = () => {} 
   const groups = new Map();
   for (const post of notices) for (const section of newsSections(post.lines ?? [])) {
     const header = section.title;
-    if (!/AT (?:THE )?OUTFIT STORE/i.test(header)) continue;
+    const collab = /\bCOLLAB OUTFITS NOW AVAILABLE$/i.test(header);
+    if (!collab && !/AT (?:THE )?OUTFIT STORE/i.test(header)) continue;
     const problem = reason => onProblem({ post, section: section.number, reason });
-    if (!/NEW ARRIVALS?|RE-EDITION/i.test(header)) { problem('Unrecognised outfit-shop heading'); continue; }
+    if (!collab && !/NEW ARRIVALS?|RE-EDITION/i.test(header)) { problem('Unrecognised outfit-shop heading'); continue; }
     const time = parseNoticeWindow(section.lines.find(line => /^DURATION:/i.test(line)), post.publishTime);
     if (!time || Date.parse(time.endAt) - Date.parse(time.startAt) > 60 * 86400000) { problem('Unreadable outfit-shop duration'); continue; }
-    const fresh = /NEW ARRIVALS?/i.test(header);
+    const fresh = collab ? !/RE-EDITION/i.test(header) : /NEW ARRIVALS?/i.test(header);
     const skinIds = [];
     let unresolved = false;
     for (const line of section.lines) {
@@ -294,6 +295,7 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
   // page shows in place of Global's when the site is in that server's mode. Global's comes from
   // the image repository.
   const art = board ? withBoardArt({ events: eventWindows, banners: bannerWindows }, board) : { events: eventWindows, banners: bannerWindows };
+  applyReviewedEventNotices(server, art.events, events);
   return { farming, rewardWindows, skinWindows, sources: Object.fromEntries(TABLES.map(table => [table, source(table)])), activities, events: art.events, banners: art.banners, contents: contentWindows, weekly, forceOpen, annihilation, sss, skinReleases, releases };
 }
 

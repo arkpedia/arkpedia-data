@@ -61,6 +61,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeEntities, leftoverEntity, newsSections, parseNoticeWindow, parsePacks, parseLoginDays, parseSelectorTickets, postEventName, postWindow } from './official-news.mjs';
+import { reviewedGlobalEvent } from '../lib/regional-event-notices.mjs';
 import { eventTitle, eventWindow, isRerun } from '../lib/event-records.mjs';
 import { cnTables } from '../content/pin-upstream.mjs';
 import { cnPackGroups, applyCnPacks, cnFreeRollGroups, applyCnFreeRolls, cnFreeTicketGroups, applyCnFreeTickets, cnOperatorTranslator } from './cn-packs.mjs';
@@ -326,9 +327,23 @@ export function globalRewardPosts(events, posts) {
     const window = postWindow(post.lines ?? [], post.publishTime);
     if (!window) return null;
     const start = Date.parse(window.start) / 1000;
-    const named = fold(postEventName(post.title));
+    const alias = reviewedGlobalEvent(post);
+    const named = fold(alias ? eventTitle(alias) : postEventName(post.title));
     const entry = dated.find(candidate => Math.abs(candidate.start - start) <= 1.5 * 86400 && named && (candidate.title.includes(named) || named.includes(candidate.title)));
-    return entry ? { post, event: entry.event, sections: newsSections(post.lines ?? []), art: post.art ?? [] } : null;
+    if (!entry) return null;
+    const sections = newsSections(post.lines ?? []);
+    // Global 5332 places the first pack above the sale heading. JP 5331
+    // confirms it shares the other packs' sale period, not the sign-in close.
+    if (alias && post.url === 'https://www.arknights.global/news/5332') {
+      const login = sections.find(section => /SIGN-IN/.test(section.title));
+      const sale = sections.find(section => /PACKS AVAILABLE/.test(section.title));
+      if (sale) {
+        const index = login?.lines.indexOf('[Genuine Friendship Pack]') ?? -1;
+        if (index >= 0) sale.lines.push(...login.lines.splice(index));
+        sale.lines = sale.lines.map(line => line.replace(/^Contents:/, 'CONTENTS:'));
+      }
+    }
+    return { post, event: entry.event, sections, art: post.art ?? [] };
   }).filter(Boolean);
 }
 
