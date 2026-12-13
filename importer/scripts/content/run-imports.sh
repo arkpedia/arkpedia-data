@@ -90,11 +90,9 @@ stage official-story-titles --needs official-names -- node scripts/sync/sync-off
 # official-names, whose JP and KR checkout it reuses.
 stage game-terms --needs upstream-cn,upstream-en --timeout-minutes 20 -- node scripts/sync/sync-game-terms.mjs
 # The game's own words for each operator's record text (skills, talents, trait, potentials,
-# base skills, modules and summons) in the same three languages (data/official-record-text.json). An item
-# is written only where the EN tables, rendered by the English refresh's own code, give the
-# record's English at that place, and the client's numbers equal Global's; anything else
-# stays English. After the English refresh, whose records it pairs with, and official-names,
-# whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
+# base skills, modules and summons) in data/official-record-text.json. Global joins check
+# EN wording and numbers. Reviewed CN-only slots use CN ids and receipts, in zh-CN only.
+# Both stages reuse the official-names checkouts. A missing or short table fails the stage.
 stage official-record-text --needs upstream-cn,upstream-en,operator-english --timeout-minutes 20 -- node scripts/sync/sync-official-record-text.mjs
 # The game's own words for each enemy's handbook text (description, abilities, race) in the
 # same three languages (data/official-enemy-text.json), keyed by slug as official-names keys
@@ -171,11 +169,9 @@ stage voices --needs charwords -- env ARKPEDIA_EN_CHARWORDS=.cache/upstream/en-g
   ARKPEDIA_EN_SUPPLEMENTAL_CHARWORDS="$supplemental_charwords" npm run voices:refresh
 # The game's own words for each operator's story text (profile, basic info, physical exam,
 # archive files, voice lines) in Japanese, Korean and Simplified Chinese
-# (data/official-operator-story.json). Every item is joined by game id and written only where
-# the EN tables give the record's English there and the client's shape (stories, rows, voice
-# ids) equals EN's; anything else stays English. After the English refresh and the voice lines,
-# whose records it pairs with, and official-names, whose JP and KR checkout it reuses. A
-# missing or short table fails it; yesterday's stays.
+# (data/official-operator-story.json). Global joins require matching EN text and shape.
+# Reviewed CN-only records pair directly by id, section, unlock and current transcript.
+# Neither set of CN-only joins contributes to the Global coverage checks.
 stage official-operator-story --needs upstream-cn,upstream-en,operator-english,voices --timeout-minutes 20 -- node scripts/sync/sync-official-operator-story.mjs
 # Monster Siren's new albums and songs, before the lyrics that key on them.
 stage albums -- npm run albums:refresh

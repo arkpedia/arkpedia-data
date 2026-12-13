@@ -34,6 +34,9 @@
  *     record text is EN's text at that id. A line from the supplementary EN table, the TLVR
  *     archive or an unused recording is in no EN set and keeps English.
  *
+ * Reviewed CN-only records use their own handbook sections and voice sets, when both
+ * EN character tables lack the id. They never contribute to the Global coverage gates.
+ *
  * Where the shapes differ (a missing story, a different count of rows or voice lines) the item
  * is left out for that language rather than paired at a guess. Measured 2026-12-10 over the 443
  * site operators: every voice set of the 420 with EN text has the same ids in all three
@@ -62,6 +65,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { stripRichText } from '../lib/gametext.mjs';
+import { characterTables, nativeReview } from './native-cn-operators.mjs';
 import { LANGUAGES } from './sync-official-names.mjs';
 
 export const OUTPUT = 'data/official-operator-story.json';
@@ -187,12 +191,106 @@ export function operatorStory(record, voices, en, client) {
 export function clientTables(read) {
   const handbooks = read('handbook_info_table.json')?.handbookDict ?? {};
   const words = new Map();
+  const duplicateSets = new Set();
   for (const word of Object.values(read('charword_table.json')?.charWords ?? {})) {
     if (!word?.wordKey || !word.voiceId) continue;
     if (!words.has(word.wordKey)) words.set(word.wordKey, new Map());
+    if (words.get(word.wordKey).has(word.voiceId)) duplicateSets.add(word.wordKey);
     words.get(word.wordKey).set(word.voiceId, word);
   }
-  return { handbooks, words };
+  return { handbooks, words, duplicateSets };
+}
+
+/* CN-only files are indexed by character, known handbook section and exact unlock.
+   No positional fallback: a newly added encrypted report does not shift a join. */
+const sections = {
+  Profile: ['客观履历', '学生概况'], 'Clinical Analysis': ['临床诊断分析', '特殊疾病筛查'],
+  'Archive File 1': ['档案资料一'], 'Archive File 2': ['档案资料二'], 'Archive File 3': ['档案资料三'],
+  'Archive File 4': ['档案资料四'], 'Promotion Record': ['晋升记录'],
+};
+const labels = {
+  Gender: '性别', 'Entrance Grade': '入学年级', 'Combat Experience': '战斗经验', 'Place of Birth': '出身地',
+  'Date of Birth': '生日', Race: '种族', Height: '身高', 'Infection Status': '矿石病感染情况',
+  'Physical Strength': '物理强度', Mobility: '战场机动', Endurance: '生理耐受', 'Tactical Acumen': '战术规划',
+  'Combat Skill': '战斗技巧', 'Originium Arts Assimilation': '源石技艺适应性',
+  'Academic Proficiency': '学力水平', 'Physical Fitness': '身体素质', 'Mental Health': '心理健康',
+  'Social Skills': '社会实践', 'Communication Skills': '沟通技巧', 'Firearms Aptitude': '铳械技艺适应性',
+};
+
+function unlockKey(unlock, name) {
+  if (unlock === 'Obtain the operator') return 'DIRECT:';
+  if (unlock === 'Unlocked at E2') return 'AWAKE:2;1';
+  const trust = /^Unlocked at (\d+) trust$/.exec(unlock);
+  if (trust) return `FAVOR:${trust[1]}`;
+  const legacy = /^Have (?:at least )?(\d+)% Trust with (.+)$/.exec(unlock);
+  if (legacy && legacy[2] === name) return `FAVOR:${legacy[1]}`;
+  return /^(AWAKE|FAVOR) /.test(unlock) ? unlock.replace(' ', ':') : null;
+}
+
+function nativeInfo(record, direct, out) {
+  const info = infoRows(direct(['基础档案'])?.text);
+  const exam = infoRows(direct(['综合体检测试', '综合能力测试'])?.text);
+  if (!['代号', '姓名'].includes(info.shift()?.label)) return;
+  // Koromaru's two sticky notes are on the basic file in CN, but the site prints
+  // them together in one untitled row after the exam. Keep both notes exactly once.
+  if (record.internalName === 'char_4220_kormr') {
+    const status = info.at(-1);
+    const note = status?.value.match(/\n\n(\*贴在本页的便签之一：[^\n]+\n\*贴在本页的便签之二：[^\n]+)$/);
+    if (!note || !record.physicalExam?.['']) return;
+    status.value = status.value.slice(0, note.index);
+    exam.push({ label: '', value: note[1] });
+  }
+  for (const [key, rows] of [['basicInfo', info], ['physicalExam', exam]]) {
+    const fields = Object.keys(record[key] ?? {});
+    if (!fields.length || fields.length !== rows.length || !rows.every(({ label, value }, i) =>
+      value && label === (fields[i] === '' ? '' : labels[fields[i]]))) continue;
+    out[key] = rows.map(({ label, value }) => [label, value]);
+  }
+}
+
+function nativeVoices(id, voices, client) {
+  const words = client.words.get(id);
+  if (voices?.textLocale !== 'zh-CN' || !words?.size || client.duplicateSets?.has(id)) return null;
+  const all = rows(voices.lines);
+  const current = all.filter(line => line.status === 'current');
+  if (current.length !== words.size || new Set(all.map(line => line.id)).size !== all.length) return null;
+  const lines = {};
+  for (const line of current) {
+    const word = words.get(line.id);
+    if (word?.charId !== id || word.wordKey !== id || word.voiceId !== line.id || word.charWordId !== `${id}_${line.id}`
+      || !word.voiceTitle?.trim() || !word.voiceText?.trim() || word.voiceText !== line.text) return null;
+    lines[line.id] = { title: word.voiceTitle.trim(), text: word.voiceText };
+  }
+  return { [id]: sorted(lines) };
+}
+
+function nativeStory(record, voices, en, client) {
+  const id = record.internalName;
+  const entry = client.handbooks[id];
+  if (entry?.charID !== id || Object.hasOwn(en.handbooks, id) || en.words.has(id)) return null;
+  const groups = stories(entry);
+  const find = (titles, unlock) => {
+    const candidates = groups.filter(group => titles.includes(group?.title));
+    if (candidates.length !== 1 || candidates[0].unlock !== unlock || !storyText(candidates[0].text)) return null;
+    return candidates[0];
+  };
+  const out = {};
+  const direct = titles => find(titles, 'DIRECT:');
+  const profile = direct(sections.Profile);
+  if (record.review?.official && profile) out.profile = storyText(profile.text);
+  nativeInfo(record, direct, out);
+  const files = {};
+  for (const file of rows(record.files)) {
+    const title = file.section;
+    if (!title || !file.description || record.files.filter(f => f.section === title).length !== 1) continue;
+    const mine = find(sections[title] ?? [title], unlockKey(file.unlock, record.name));
+    if (!mine || (mine.title === title && storyText(file.description) !== storyText(mine.text))) continue;
+    files[title] = { title: mine.title, text: storyText(mine.text) };
+  }
+  if (Object.keys(files).length) out.files = sorted(files);
+  const sets = nativeVoices(id, voices, client);
+  if (sets) out.voices = sets;
+  return Object.keys(out).length ? out : null;
 }
 
 /** The story file from the site's records, their voice lines and each client's tables. */
@@ -202,7 +300,10 @@ export function officialOperatorStory(records, voices, en, clients) {
     const operators = {};
     for (const record of records) {
       if (!record.internalName || Object.hasOwn(operators, record.internalName)) continue;
-      const text = operatorStory(record, voices[record.internalName], en, clients[language]);
+      const client = clients[language];
+      const native = nativeReview(record, language, en, client);
+      if (record.sourceRegion === 'CN' && !native) continue;
+      const text = (native ? nativeStory : operatorStory)(record, voices[record.internalName], en, client);
       if (text) operators[record.internalName] = text;
     }
     languages[language] = sorted(operators);
@@ -210,13 +311,16 @@ export function officialOperatorStory(records, voices, en, clients) {
   return { version: 1, languages: LANGUAGES, text: languages };
 }
 
-function readClient(excel, label) {
+function readClient(excel, label, native) {
   const read = file => {
     const at = path.join(excel, file);
     if (!fs.existsSync(at)) throw new Error(`${label}: ${at} is missing`);
     return JSON.parse(fs.readFileSync(at, 'utf8'));
   };
   const tables = clientTables(read);
+  if (native && (label === 'EN' || label === 'CN')) {
+    tables.characters = characterTables(read, label);
+  }
   const counts = { handbooks: Object.keys(tables.handbooks).length, words: [...tables.words.values()].reduce((sum, set) => sum + set.size, 0) };
   for (const [kind, fewest] of Object.entries(FEWEST)) {
     if (counts[kind] < fewest) throw new Error(`${label}: ${counts[kind]} ${kind}, fewer than the ${fewest} a real table has`);
@@ -236,9 +340,11 @@ function siteRecords(root) {
 
 /** Writes data/official-operator-story.json under `root` from the four clients' excel folders. */
 export function syncOfficialOperatorStory(root, excel) {
-  const en = readClient(excel.en, 'EN');
-  const clients = Object.fromEntries(Object.entries(LANGUAGES).map(([language, region]) => [language, readClient(excel[region], region.toUpperCase())]));
   const { records, voices } = siteRecords(root);
+  const globalIds = new Set(records.filter(record => record.sourceRegion !== 'CN').map(record => record.internalName));
+  const native = records.some(record => record.sourceRegion === 'CN');
+  const en = readClient(excel.en, 'EN', native);
+  const clients = Object.fromEntries(Object.entries(LANGUAGES).map(([language, region]) => [language, readClient(excel[region], region.toUpperCase(), native)]));
   const file = officialOperatorStory(records, voices, en, clients);
   const withEnglishVoices = records.filter(record => voices[record.internalName]?.textLocale === 'en').length;
   const counts = {};
@@ -253,8 +359,11 @@ export function syncOfficialOperatorStory(root, excel) {
     };
     // Today every operator with an EN handbook pairs its files, and every one with EN voice
     // lines pairs them; far fewer is a broken join, not a slow client.
-    if (counts[language].withFiles < records.length * LEAST_SHARE) throw new Error(`${language}: only ${counts[language].withFiles} of ${records.length} operators paired their files`);
-    if (counts[language].withVoices < withEnglishVoices * LEAST_SHARE) throw new Error(`${language}: only ${counts[language].withVoices} of ${withEnglishVoices} operators paired their voice lines`);
+    const global = Object.entries(operators).filter(([id]) => globalIds.has(id));
+    const files = global.filter(([, op]) => op.files).length;
+    const sets = global.filter(([, op]) => op.voices).length;
+    if (files < records.length * LEAST_SHARE) throw new Error(`${language}: only ${files} of ${records.length} operators paired their files`);
+    if (sets < withEnglishVoices * LEAST_SHARE) throw new Error(`${language}: only ${sets} of ${withEnglishVoices} operators paired their voice lines`);
   }
   const next = `${JSON.stringify(file, null, 1)}\n`;
   const at = path.join(root, OUTPUT);
