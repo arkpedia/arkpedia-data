@@ -204,3 +204,31 @@ test('modules require the matching owner, id, kind, attributes and printed modif
   equip.charId = 'another';
   assert.equal(x.render().modules, undefined);
 });
+
+test('Koromaru pairs six separate source slots with the compiled replacement chain and keeps links on every named row', () => {
+  const x = fixture();
+  const key = 'char_4220_kormr';
+  x.record.internalName = key;
+  x.client.characters[key] = x.character;
+  const ranks = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  x.record.talents = ranks.map((rank, i) => ({
+    name: 'Hound ' + rank + (i ? ' Replaces Hound ' + ranks[i - 1] : ''),
+    rows: [{ stage: 'Base', potential: i ? 'Potential ' + (i + 1) : null, description: 'Fear ' + rank }],
+  }));
+  x.character.talents = [{ candidates: ranks.map((rank, i) => ({
+    name: '黑色猎犬·' + rank, requiredPotentialRank: i, unlockCondition: { phase: 'PHASE_0' },
+    description: '<$ba.fear>恐惧</>' + (i + 1) + '秒',
+  })) }];
+  x.client.terms['ba.fear'] = { termName: '恐惧', description: '无法行动' };
+  x.receipt.unkeyed = unkeyedReceipt(x.record, x.client);
+  const text = x.render();
+  assert.equal(text.talents.length, 1);
+  assert.equal(text.talents[0].name, '黑色猎犬·VI');
+  assert.deepEqual(text.talents[0].rowNames, ranks.map(rank => '黑色猎犬·' + rank));
+  assert.deepEqual(text.talents[0].rows, ranks.map((_, i) => '恐惧' + (i + 1) + '秒'));
+  const { links } = operatorLinks(text, x.render(markedTables(x.client)), x.client, {});
+  for (const i of ranks.keys()) assert.equal(links['talents/0/rows/' + i], '0:2:ba.fear');
+  x.record.talents[4].rows[0].potential = 'Potential 3';
+  x.receipt.unkeyed = unkeyedReceipt(x.record, x.client);
+  assert.equal(x.render().talents, undefined);
+});

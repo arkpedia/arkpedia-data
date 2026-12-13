@@ -408,10 +408,16 @@ function nativeSkill(source, slot, receipt, original, client) {
 }
 
 function nativeTalents(record, character, review, meta) {
-  const source = rows(record.talents);
-  let groups = namedTalents(character).map(({ talent }) => talent.candidates);
-  // This game talent has one named candidate per potential. The site keeps each separately.
-  if (record.internalName === 'char_4220_kormr' && groups.length === 1) groups = groups[0].map(row => [row]);
+  let source = rows(record.talents);
+  const groups = namedTalents(character).map(({ talent }) => talent.candidates);
+  // Koromaru's six source slots are a replacement chain. The app merges them
+  // into one talent with six named rows, which is also how the CN client stores it.
+  if (record.internalName === 'char_4220_kormr') {
+    if (groups.length !== 1 || groups[0].length !== 6 || source.length !== 6
+      || source.some((slot, i) => slot.rows?.length !== 1 || (i > 0 && !slot.name?.includes('Replaces'))
+        || groups[0][i].requiredPotentialRank !== i)) return null;
+    source = [{ rows: source.map(slot => slot.rows[0]) }];
+  }
   const masters = review.masters ?? [];
   if (groups.length + masters.length !== source.length) return null;
   const talents = groups.map((group, index) => {
