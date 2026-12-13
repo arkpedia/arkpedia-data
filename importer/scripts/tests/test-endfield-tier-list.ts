@@ -231,9 +231,129 @@ test('syncEndfieldTierList uses pinnedRef, respects dryRun, and quarantines unre
     });
     const quarantine = readQuarantine(tmp);
     const mine = quarantine.entries.filter((e: any) => e.stage === STAGE);
-    assert.deepEqual(mine.map((e: any) => e.key), ['map:map02_lv099', 'operator:chr_0099_mystery']);
-    assert.ok(mine.every((e: any) => e.action === 'omitted-new'));
+    const omitted = mine.filter((e: any) => e.action === 'omitted-new');
+    assert.deepEqual(omitted.map((e: any) => e.key), ['map:map02_lv099', 'operator:chr_0099_mystery']);
+    const failed = mine.filter((e: any) => e.action === 'kept-previous');
+    assert.deepEqual(failed.map((e: any) => e.key), ['endfield-tier-list:operator-details']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, FILE), 'utf8')), CURRENT_DATA);
+    assert.ok(seenUrls.some(url => url.endsWith('/' + pin + '/TableCfg/CharGrowthTable.json')));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+function detailFixture() {
+  const id = 'chr_test';
+  const i18n = {
+    name: 'New upstream name', profession: 'Guard', element: 'Heat', skill: 'Skill',
+    attack: '<@ba.key>Final Strike</> deals {poise:0} Stagger.',
+    battle: 'Recovers {ratio:0%} HP every {seconds:0.0}s.',
+    ultimate: 'Deals <@ba.fire>Heat DMG</>.',
+    int: '/*Intellect (<@ba.vup>{floor:deck_wisd:0}</>) ≥ Will.*/', intText: 'First effect.',
+    will: '/*Will ＞ Intellect (<@ba.vup>{floor:deck_wisd:0}</>).*/', willText: 'Second effect.',
+  };
+  const stats = [90, 5495, 319, 123.7, 140.8, 96.9, 107.1];
+  const attrs = [0, 1, 2, 39, 40, 41, 42].map((attrType, n) => ({ attrType, attrValue: stats[n] }));
+  const characterTable = {
+    [id]: { charId: id, rarity: 6, name: { id: 'name' }, profession: 0, charTypeId: 'Fire',
+      attributes: [
+        { breakStage: 4, Attribute: { attrs: [{ attrType: 0, attrValue: 99 }] } },
+        { breakStage: 4, Attribute: { attrs: attrs.reverse() } },
+      ] },
+  };
+  const group = (type: number, desc: string, ...keys: string[]) => ({
+    skillGroupId: id + '_' + type, skillGroupType: type, name: { id: 'skill' }, desc: { id: desc },
+    skillIdList: keys.map(k => id + '_' + k),
+  });
+  const skillGroupMap = {
+    combo: { ...group(3, '0', 'combo'), conditionId1: 'int', conditionId2: 'will',
+      conditionDesc1: { id: 'int' }, conditionPostDesc1: { id: 'intText' },
+      conditionDesc2: { id: 'will' }, conditionPostDesc2: { id: 'willText' } },
+    basic: group(0, 'attack', 'first', 'final'),
+    battle: group(1, 'battle', 'battle'),
+    ultimate: group(2, 'ultimate', 'ult'),
+  };
+  const patch = (key: string, params: Record<string, number>) => ({
+    SkillPatchDataBundle: [{ skillId: id + '_' + key, level: 1,
+      blackboard: Object.entries(params).map(([key, value]) => ({ key, value })) }],
+  });
+  const detailTables = {
+    CharacterConst: { maxBreak: 4, maxLevel: 90 },
+    CharGrowthTable: { [id]: { charId: id, skillGroupMap } },
+    CharProfessionTable: { 0: { name: { id: 'profession' } } },
+    CharTypeTable: { Fire: { name: { id: 'element' } } },
+    SkillPatchTable: {
+      chr_test_first: patch('first', { poise: 0 }), chr_test_final: patch('final', { poise: 17 }),
+      chr_test_combo: patch('combo', {}), chr_test_ult: patch('ult', {}),
+      chr_test_battle: patch('battle', { ratio: 0.600000024, seconds: 0.30000001 }),
+    },
+  };
+  return { characterTable, i18n, detailTables, data: { operators: [{ id, name: 'Curated', rarity: 6, image: 'portrait' }] } };
+}
+
+test('Endfield details use the configured level cap, raw attributes, named skills and both conditional branches', () => {
+  const input = detailFixture();
+  const result = mergeEndfieldTierList(input);
+  assert.deepEqual(result.skipped, []);
+  const { details, ...op } = result.data.operators[0];
+  assert.deepEqual(op, input.data.operators[0]);
+  assert.equal(details.profession, 'Guard');
+  assert.equal(details.element, 'Heat');
+  assert.deepEqual(details.stats, { level: 90, hp: 5495, atk: 319, strength: 123.7, agility: 140.8, intellect: 96.9, will: 107.1 });
+  assert.deepEqual(details.skills.map((s: any) => [s.kind, s.level, s.description]), [
+    ['basic', 1, 'Final Strike deals 17 Stagger.'],
+    ['battle', 1, 'Recovers 60% HP every 0.3s.'],
+    ['combo', 1, 'Intellect ≥ Will.\nFirst effect.\n\nWill ＞ Intellect.\nSecond effect.'],
+    ['ultimate', 1, 'Deals Heat DMG.'],
+  ]);
+  assert.deepEqual(mergeEndfieldTierList({ ...input, data: result.data }).data, result.data);
+  const added = mergeEndfieldTierList({ ...input, data: { operators: [] } });
+  assert.deepEqual(added.data.operators[0].details, details);
+});
+
+test('a broken skill, mismatched identity or missing stat never replaces a complete Endfield preview', () => {
+  const original = mergeEndfieldTierList(detailFixture()).data;
+  for (const damage of [
+    (x: ReturnType<typeof detailFixture>) => { x.i18n.battle = 'Unknown effect {missing:0%}'; },
+    (x: ReturnType<typeof detailFixture>) => { x.i18n.skill = ''; },
+    (x: ReturnType<typeof detailFixture>) => { x.detailTables.CharGrowthTable.chr_test.charId = 'chr_wrong'; },
+    (x: ReturnType<typeof detailFixture>) => { x.characterTable.chr_test.attributes = []; },
+  ]) {
+    const input = detailFixture();
+    damage(input);
+    const result = mergeEndfieldTierList({ ...input, data: original });
+    assert.deepEqual(result.data, original);
+    assert.equal(result.skipped[0].key, 'operator-details:chr_test');
+    assert.equal(result.skipped[0].action, 'kept-previous');
+    assert.equal(mergeEndfieldTierList(input).skipped[0].action, 'omitted-new');
+  }
+});
+
+test('the pinned importer updates existing operator details without touching the curated identity', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-endfield-details-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const { data, characterTable, detailTables, i18n } = detailFixture();
+  fs.mkdirSync(path.join(root, 'data'));
+  fs.writeFileSync(path.join(root, FILE), JSON.stringify(data));
+  const pin = 'c'.repeat(40);
+  const tables = new Map(Object.entries({
+    ...detailTables, CharacterTable: characterTable, LevelDescTable: {}, I18nTextTable_EN: i18n,
+  }));
+  const result = await syncEndfieldTierList({
+    root, env: { ARKPEDIA_PIN_RMXLINUX_ENDFIELDDATA: pin }, log: () => {},
+    fetcher: async (url: string) => {
+      const prefix = 'https://raw.githubusercontent.com/' + UPSTREAM_REPO + '/' + pin + '/TableCfg/';
+      if (url.includes('endfield.wiki.gg/api.php')) return Response.json({ query: { pages: [] } });
+      assert.ok(url.startsWith(prefix));
+      const name = url.slice(prefix.length, -5);
+      assert.ok(tables.has(name));
+      return Response.json(tables.get(name));
+    },
+  });
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(result.skipped, []);
+  const [saved] = JSON.parse(fs.readFileSync(path.join(root, FILE), 'utf8')).operators;
+  assert.equal(saved.name, 'Curated');
+  assert.equal(saved.details.skills.length, 4);
+  assert.equal(saved.details.stats.hp, 5495);
 });
