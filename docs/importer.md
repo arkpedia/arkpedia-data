@@ -232,6 +232,29 @@ index as the list of stages that get a page. `check-completeness.mjs` fails a re
 in which a listed stage fields an enemy with no record or no `enemies-index.json` row.
 
 
+## Simplified Chinese operator text
+
+The record and story stages pair Global operators against the English tables. They count
+those joins separately when checking minimum coverage. An operator whose source region is
+`CN` can receive a `zh-CN` entry when the reviewed ID is obtainable in CN and absent from
+both English character tables, including patch forms. The story stage also checks for
+existing English handbook and voice records. This path never emits Japanese or Korean.
+
+The reviewed IDs and slot order in `importer/config/native-cn-operators.json` were checked
+against the CN client at `9aeb1e8b025ba6719a299dd915161b92a989af3e`. The site has some
+hand-translated rows. A skill receipt binds the source ranks to their CN skill ID, raw
+text, SP, duration and blackboard. The `unkeyed` receipt covers the trait, potentials,
+talents and any menu mastery rows that lack individual IDs. A changed receipt leaves
+the affected text out until reviewed. The English overlays and credits stay in place.
+
+When reviewing a new pair, compare the source and pinned client by character ID. Check
+every skill slot and rank, talent promotion and potential, module owner and stage, archive
+section and unlock, and current voice set. Use `skillReceipt` and `unkeyedReceipt` in
+`scripts/sync/native-cn-operators.mjs` under `importer/` for the reviewed values. Run
+`scripts/sync/sync-official-record-text.mjs` and `scripts/sync/sync-official-operator-story.mjs`
+twice from that directory against the same four clients. Verify the second run is unchanged
+and inspect the compiled files under `record-text/zh-CN/` and `operator-story/zh-CN/`.
+
 ## What stays in the application
 
 - The **pull sources** and **first clears** (`pulls`): built with the pull planner's own code,
