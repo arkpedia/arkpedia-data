@@ -255,6 +255,28 @@ section and unlock, and current voice set. Use `skillReceipt` and `unkeyedReceip
 twice from that directory against the same four clients. Verify the second run is unchanged
 and inspect the compiled files under `record-text/zh-CN/` and `operator-story/zh-CN/`.
 
+## Endfield operator previews
+
+The `endfield-tier-list` stage refreshes `operators[].details` in
+`source/data/endfield-tier-list.json` using the same
+[`rmxlinux/EndfieldData`](https://github.com/rmxlinux/EndfieldData) commit as the
+roster, recorded in `source/data/upstream.lock.json`. The first complete set used
+[`3ac2c39c`](https://github.com/rmxlinux/EndfieldData/tree/3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b/TableCfg).
+
+- Resolve `CharacterTable` by character ID. Pick the row at `CharacterConst.maxBreak`
+  and `maxLevel`, since the file also contains levels beyond the playable cap.
+  `AttributeShowConfigTable` identifies level (0), base HP and ATK (1–2), then
+  Strength, Agility, Intellect and Will (39–42). Retain fractional base values.
+  No gear, potentials, attribute bonuses or party effects enter these stats.
+- Resolve profession, element and skill text through `CharProfessionTable`,
+  `CharTypeTable`, `CharGrowthTable.skillGroupMap` and `I18nTextTable_EN`.
+  Preserve signed text keys exactly. Rank 1 parameters come from the group's
+  ordered `SkillPatchTable` rows. Preserve both branches of conditional skills
+  without substituting a reader's party stats.
+- An incomplete kit leaves the previous preview intact and creates an
+  `operator-details:<id>` quarantine entry. A table outage retains all previous
+  previews while independent roster, map and patch updates continue.
+
 ## What stays in the application
 
 - The **pull sources** and **first clears** (`pulls`): built with the pull planner's own code,

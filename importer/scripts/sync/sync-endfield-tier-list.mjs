@@ -6,6 +6,7 @@
  *
  * - `rmxlinux/EndfieldData` at the run's pinned commit (pinnedRef):
  *   - TableCfg/CharacterTable.json (playable operators, excluding dummy `chr_9000_*` entries)
+ *   - CharacterConst, CharGrowthTable, SkillPatchTable, CharProfessionTable and CharTypeTable for operator previews
  *   - TableCfg/LevelDescTable.json (overworld maps matching `map0*_lv*`)
  *   - TableCfg/I18nTextTable_EN.json (English display names keyed by 64-bit integer string IDs)
  * - The Endfield wiki MediaWiki API (WIKI_API):
@@ -27,6 +28,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { operatorDetails } from './endfield-operator-details.mjs';
 import { pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 
@@ -127,6 +129,7 @@ export function mergeEndfieldTierList({
   characterTable = null,
   levelDescTable = null,
   i18n = null,
+  detailTables = null,
   wikiPatches = [],
   characterStoryBanners = new Set(),
 }) {
@@ -172,6 +175,21 @@ export function mergeEndfieldTierList({
       existingOpIds.add(id);
       newlyAddedOperators.push(record);
       added.operators++;
+    }
+  }
+
+  // Keep hand-maintained names, portraits and roster order. Only details are refreshed.
+  if (detailTables) {
+    for (const op of next.operators) {
+      try {
+        op.details = operatorDetails(op.id, characterTable[op.id], i18n, detailTables);
+      } catch (error) {
+        skipped.push({
+          key: 'operator-details:' + op.id,
+          action: op.details ? 'kept-previous' : 'omitted-new',
+          reason: error.message,
+        });
+      }
     }
   }
 
@@ -301,6 +319,16 @@ export async function readEndfieldData(fetcher, env = process.env) {
   };
 }
 
+// Keep this read independent. A missing preview table must not block roster or map updates.
+export async function readOperatorTables(fetcher, ref) {
+  const tables = ['CharacterConst', 'CharGrowthTable', 'SkillPatchTable', 'CharProfessionTable', 'CharTypeTable'];
+  const base = `https://raw.githubusercontent.com/${UPSTREAM_REPO}/${ref}/TableCfg`;
+  return Object.fromEntries(await Promise.all(tables.map(async name => {
+    const body = await fetchText(fetcher, `${base}/${name}.json`);
+    return [name, parsePreservingIds(body)];
+  })));
+}
+
 async function queryWiki(fetcher, params) {
   const url = new URL(WIKI_API);
   url.searchParams.set('format', 'json');
@@ -384,8 +412,10 @@ export async function syncEndfieldTierList({
   let characterTable = null;
   let levelDescTable = null;
   let i18n = null;
+  let ref;
   try {
     const tables = await readEndfieldData(fetcher, env);
+    ref = tables.ref;
     characterTable = tables.characterTable;
     levelDescTable = tables.levelDescTable;
     i18n = tables.i18n;
@@ -396,6 +426,20 @@ export async function syncEndfieldTierList({
       reason: 'the EndfieldData game tables could not be read',
       sourceRef: `https://github.com/${UPSTREAM_REPO}`,
     });
+  }
+
+  let detailTables = null;
+  if (characterTable && i18n) {
+    try {
+      detailTables = await readOperatorTables(fetcher, ref);
+    } catch (error) {
+      log(`  ! Endfield operator details did not load (${error.message})`);
+      failures.push({
+        key: 'endfield-tier-list:operator-details',
+        reason: 'the Endfield operator preview tables could not be read',
+        sourceRef: `https://github.com/${UPSTREAM_REPO}/tree/${ref}/TableCfg`,
+      });
+    }
   }
 
   let wikiPatches = [];
@@ -438,6 +482,7 @@ export async function syncEndfieldTierList({
     characterTable,
     levelDescTable,
     i18n,
+    detailTables,
     wikiPatches,
     characterStoryBanners,
   });
@@ -445,6 +490,7 @@ export async function syncEndfieldTierList({
   log(
     `Endfield tier list (v${merged.data.dataVersion}): `
     + `${merged.data.operators.length} operators (+${merged.added.operators}), `
+    + `${merged.data.operators.filter(op => op.details).length} with details, `
     + `${merged.data.patches.length} patches (+${merged.added.patches}), `
     + `${merged.data.maps.length} maps (+${merged.added.maps}), `
     + `${merged.data.characterStories.length} character stories (+${merged.added.characterStories})`,

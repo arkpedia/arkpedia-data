@@ -11,6 +11,7 @@ What `source/data/` holds. Game records live only in this repository; the Arkped
 | Skins and music | `skins.json`, `albums.json` |
 | Base and game modes | `gamemodes/`, `base-formulas.json`, `is-nodes.json`, `ra-*.json`, `stronghold_enemies.json`, `mode-rotations.json`, `sss-cycle.json` (the SSS cycle the home ticker counts down to, kept by hand) |
 | Planner and materials | `material-catalogue.json` (derived by `scripts/build/build-material-catalogue.mjs`), `material-names.json` (English names of CN-only materials, kept by hand), `operatorLevelExpLmd.json`, `battle-records.json`, `item-sort-ids.json`, `item-icons.json`, `import-aliases.json` |
+| Endfield | `endfield-tier-list.json` (operator identity, base stats, rank 1 skills, maps, bosses and stories), `endfield-albums.json` |
 | Games and curation | `stage-guesser.json`, `music-guesser-review.json`, `color-palette*.json`, `techniques_definitions.json` |
 | Editorial pages | `event-announcements.json`, `event-pack-art.json`, `mode-details.json`, `community-{web,offline}-events.json`, `selector-{ratings,tickets,super-meta}.json`, `music-guesser-{event-music,event-expansion,main-story}.json`, `stronghold-{opening,playbook}.json`, `youtube-creators.json`, `community-projects.json`, `patreon-supporters.json` |
 | Profile icons | `profile-avatars.json`: the nightly import derives the icon paths and base-skill facility groups from the published asset index and operator records; the app serves it as release JSON. |
