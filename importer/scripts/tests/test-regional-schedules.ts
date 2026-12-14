@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 // @ts-expect-error Plain Node ingestion.
-import { boardOpening, englishNoticeSkinWindows, eventActivity, regionalCrisisEvent, noticeOpening, noticeSkinWindows, buildRegionalSchedule } from '../sync/sync-regional-schedules.mjs';
+import { boardOpening, englishNoticeSkinWindows, eventActivity, regionalCrisisEvent, noticeOpening, noticeSkinWindows, buildRegionalSchedule, dataminedGlobal, rerunMedalWindow } from '../sync/sync-regional-schedules.mjs';
 
 /*
  * What the regional ingestion reads out of each client's own notices and in-game board
@@ -237,4 +237,78 @@ test('separate collab sale headings distinguish new and returning outfits in the
   assert.equal(sales[1].newRelease, false);
   assert.equal(sales[0].skinIds.length, 3);
   assert.equal(sales[1].skinIds.length, 3);
+});
+
+// The Masses' Travels medals as the EN client shipped them on 2026-10-14 (medal_table.json), three
+// weeks before the rerun was announced: a TEMP window closing the second before the rerun opened
+// (2026-11-05 15:00 UTC) and a PERM window from its shop close (2026-11-19 11:00 UTC).
+const massesMedals = { medalList: [
+  { medalId: 'medal_activity_42side_01', expireTimes: [{ start: 1762858800, end: 1793890799, type: 'TEMP' }, { start: 1795086000, end: -1, type: 'PERM' }] },
+  { medalId: 'medal_hidden_42side_01', expireTimes: [{ start: -1, end: 1762858800, type: 'INIT' }, { start: 1762858800, end: 1793890799, type: 'TEMP' }, { start: 1795086000, end: -1, type: 'PERM' }] },
+  { medalId: 'medal_activity_24side_01', expireTimes: [{ start: 1695898800, end: 1796050799, type: 'TEMP' }, { start: 1797246000, end: -1, type: 'PERM' }] },
+] };
+const medalSource = 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/0123456789abcdef0123456789abcdef01234567/en/gamedata/excel/medal_table.json';
+const massesRerun = { name: "[Rerun] The Masses' Travels Rerun", activityId: 'act42sre', global: { dateRange: null, note: 'Global release unannounced' } };
+
+test("a scheduled rerun's window is read from its original's medals, as the client ran it", () => {
+  // The rerun as the client then listed it: act42sre 2026-11-05 15:00 to 2026-11-15 10:59:59 UTC,
+  // shop to 2026-11-19 10:59:59.
+  assert.deepEqual(rerunMedalWindow(massesRerun, massesMedals, medalSource), {
+    startAt: '2026-11-05T15:00:00.000Z', endAt: '2026-11-15T11:00:00.000Z', shopEndAt: '2026-11-19T11:00:00.000Z',
+    timingSource: medalSource, status: 'datamined', activityId: 'act42sre', signal: 'medal-expiry',
+  });
+  assert.equal(rerunMedalWindow({ ...massesRerun, activityId: 'act24sre' }, massesMedals, medalSource)?.startAt, '2026-11-30T15:00:00.000Z');
+});
+
+test('the medals date a rerun only by its own activity id, and only with both ends of the window', () => {
+  assert.equal(rerunMedalWindow({ ...massesRerun, activityId: 'act42side' }, massesMedals, medalSource), null, 'an original');
+  assert.equal(rerunMedalWindow({ ...massesRerun, activityId: undefined }, massesMedals, medalSource), null, 'no id: never by name');
+  assert.equal(rerunMedalWindow({ ...massesRerun, activityId: 'act4sre' }, massesMedals, medalSource), null, 'act4 is not act42');
+  assert.equal(rerunMedalWindow(massesRerun, undefined, medalSource), null, 'no medal table');
+  const noShop = { medalList: massesMedals.medalList.map(medal => ({ ...medal, expireTimes: medal.expireTimes.filter(row => row.type !== 'PERM') })) };
+  assert.equal(rerunMedalWindow(massesRerun, noShop, medalSource), null, 'no shop close, no end');
+});
+
+test("a medal window dates the Global record only while nothing else does, and leaves it when the medals drop it", () => {
+  const time = rerunMedalWindow(massesRerun, massesMedals, medalSource);
+  const filled = dataminedGlobal(massesRerun.global, time);
+  assert.deepEqual(filled, { dateRange: '2026/11/05–2026/11/15', note: null, startAt: time.startAt, endAt: time.endAt, shopEndAt: time.shopEndAt, timingSource: medalSource });
+  assert.equal(dataminedGlobal(filled, time), null, 'the same window again: no rewrite');
+  assert.equal(dataminedGlobal(filled, { ...time, timingSource: medalSource.replace('0123', '4567') }), null, 'a new pin alone: no rewrite');
+  const announced = { dateRange: '2026/11/05–2026/11/15', startAt: time.startAt, endAt: time.endAt, timingSource: 'https://www.arknights.global/news/5100', note: null };
+  assert.equal(dataminedGlobal(announced, time), null, 'never over an announcement');
+  assert.equal(dataminedGlobal(announced, undefined), null, 'nor clears one');
+  assert.equal(dataminedGlobal(massesRerun.global, { ...time, status: 'announced' }), null, 'an announced window that kept the medal fields');
+  assert.deepEqual(dataminedGlobal(filled, undefined), { dateRange: null, note: 'Global release unannounced' }, 'medals no longer carry it');
+  // The calendars' own guess for this rerun on 2026-10-14 (data/events): replaced, and kept.
+  const guessed = { dateRange: '2026/11/05–2026/11/15', note: 'ESTIMATED Global date, not officially confirmed' };
+  const upgraded = dataminedGlobal(guessed, time);
+  assert.equal(upgraded.startAt, time.startAt);
+  assert.equal(upgraded.note, null);
+  assert.deepEqual(upgraded.priorEstimate, guessed);
+  assert.deepEqual(dataminedGlobal(upgraded, undefined), guessed, 'the guess comes back when the medals drop the window');
+  assert.equal(dataminedGlobal({ dateRange: '2026/11/05–2026/11/15', note: null }, time), null, 'a date with no estimate note is not a guess');
+  const client = { ...filled, timingSource: medalSource.replace('medal_table', 'activity_table') };
+  assert.equal(dataminedGlobal(client, undefined), null, "the client's own activity window is the event-windows stage's");
+});
+
+test("a regional build dates an unlisted rerun from the medals, and the rerun's own activity outranks them", () => {
+  const activity = { basicInfo: Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`act${900 + i}x`, { name: `Filler ${i}`, startTime: 1700000000, endTime: 1700086399 }])) };
+  const tables = {
+    activity, medal: massesMedals,
+    gacha: { gachaPoolClient: Array.from({ length: 100 }, (_, i) => ({ gachaPoolId: `POOL_${i}`, openTime: 1700000000, endTime: 1700086399 })) },
+    zone: { weeklyAdditionInfo: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`weekly_${i}`, { daysOfWeek: [1] }])), zoneValidInfo: {} },
+    stage: { stages: Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`s_${i}`, { stageType: 'MAIN' }])) },
+    campaign: {}, climb_tower: {}, crisis_v2: {}, checkin: {}, skin: {}, sandbox_perm: {},
+  };
+  const listedActivity = { ...activity, basicInfo: { ...activity.basicInfo, act42sre: { name: "The Masses' Travels - Rerun", startTime: 1793890800, endTime: 1794743999 } } };
+  const build = (server, withRow = false) => buildRegionalSchedule({
+    server, tables: withRow ? { ...tables, activity: listedActivity } : tables,
+    english: { activity: withRow ? listedActivity : activity, item: { items: {} } }, events: [massesRerun], banners: [], skins: [], stages: [], contents: {}, base: 'https://example.test/excel',
+  });
+  assert.equal(build('en').events[massesRerun.name].signal, 'medal-expiry');
+  assert.equal(build('jp').events[massesRerun.name].status, 'datamined', 'every server reads its own medals');
+  const listed = build('en', true).events[massesRerun.name];
+  assert.equal(listed.signal, undefined);
+  assert.equal(listed.timingSource, 'https://example.test/excel/activity_table.json');
 });

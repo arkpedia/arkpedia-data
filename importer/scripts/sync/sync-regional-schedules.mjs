@@ -16,7 +16,7 @@ import { boardBannerItems, regionalPoolId, withBoardArt } from './regional-board
 import { serverDay, SERVER_TIME, serverInstant } from '../../lib/time/servers.mjs';
 
 export const OUTPUT = 'data/regional-schedules.json';
-const TABLES = ['activity', 'gacha', 'stage', 'zone', 'skin', 'campaign', 'climb_tower', 'crisis_v2', 'checkin', 'item', 'sandbox_perm'];
+const TABLES = ['activity', 'gacha', 'stage', 'zone', 'skin', 'campaign', 'climb_tower', 'crisis_v2', 'checkin', 'item', 'sandbox_perm', 'medal'];
 const fold = text => String(text ?? '').normalize('NFKC').toLowerCase().replace(/\[[^\]]*\]|\brerun\b/gi, '').replace(/[^\p{L}\p{N}]/gu, '');
 const end = seconds => seconds + (seconds % 60 === 59 ? 1 : 0);
 const iso = seconds => new Date(seconds * 1000).toISOString();
@@ -196,6 +196,36 @@ export function regionalCrisisEvent(event, seasons, notices, server, source) {
   return { ...record, ...(notice ? { localName: notice.displayTitle } : {}), ...(server === 'kr' ? { boardName: season.name } : {}) };
 }
 
+/** How long a rerun's shop stays open after its stages close, in every server's client. */
+const RERUN_SHOP_HOURS = 96;
+
+/**
+ * A rerun's window, read from its original's event medals weeks before the client lists the
+ * rerun's own activity. While a rerun is scheduled, each of the original's medals
+ * (medal_activity_<n>side_*, medal_hidden_<n>side_*) holds a TEMP expire window that ends the
+ * second before the rerun opens, then a PERM window that starts when the rerun's shop closes;
+ * the stages close RERUN_SHOP_HOURS before the shop. Checked 2026-12-14 against every rerun the
+ * EN, JP and KR clients list: the opening held for 28 of 29 in each server (the 29th within the
+ * same minute), the shop close for all 28 with a PERM window, and the 96 hours for all 37
+ * rerun activities. Joined by the event's own activity id (act<n>sre), never by name. Marked
+ * datamined: read from the client, not announced. Null when the medals carry no such window.
+ */
+export function rerunMedalWindow(event, medals, source) {
+  const number = /^act(\d+)sre$/.exec(event.activityId ?? '')?.[1];
+  if (!number || !Array.isArray(medals?.medalList)) return null;
+  const own = new RegExp(`^medal_(?:activity|hidden)_${number}side_`);
+  const times = medals.medalList.filter(medal => own.test(medal.medalId ?? '')).flatMap(medal => medal.expireTimes ?? []);
+  const openings = times.filter(row => row.type === 'TEMP' && Number.isSafeInteger(row.end) && row.end > 0).map(row => end(row.end));
+  if (!openings.length) return null;
+  const opening = Math.max(...openings);
+  const shops = times.filter(row => row.type === 'PERM' && Number.isSafeInteger(row.start) && end(row.start) > opening).map(row => end(row.start));
+  if (!shops.length) return null;
+  const shopClose = Math.min(...shops);
+  const close = shopClose - RERUN_SHOP_HOURS * 3600;
+  if (close <= opening) return null;
+  return { startAt: iso(opening), endAt: iso(close), shopEndAt: iso(shopClose), timingSource: source, status: 'datamined', activityId: event.activityId, signal: 'medal-expiry' };
+}
+
 export function buildRegionalSchedule({ server, tables, english, events, banners, skins, stages, contents, rewards = [], notices = [], board = null, shopOverrides = [], onProblem, base }) {
   const source = table => `${base}/${table}_table.json`;
   if (Object.keys(tables.activity?.basicInfo ?? {}).length < 100 || (tables.gacha?.gachaPoolClient?.length ?? 0) < 100
@@ -226,6 +256,14 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
     eventWindows[event.name] = { startAt, endAt: iso(topic.topicStartTime + 86400),
       releaseDate: serverDay(topic.topicStartTime, SERVER_TIME[server].offset), localName: topic.topicName,
       timingSource: source('sandbox_perm'), modeId: event.modeId };
+  }
+  // A rerun the client has scheduled but not listed yet: its original's medals carry the window
+  // (rerunMedalWindow). Only where nothing better exists: an activity row, a notice and an
+  // announcement (applyAnnouncedENWindows, below) all replace it.
+  for (const event of events) {
+    if (eventWindows[event.name]) continue;
+    const record = rerunMedalWindow(event, tables.medal, source('medal'));
+    if (record) eventWindows[event.name] = record;
   }
   const pools = new Map(tables.gacha.gachaPoolClient.map(pool => [pool.gachaPoolId, pool]));
   const bannerWindows = Object.fromEntries(banners.flatMap(banner => {
@@ -347,6 +385,42 @@ export function keepMirroredArt(next, previous) {
   }
 }
 
+const UNANNOUNCED = 'Global release unannounced';
+// The notes that mark a calendar date as a guess (lib/time/releaseTiming.ts reads the same words).
+const ESTIMATE = /estimat|predict|unannounced|withdrawn/i;
+const fromMedals = window => /\/medal_table\.json$/.test(window?.timingSource ?? '');
+
+/**
+ * The Global calendar record (data/events) for a rerun window read from the medals
+ * (rerunMedalWindow), so every page that reads the record dates the rerun, not only Schedule.
+ * It fills only a record with no Global date of its own, and it gives the record back its
+ * unannounced state when the medals stop carrying the window and nothing else dates it. Once the
+ * client lists the rerun, the event-windows stage copies its activity window over this one, and
+ * an announcement replaces both. Returns the new `global`, or null when nothing changes.
+ */
+export function dataminedGlobal(global, time) {
+  if (!global) return null;
+  // No `status` on the record: the medal table's client URL already reads as datamined
+  // (lib/time/releaseTiming.ts), and a status would outlive the window when another stage or an
+  // announcement replaces it by spreading the record.
+  const ours = fromMedals(global);
+  // An announcement over the medal window keeps its fields (applyAnnouncedENWindows spreads it):
+  // only a window still datamined is the medals'.
+  if (time?.signal === 'medal-expiry' && time.status === 'datamined') {
+    // A date the calendars only estimated ("ESTIMATED Global date, ...") is no date: the medals
+    // replace it, and it is kept (priorEstimate) to come back if they drop the window.
+    const estimate = !global.startAt && (!global.dateRange || ESTIMATE.test(global.note ?? ''));
+    if (!ours && !estimate) return null;
+    const dateRange = `${serverDay(Date.parse(time.startAt) / 1000, SERVER_TIME.en.offset)}–${serverDay(Date.parse(time.endAt) / 1000, SERVER_TIME.en.offset)}`;
+    if (ours && global.startAt === time.startAt && global.endAt === time.endAt && global.shopEndAt === time.shopEndAt) return null;
+    const priorEstimate = ours ? global.priorEstimate : (global.dateRange ? { dateRange: global.dateRange, note: global.note } : undefined);
+    return { ...global, dateRange, startAt: time.startAt, endAt: time.endAt, shopEndAt: time.shopEndAt, timingSource: time.timingSource, note: null, ...(priorEstimate ? { priorEstimate } : {}) };
+  }
+  if (!ours || time) return null;
+  const { startAt: _start, endAt: _end, shopEndAt: _shop, timingSource: _source, priorEstimate, ...rest } = global;
+  return { ...rest, dateRange: priorEstimate?.dateRange ?? null, note: priorEstimate?.note ?? UNANNOUNCED };
+}
+
 export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, now = defaultNow().getTime() } = {}) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const at = path.join(root, OUTPUT);
@@ -424,6 +498,8 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     const records = read(`data/events/${file}`);let changed = false;
     for (const event of records) {
       const time = servers.en?.events?.[event.name];
+      const datamined = dataminedGlobal(event.global, time);
+      if (datamined) { event.global = datamined;changed = true;continue; }
       if (!time || time.status !== 'announced' || event.modeId || Date.parse(time.endAt) < now - 45 * 86400000 || !event.global) continue;
       if (/^https:\/\/(?:www\.)?arknights\.global\/news\//.test(event.global.timingSource ?? '')) continue;
       event.global = { ...event.global, startAt: time.startAt, endAt: time.endAt,
