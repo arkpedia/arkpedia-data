@@ -22,11 +22,20 @@ export function eventNoticeWindow(post) {
     || (/^CONTINGENCY CONTRACT\b.*\bOPEN$/i.test(title) && bare(postEventName(title)) === eventName)
     || (/ LIMITED-TIME EVENT OPEN$/i.test(title) && bare(postEventName(title)) === eventName));
   if (!section) return null;
-  const durations = section.lines.flatMap((line, index) => /^DURATION:/i.test(line)
-    ? [{ index, span: parseNoticeWindow(line, post.publishTime), before: section.lines.slice(Math.max(0, index - 2), index).join('\n') }] : []);
-  const phases = durations.filter(row => /(?:^|\n)Phase\s+\d|EVENT STAGE DURATION/i.test(row.before));
+  // Story Collections put the interval on the heading itself. A separate heading
+  // may be followed by a stage name and then DURATION (e.g. reruns).
+  const stageHeading = /^EVENT STAGES? DURATION\b/i;
+  const durations = section.lines.flatMap((line, index) => {
+    const inline = /^EVENT STAGES? DURATION:\s*\S/i.test(line);
+    if (!inline && !/^DURATION:/i.test(line)) return [];
+    const preceding = section.lines.slice(Math.max(0, index - 2), index);
+    const stage = inline || preceding.some(text => /^Phase\s+\d|^EVENT STAGES? DURATION:?$/i.test(text))
+      && !/^REWARDS:/i.test(section.lines[index + 1] ?? '');
+    return [{ index, span: parseNoticeWindow(line, post.publishTime), stage }];
+  });
+  const phases = durations.filter(row => row.stage);
   // A stage heading with an unreadable interval must not fall back to the shop's later close.
-  const hasStages = section.lines.some(line => /^Phase\s+\d|EVENT STAGE DURATION/i.test(line));
+  const hasStages = section.lines.some(line => /^Phase\s+\d/i.test(line) || stageHeading.test(line));
   const phaseCount = section.lines.filter(line => /^Phase\s+\d/i.test(line)).length;
   if (phaseCount && phases.length !== phaseCount) return null;
   const selected = hasStages ? phases : durations.slice(0, 1);
@@ -193,6 +202,19 @@ export function reconcileGlobalEventNotices({ events, banners, posts, operators 
     const before = JSON.stringify(banner);
     Object.assign(banner, { global_date: days(notice), global_date_estimated: false, globalScheduleStatus: 'announced',
       global_window: { startAt: notice.startAt, endAt: notice.endAt, timingSource: notice.source } });
+    // A named Global featured banner can differ from the CN forecast. Only
+    // accept a complete, resolved lineup for the same six-star headliner.
+    if (banner.pull_type === 'featured' && operatorNamed && notice.six?.length === 1 && notice.five?.length === 2) {
+      const [six] = notice.six.map(operatorNamed), five = notice.five.map(operatorNamed);
+      if (six?.rarity === 6 && sameSet(banner.six_stars, [six.name]) && five.every(op => op?.rarity === 5)
+        && new Set(five.map(op => op.name)).size === 2) {
+        const names = five.map(op => op.name);
+        if (!sameSet(banner.five_stars, names)) banner.five_stars = names;
+        banner.lineupSource = 'announcement';
+      } else {
+        onProblem(recent.find(post => post.url === notice.source), 'Unresolved featured lineup');
+      }
+    }
     delete banner.schedule_anchor;
     delete banner.globalForecastWithdrawn;
     if (JSON.stringify(banner) !== before) changes.push(banner.name);

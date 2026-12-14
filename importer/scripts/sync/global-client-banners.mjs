@@ -32,14 +32,15 @@ export function globalBannerNotices(posts) {
     const durationLine = section.lines.find(line => /^D\s*URATION:/i.test(line))?.replace(/^D\s*URATION:/i, 'DURATION:');
     const duration = (title || locating || joint) && parseNoticeWindow(durationLine, post.publishTime);
     if (!duration) return [];
-    if (joint) {
+    if (joint || title) {
       const splitStars = pattern => {
         const line = section.lines.find(entry => pattern.test(entry));
         return line ? pattern.exec(line)[1].split(/\s*\/\s*/).map(name => name.trim()).filter(Boolean) : [];
       };
       const six = splitStars(/^(?:★{6}|\*{6}|6★|6\*)\s*(?:\([^)]*\))?\s*:\s*(.+)$/i);
       const five = splitStars(/^(?:★{5}|\*{5}|5★|5\*)\s*(?:\([^)]*\))?\s*:\s*(.+)$/i);
-      return [{ name: 'Joint Operation', kind: 'JOINT', ...duration, six, five, source: post.url }];
+      if (joint) return [{ name: 'Joint Operation', kind: 'JOINT', ...duration, six, five, source: post.url }];
+      if (six.length === 1 && five.length === 2) return [{ name: title[1], kind: null, ...duration, six, five, source: post.url }];
     }
     return [{ name: title?.[1], kind: locating ? 'FESCLASSIC' : null, ...duration, source: post.url }];
   }));

@@ -64,6 +64,15 @@ exists; JP/KR require their own confirmation. The official notice fixture 5092 g
 Thunder in the Azure Dream's November 16 opening, November 30 stage/banner close and
 December 7 shop close.
 
+A Story Collection can print the stage interval directly after `EVENT STAGES DURATION:`.
+In [notice 5338](https://www.arknights.global/news/5338), stages close December 24,
+the Holographic Restorer closes December 27, and Deterministic Chaos and the outfit
+shop close December 31. The EN announcement supplies the store name and currency
+while the fallback stock and quantities retain CN attribution. A named featured
+banner's EN lineup supersedes the forecast only when the six-star headliner
+matches and both five-star operators resolve unambiguously. Later catalogue imports
+preserve that announced lineup.
+
 Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a step that fails has
 its changes put back and costs only its own records. `run-imports.sh` and
 `scripts/sync/refresh-stage-data.sh` list the steps.
