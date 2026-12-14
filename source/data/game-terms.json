@@ -10,7 +10,16 @@
       "en": "Arts",
       "kind": "setting",
       "source": "curated",
-      "note": "Originium Arts, the setting's magic. A proper noun in English; never 'art' as in painting."
+      "note": "Originium Arts, the setting's magic. A proper noun in English; never 'art' as in painting.",
+      "match": "\\bArts\\b(?!\\s*(?:damage|DMG|ATK|attacks?|RES|Resistance)\\b)",
+      "ja": "アーツ",
+      "ko": "아츠",
+      "zh-CN": "源石技艺",
+      "agreement": {
+        "ja": 1,
+        "ko": 1,
+        "zh-CN": 1
+      }
     },
     "arts-damage": {
       "en": "Arts damage",
@@ -581,7 +590,7 @@
       "ko": "저지",
       "zh-CN": "阻挡",
       "agreement": {
-        "ja": 0.94,
+        "ja": 0.93,
         "ko": 0.93,
         "zh-CN": 0.95
       }
@@ -648,7 +657,20 @@
       "kind": "game",
       "source": "curated",
       "note": "Promotion rank, as in 'Elite 2'. Not an elite enemy.",
-      "match": "\\belite\\s*[0-2]\\b|\\bE[0-2]\\b"
+      "match": "\\belite\\s*[0-2]\\b|\\bE[0-2]\\b",
+      "ja": "昇進",
+      "ko": "정예화",
+      "zh-CN": "精英阶段",
+      "also": {
+        "zh-CN": [
+          "精英"
+        ]
+      },
+      "agreement": {
+        "ja": 1,
+        "ko": 1,
+        "zh-CN": 1
+      }
     },
     "headhunting": {
       "en": "Headhunting",
@@ -705,7 +727,15 @@
       "en": "Module",
       "kind": "game",
       "source": "curated",
-      "note": "An operator's equipment that adds a trait upgrade and stats."
+      "note": "An operator's equipment that adds a trait upgrade and stats.",
+      "ja": "モジュール",
+      "ko": "모듈",
+      "zh-CN": "模组",
+      "agreement": {
+        "ja": 1,
+        "ko": 1,
+        "zh-CN": 0.79
+      }
     },
     "module-data-block": {
       "en": "Module Data Block",
@@ -730,8 +760,8 @@
       "ko": "오퍼레이터",
       "zh-CN": "干员",
       "agreement": {
-        "ja": 0.82,
-        "ko": 0.9,
+        "ja": 0.84,
+        "ko": 0.91,
         "zh-CN": 0.96
       }
     },
@@ -771,7 +801,15 @@
       "en": "Outfit",
       "kind": "game",
       "source": "curated",
-      "note": "A cosmetic skin for an operator."
+      "note": "A cosmetic skin for an operator.",
+      "ja": "コーデ",
+      "ko": "컬렉션",
+      "zh-CN": "时装",
+      "agreement": {
+        "ja": 1,
+        "ko": 1,
+        "zh-CN": 1
+      }
     },
     "physical-damage": {
       "en": "Physical damage",
@@ -844,7 +882,7 @@
       "agreement": {
         "ja": 0.9,
         "ko": 0.9,
-        "zh-CN": 0.91
+        "zh-CN": 0.92
       }
     },
     "sp": {
@@ -1154,7 +1192,20 @@
       "en": "Trust",
       "kind": "game",
       "source": "curated",
-      "note": "An operator's bond level, up to 200%."
+      "note": "An operator's bond level, up to 200%.",
+      "ja": "信頼度",
+      "also": {
+        "ja": [
+          "信頼"
+        ]
+      },
+      "ko": "신뢰도",
+      "zh-CN": "信赖",
+      "agreement": {
+        "ja": 1,
+        "ko": 1,
+        "zh-CN": 1
+      }
     }
   }
 }
