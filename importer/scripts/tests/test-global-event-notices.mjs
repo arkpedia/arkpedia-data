@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { eventNoticeWindow, reconcileGlobalEventNotices, applyAnnouncedENWindows, applyReviewedEventNotices } from '../sync/global-event-notices.mjs';
+import { applyStoryStoreLabels } from '../sync/sync-event-stores.mjs';
+import { englishNoticeSkinWindows } from '../sync/sync-regional-schedules.mjs';
+import { reconcileCalendars } from '../sync/catalogue-model.mjs';
 import { regionalBoardGroups } from '../build/build-event-rewards.mjs';
 import { getBannerForEvent, isJointOperation } from '../../lib/gacha/headhuntingBanners.ts';
 import { globalBannerNotices, reconcileGlobalClientBanners } from '../sync/global-client-banners.mjs';
@@ -368,4 +371,79 @@ test('the CCB announcement does not move Joint Operation operators onto the even
   assert.equal(getBannerForEvent(eventName, dates, [joint]), null);
   const featured = { ...joint, name: 'Featured banner', pull_type: 'featured' };
   assert.equal(getBannerForEvent(eventName, dates, [joint, featured]), featured);
+});
+
+const story = JSON.parse(fs.readFileSync(new URL('../../data/official-news/global/5338.json', import.meta.url), 'utf8'));
+const storyEvent = () => ({ name: '[Story Collection] Bolívar Diagnosed', activityId: 'act21mini',
+  global: { dateRange: '2026/12/24–2026/12/31', note: 'ESTIMATED Global date, not officially confirmed' } });
+const featured = () => ({ name: 'Deterministic Chaos', cnPoolId: 'SINGLE_75_0_1', cn_date: '2026/07/10–2026/07/24',
+  global_date: '2026/12/24–2027/01/07', global_date_estimated: true, pull_type: 'featured',
+  six_stars: ['Aphrissa'], five_stars: ['Pedro', 'Wulfenite'], lineupSource: 'wiki', rate_up_six_stars: [], four_stars: [] });
+const cast = ['Aphrissa', 'Pedro', 'Cairn', 'Wulfenite'].map((name, index) => ({ name, rarity: index ? 5 : 6 }));
+
+test('Bolívar Diagnosed separates the inline stage deadline from the shop, banner and outfit deadlines', () => {
+  const entry = storyEvent(), pool = featured();
+  const args = { posts: [story], events: [entry], banners: [pool], operators: cast, now: story.publishTime };
+  assert.deepEqual(reconcileGlobalEventNotices(args), [entry.name, pool.name]);
+  assert.deepEqual(entry.global, { dateRange: '2026/12/17–2026/12/24', note: null, startAt: '2026-12-17T15:00:00.000Z',
+    endAt: '2026-12-24T11:00:00.000Z', shopEndAt: '2026-12-27T11:00:00.000Z', timingSource: story.url });
+  assert.deepEqual(pool.global_window, { startAt: entry.global.startAt, endAt: '2026-12-31T11:00:00.000Z', timingSource: story.url });
+  assert.equal(pool.global_date_estimated, false);
+  assert.deepEqual(pool.five_stars, ['Pedro', 'Cairn']);
+  assert.equal(pool.lineupSource, 'announcement');
+  assert.deepEqual(reconcileGlobalEventNotices(args), []);
+  const en = {}, banners = {};
+  applyAnnouncedENWindows(en, banners, [entry], [pool]);
+  assert.equal(en[entry.name].activityId, 'act21mini');
+  assert.equal(banners[pool.name].status, 'announced');
+  const skins = JSON.parse(fs.readFileSync(new URL('../../data/skins.json', import.meta.url), 'utf8'));
+  const sales = englishNoticeSkinWindows([story], skins);
+  assert.deepEqual(sales.map(sale => sale.skinIds.length), [4, 11]);
+  assert.ok(sales.every(sale => !sale.estimated && sale.startAt === entry.global.startAt && sale.endAt === pool.global_window.endAt));
+  const stores = { [entry.name]: { region: 'CN', stores: [{ name: '全息修复仪', currency: '猎犬食糜', items: [{ quantity: 3 }] }] } };
+  applyStoryStoreLabels([entry], stores, [story]);
+  assert.deepEqual(stores[entry.name], { region: 'CN', stores: [{ name: 'Holographic Restorer', currency: 'Undigested Chyme', items: [{ quantity: 3 }] }] });
+  stores[entry.name].stores[0].currency = 'Keep';
+  entry.global.shopEndAt = entry.global.endAt;
+  applyStoryStoreLabels([entry], stores, [story]);
+  assert.equal(stores[entry.name].stores[0].currency, 'Keep');
+});
+
+test('an unreadable inline stage time cannot confirm the shop close and unknown rate-ups cannot replace a lineup', () => {
+  const bad = structuredClone(story);
+  bad.lines[1] = 'EVENT STAGES DURATION: unreadable';
+  assert.equal(eventNoticeWindow(bad), null);
+  bad.lines[1] = 'EVENT STAGES DURATION:';
+  assert.equal(eventNoticeWindow(bad), null);
+  const pool = featured(), issues = [];
+  reconcileGlobalEventNotices({ events: [], banners: [pool], posts: [story], now: story.publishTime,
+    operators: cast.filter(op => op.name !== 'Cairn'), onProblem: (_, reason) => issues.push(reason) });
+  assert.deepEqual(pool.five_stars, ['Pedro', 'Wulfenite']);
+  assert.equal(pool.lineupSource, 'wiki');
+  assert.deepEqual(issues, ['Unresolved featured lineup']);
+});
+
+test('the EN featured lineup survives the next CN forecast import', () => {
+  const pool = featured();
+  reconcileGlobalEventNotices({ events: [], banners: [pool], posts: [story], now: story.publishTime, operators: cast });
+  const empty = { activity: { basicInfo: {} }, gacha: { gachaPoolClient: [] } };
+  const client = { gachaPoolId: pool.cnPoolId, gachaPoolName: '确定混沌', gachaRuleType: 'SINGLE',
+    openTime: Date.parse('2026-07-10T04:00:00Z') / 1000, endTime: Date.parse('2026-07-23T20:00:00Z') / 1000 };
+  const row = { type: 'special', name: pool.name, cnstart: '2026/07/10', cnend: '2026/07/24', operators: 'Aphrissa, Pedro, Wulfenite' };
+  const result = reconcileCalendars({ events: [], banners: [pool], operators: cast, cn: { ...empty, gacha: { gachaPoolClient: [client] } },
+    en: empty, eventRows: [], bannerRows: [row], announced: { events: [], banners: [] }, now: story.publishTime });
+  assert.equal(result.banners.length, 1);
+  assert.deepEqual(result.banners[0].five_stars, ['Pedro', 'Cairn']);
+  assert.equal(result.banners[0].lineupSource, 'announcement');
+});
+
+test('a same-day sign-in campaign does not inherit another event’s featured banner', () => {
+  const owner = storyEvent().name, other = '[Crossover] Magic and Friendship';
+  const linked = { ...featured(), linked_event: owner, global_date: '2026/12/17–2026/12/31', global_date_estimated: false };
+  const unlinked = { ...linked, name: 'Another banner', linked_event: null };
+  const dates = '2026/12/17–2026/12/27';
+  assert.equal(getBannerForEvent(owner, '2026/12/17–2026/12/24', [linked]), linked);
+  assert.equal(getBannerForEvent(other, dates, [linked]), null);
+  assert.equal(getBannerForEvent(other, dates, [unlinked]), unlinked);
+  assert.equal(getBannerForEvent(other, dates, [linked, unlinked]), null);
 });

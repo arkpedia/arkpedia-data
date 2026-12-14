@@ -990,12 +990,12 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
       const missingClientSix = list(clientSix).filter(name => !rowSix.includes(name));
       const conflict = client.gachaRuleType === 'LIMITED' && missingClientSix.some(name => rateUpSix.includes(name) || rowSix.length >= 2);
       const officialSix = hasAnnouncedSixStarGroups(banner);
-      const announcedJoint = (row.type === 'jo' || banner.pull_type === 'joint')
+      const announcedLineup = (row.type === 'jo' || banner.pull_type === 'joint' || banner.pull_type === 'featured')
         && banner.globalScheduleStatus === 'announced'
         && banner.lineupSource === 'announcement'
         && !banner.global_date_estimated;
-      if (announcedJoint) {
-        // Global's official announcement owns this Joint Operation's EN lineup; never let a wiki row overwrite it.
+      if (announcedLineup) {
+        // Global's official announcement owns this banner's EN lineup; never let a wiki row overwrite it.
       } else if (!officialSix && conflict) {
         // The gift identifies the limited headliner, but cannot tell which of a
         // contradictory wiki row's other names is its co-featured six-star.
@@ -1010,10 +1010,10 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
         banner.rate_up_six_stars = stableOrder(banner.rate_up_six_stars, rateUpSix.filter(name => !featured.includes(name)));
         banner.lineupSource = 'wiki';
       }
-      if (!announcedJoint && (!officialSix || !banner.five_stars?.length)) {
+      if (!announcedLineup && (!officialSix || !banner.five_stars?.length)) {
         banner.five_stars = stableOrder(banner.five_stars, lineup.filter(op => op.rarity === 5).map(op => op.name));
       }
-      if (!announcedJoint) {
+      if (!announcedLineup) {
         banner.four_stars = stableOrder(banner.four_stars, lineup.filter(op => op.rarity === 4).map(op => op.name));
         delete banner.announcedLineup;
       }
