@@ -7,6 +7,9 @@
  * - `rmxlinux/EndfieldData` at the run's pinned commit (pinnedRef):
  *   - TableCfg/CharacterTable.json (playable operators, excluding dummy `chr_9000_*` entries)
  *   - CharacterConst, CharGrowthTable, SkillPatchTable, CharProfessionTable and CharTypeTable for operator previews
+ *   - CharBattleTagTable, CharacterPotentialTable, PictureItemTable, PictureTable,
+ *     ItemTable, WeaponBasicTable and WeaponUpgradeTemplateTable
+ *     for the operator and weapon reference in data/endfield-reference.json
  *   - TableCfg/LevelDescTable.json (overworld maps matching `map0*_lv*`)
  *   - TableCfg/I18nTextTable_EN.json (English display names keyed by 64-bit integer string IDs)
  * - The Endfield wiki MediaWiki API (WIKI_API):
@@ -29,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { operatorDetails } from './endfield-operator-details.mjs';
+import { mergeEndfieldReference, REFERENCE_FILE, REFERENCE_TABLES } from './endfield-reference.mjs';
 import { pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 
@@ -320,12 +324,16 @@ export async function readEndfieldData(fetcher, env = process.env) {
 }
 
 // Keep this read independent. A missing preview table must not block roster or map updates.
-export async function readOperatorTables(fetcher, ref) {
-  const tables = ['CharacterConst', 'CharGrowthTable', 'SkillPatchTable', 'CharProfessionTable', 'CharTypeTable'];
+export function readOperatorTables(fetcher, ref) {
+  return readTables(fetcher, ref, ['CharacterConst', 'CharGrowthTable', 'SkillPatchTable', 'CharProfessionTable', 'CharTypeTable']);
+}
+
+export async function readTables(fetcher, ref, tables) {
   const base = `https://raw.githubusercontent.com/${UPSTREAM_REPO}/${ref}/TableCfg`;
   return Object.fromEntries(await Promise.all(tables.map(async name => {
     const body = await fetchText(fetcher, `${base}/${name}.json`);
-    return [name, parsePreservingIds(body)];
+    // Translation keys are already strings. Only game records have 64-bit numeric text IDs.
+    return [name, name.startsWith('I18nTextTable_') ? JSON.parse(body) : parsePreservingIds(body)];
   })));
 }
 
@@ -487,6 +495,32 @@ export async function syncEndfieldTierList({
     characterStoryBanners,
   });
 
+  // Reuse the large character, text and skill tables at exactly the same pin.
+  // Losing a reference-only table leaves the independent tier list refresh intact.
+  const referenceFile = path.join(root, REFERENCE_FILE);
+  let reference;
+  if (detailTables) {
+    const previous = fs.existsSync(referenceFile) ? JSON.parse(fs.readFileSync(referenceFile, 'utf8')) : {};
+    try {
+      const tables = await readTables(fetcher, ref, REFERENCE_TABLES);
+      if (REFERENCE_TABLES.some(name => !Object.keys(tables[name]).length)) throw new Error('empty reference table');
+      const result = mergeEndfieldReference({
+        previous, roster: merged.data.operators, characters: characterTable, i18n,
+        patches: detailTables.SkillPatchTable, tables,
+      });
+      reference = result.data;
+      merged.skipped.push(...result.skipped);
+      log(`Endfield reference: ${Object.keys(reference.operators).length} operators, ${reference.weapons.length} weapons`);
+    } catch (error) {
+      log(`  ! Endfield reference did not load (${error.message})`);
+      failures.push({
+        key: 'endfield-tier-list:reference',
+        reason: 'the Endfield reference tables could not be read',
+        sourceRef: `https://github.com/${UPSTREAM_REPO}/tree/${ref}/TableCfg`,
+      });
+    }
+  }
+
   log(
     `Endfield tier list (v${merged.data.dataVersion}): `
     + `${merged.data.operators.length} operators (+${merged.added.operators}), `
@@ -496,12 +530,12 @@ export async function syncEndfieldTierList({
     + `${merged.data.characterStories.length} character stories (+${merged.added.characterStories})`,
   );
 
-  if (dryRun) return { ...merged, failures };
+  if (dryRun) return { ...merged, reference, failures };
 
-  const text = formatTierList(merged.data);
-  const file = path.join(root, FILE);
-  if (fs.readFileSync(file, 'utf8') !== text) {
-    fs.writeFileSync(file, text);
+  for (const [file, data] of [[path.join(root, FILE), merged.data], [referenceFile, reference]]) {
+    if (!data) continue;
+    const text = formatTierList(data);
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
   }
 
   const stage = beginStage(root, STAGE, now);
@@ -511,7 +545,7 @@ export async function syncEndfieldTierList({
   if (written.length) {
     log(`${written.length} record(s) flagged:\n${written.map(entry => `  ! ${entry.key} (${entry.action}): ${entry.reason}`).join('\n')}`);
   }
-  return { ...merged, failures };
+  return { ...merged, reference, failures };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
