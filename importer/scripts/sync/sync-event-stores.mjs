@@ -37,6 +37,8 @@
  */
 import fs from 'node:fs';
 import { cnStoreFallbacks } from './cn-event-stores.mjs';
+import { readOfficialNews } from './sync-official-news.mjs';
+import { newsSections, parseNoticeWindow } from '../build/official-news.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
@@ -154,6 +156,31 @@ const writeCache = (root, page, entry, cached) => {
   if (JSON.stringify(entry) !== JSON.stringify(cached)) fs.writeFileSync(storeCacheFile(root, page), `${JSON.stringify(entry, null, 1)}\n`);
 };
 
+/** Before the EN client arrives a Story Collection may already name its shop
+ * and currency. Keep the CN stock, source and region until Global lists them. */
+export function applyStoryStoreLabels(events, stores, posts) {
+  const notices = new Map(posts.map(post => [post.url, post]));
+  for (const event of events) {
+    const entry = stores[event.name], post = notices.get(event.global?.timingSource);
+    if (entry?.region !== 'CN' || entry.stores?.length !== 1 || !post
+      || !/^https:\/\/www\.arknights\.global\/news\/\d+$/.test(post.url)) continue;
+    const sections = newsSections(post.lines ?? []).filter(s => /STORY COLLECTION/i.test(s.title));
+    if (sections.length !== 1) continue;
+    const { lines } = sections[0];
+    const currency = lines.find(line => /^STAGE DROPS:/i.test(line))?.match(/^STAGE DROPS:\s*([^,]+),/i)?.[1];
+    const shops = lines.flatMap((line, index) => {
+      const name = /^\[([^\]]+)\]$/.exec(line)?.[1];
+      if (!name || !/^DURATION:/i.test(lines[index + 1])) return [];
+      const span = parseNoticeWindow(lines[index + 1], post.publishTime);
+      return span && span.startAt === event.global.startAt && span.endAt === event.global.shopEndAt ? [name] : [];
+    });
+    if (currency && shops.length === 1 && lines.some(line => /^DETAILS:/i.test(line)
+      && line.includes(currency) && line.includes('[' + shops[0] + ']'))) {
+      Object.assign(entry.stores[0], { name: shops[0], currency });
+    }
+  }
+}
+
 /**
  * Every event's store: { stores: { [event name]: { page, source, stores } }, fetched }. `report`
  * is told each event whose page cannot be used: report(name, { page, problem, kept }), where
@@ -211,6 +238,7 @@ export async function syncEventStores(root, { fetcher = globalThis.fetch, now = 
     if (stores[name]?.region === 'CN' && stores[name].page !== details.page) continue;
     report(name, details);
   }
+  applyStoryStoreLabels(events, stores, readOfficialNews(root));
   const skinFile = path.join(root, 'data/skins.json');
   const skins = fs.existsSync(skinFile) ? JSON.parse(fs.readFileSync(skinFile, 'utf8')) : [];
   return { stores: canonicalStoreOutfits(stores, skins), fetched };
