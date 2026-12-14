@@ -255,6 +255,25 @@ section and unlock, and current voice set. Use `skillReceipt` and `unkeyedReceip
 twice from that directory against the same four clients. Verify the second run is unchanged
 and inspect the compiled files under `record-text/zh-CN/` and `operator-story/zh-CN/`.
 
+## Endfield news
+
+The nightly `endfield-news` stage reads the [official English bulletin index](https://web-news.gryphline.com/api/bulletin?lang=en-us&code=arknights_endfield_official&page=1&pageSize=20)
+in pages of 20. From `importer/`, run `npm run endfield-news:refresh -- --dry-run`
+to check the feed or omit `--dry-run` to refresh `source/data/endfield-news.json`.
+
+The file contains listing metadata and links to the official articles. Preserve
+`cid` as a string, including leading zeroes. Sort by `displayTime` in descending
+order before converting Unix seconds to UTC dates. A sticky post keeps its flag
+and follows the same chronological order. Some articles have no cover. Nonempty
+cover URLs must point to the official image directory on `web-static.hg-cdn.com`.
+
+Every page must agree on the total. The importer verifies page sizes, rejects
+duplicate IDs, and checks that every previously listed ID remains present. It
+replaces the file atomically after all pages pass. On failure, the stage reports
+the error and leaves the last complete index in place. If a missing ID persists,
+check the official listing for an intentional withdrawal before reviewing a
+removal from the source file.
+
 ## Endfield operator previews
 
 The `endfield-tier-list` stage refreshes `operators[].details` in
@@ -276,6 +295,87 @@ roster, recorded in `source/data/upstream.lock.json`. The first complete set use
 - An incomplete kit leaves the previous preview intact and creates an
   `operator-details:<id>` quarantine entry. A table outage retains all previous
   previews while independent roster, map and patch updates continue.
+
+## Endfield reference
+
+The same `endfield-tier-list` stage builds `source/data/endfield-reference.json`
+from the roster and the same pinned tables. The initial
+[`3ac2c39c` snapshot](https://github.com/rmxlinux/EndfieldData/tree/3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b/TableCfg)
+contains 36 operators, 109 potential snapshots and 86 weapons with 253 rank 1 skill descriptions.
+
+- Match the roster by `CharacterTable.charId`. Read the first BASIC INFO record,
+  CV credits, weapon type, main and secondary attributes, and battle tags from
+  `CharBattleTagTable`. The English text table uses signed 64-bit keys.
+- Read each operator's `CharacterPotentialTable.potentialUnlockBundle`. Keep every
+  `unlockCharPictureItemList` ID in unlock order, sorting by level and preserving
+  ties. Resolve `PictureItemTable` to `PictureTable` and verify the reverse item
+  link. The English text table supplies the picture title and any artist credit.
+  At this pin all operators unlock snapshots at P1, P3 and P5. Perlica also
+  unlocks `item_pic_1_ex01_chr_0004_pelica` at P1. The two Endministrators have
+  distinct images. The shared placeholder `chr_9000_endmin` is outside the roster.
+- Skip story weapons in `WeaponBasicTable`. Join `weaponId` to `ItemTable` for the
+  name and short description and use `/endfield/weapons/<weaponId>.webp` for art.
+  Look up `baseAtk` by `weaponLv` at 1 and `maxLv` in `WeaponUpgradeTemplateTable`.
+  Resolve skills in list order from each rank 1 `SkillPatchTable` row, including
+  effects whose cap multiplies a bonus by its maximum stack count.
+- A malformed row retains its last complete record or omits a new record and
+  enters quarantine under `operator-reference:<id>` or `weapon:<id>`. An outage
+  of a reference table keeps the previous reference while the tier list refresh
+  continues. A successful retry clears the holds.
+
+To reproduce the game-table joins from `importer/`, set
+`ARKPEDIA_PIN_RMXLINUX_ENDFIELDDATA` to the full commit in
+`data/upstream.lock.json` and run `npm run endfield-tier-list:refresh -- --dry-run`.
+Omit `--dry-run` to write both files. The stage also checks the wiki for new
+patches and banners independently of the game data pin.
+
+## Endfield operator files and dialogue
+
+The nightly `endfield-operators` stage runs after `endfield-tier-list`. Each
+`source/data/endfield-operators/<charId>.json` contains one operator's full
+profile. The app can load only the selected operator while the roster keeps
+its compact previews. To replay from `importer/`, run
+
+```sh
+ARKPEDIA_PIN_RMXLINUX_ENDFIELDDATA=3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b npm run endfield-operators:refresh -- --dry-run
+```
+
+Omit `--dry-run` to update the operator files. Use the run’s current
+`data/upstream.lock.json` pin for a newer release. The
+[initial game tables](https://github.com/rmxlinux/EndfieldData/tree/3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b/TableCfg)
+supply 210 files and 2,860 profile voice lines for 36 playable IDs.
+
+- Join `CharacterTable.profileRecord` and `profileVoice` by character. Keep
+  record and voice index order. `voId` identifies the clip. Resolve the signed
+  English text IDs for files and English, Japanese, Korean and Chinese text IDs
+  for dialogue. The English cast credits already live in the reference file.
+  Dialogue groups follow the voice ID family. Unlock type 0 is immediate, 2 is
+  promotion and 4 uses the matching `SpaceshipCharRelationLevelTable` trust tier.
+- Join each `CharGrowthTable` skill group to its ordered `SkillPatchTable`
+  entries for all 12 ranks. Use the game's display strings in `subDescDataList`
+  and label condition-specific stats. Resolve potential and passive node
+  descriptions through `PotentialTalentEffectTable` parameters, including
+  attributes, skill costs and cooldowns. Both Endministrators share the
+  `chr_9000_endmin` potential and talent kit. Their portrait-specific talent
+  rows contain obsolete placeholder expressions. Potential 5 is still shown as
+  `???` in the pinned English data. Their files, voice IDs and art are separate.
+- The [Endfield Talos Wiki dialogue pages](https://endfield.wiki.gg/wiki/Ardelia/Dialogue)
+  are the changing source of public audio links. Each file preserves its own
+  attribution in `audioCredit.source`. Resolve only observed `<source>` filenames with
+  the `https://endfield.wiki.gg/images/` prefix. Match the operator, dialogue
+  title and transcript, preserving the revision query. File numbers do not
+  correspond to voice indices. The two Endministrators use one page and
+  distinct M/F sources. The female defeat line has a transcription difference
+  on that page. All four recorded durations were checked against the matching
+  `AudioDialog` entry. No client files or wiki HTML are published here.
+- At initial import the wiki supplied 11,433 links. Pogranichnik's Combo
+  Casting 3 has no listed clips. Snowshine's Operation Prep 2 and Purrchena's
+  Finisher 2 lack Japanese, and Fluorite's Greeting 1 lacks Korean. All seven
+  slots keep their official text. No missing audio path is inferred.
+- A failed table fetch stops the stage before writes. Malformed or incomplete
+  operator records and unavailable dialogue pages keep the previous operator
+  file, or omit a new file, with `operator-files:<charId>` in quarantine.
+  A successful retry clears the hold.
 
 ## What stays in the application
 

@@ -4,7 +4,7 @@ const ATTRIBUTES = { level: 0, hp: 1, atk: 2, strength: 39, agility: 40, intelle
 const SKILLS = [['basic', 0], ['battle', 1], ['combo', 3], ['ultimate', 2]];
 const SKILL_LEVEL = 1;
 
-function required(value, reason) {
+export function required(value, reason) {
   if (!value) throw new Error(reason);
   return value;
 }
@@ -23,7 +23,7 @@ function baseStats(character, { maxLevel, maxBreak }) {
   return stats;
 }
 
-function description(group, text, patches) {
+export function skillDescription(group, text, patches, level = SKILL_LEVEL) {
   // Some kits have two conditional effects and, for Arcane's combo, no shared
   // description. Show both, retaining the comparisons but not live party values.
   const parts = [];
@@ -38,18 +38,28 @@ function description(group, text, patches) {
   // the group override earlier values for a shared blackboard parameter.
   const values = new Map();
   for (const id of group.skillIdList) {
-    const patch = patches[id]?.SkillPatchDataBundle?.find(row => row.skillId === id && row.level === SKILL_LEVEL);
-    for (const item of required(patch, 'missing rank 1 skill data').blackboard) values.set(item.key, item.value);
+    const patch = patches[id]?.SkillPatchDataBundle?.find(row => row.skillId === id && row.level === level);
+    for (const item of required(patch, 'missing rank ' + level + ' skill data').blackboard) values.set(item.key, item.value);
   }
-  const result = parts.join('\n\n')
-    .replace(/<([@#][\w.]+|\/)>/g, '')
+  return skillText(parts.join('\n\n'), values);
+}
+
+export function plainText(value) {
+  return value.replace(/<([@#][\w.]+|\/)>/g, '').replace(/[ \t]+\n/g, '\n').trim();
+}
+
+// Weapon skills also use plain stat tokens and products (bonus per stack × stack cap).
+export function skillText(template, values) {
+  const result = plainText(template)
     .replace(/ \(\{floor:deck_\w+:0\}\)/g, '')
-    .replace(/\{(\w+):0(?:\.(0+))?(%)?\}/g, (_, key, decimals, percent) => {
-      const value = values.get(key);
-      required(Number.isFinite(value), 'missing skill parameter ' + key);
+    .replace(/\{(\w+(?:\*\w+)?)\s*(?::0(?:\.(0+))?(%)?)?\}/g, (_, expression, decimals, percent) => {
+      let value = 1;
+      for (const key of expression.split('*')) {
+        required(Number.isFinite(values.get(key)), 'missing skill parameter ' + key);
+        value *= values.get(key);
+      }
       return (value * (percent ? 100 : 1)).toFixed(decimals?.length ?? 0) + (percent ?? '');
-    })
-    .replace(/[ \t]+\n/g, '\n').trim();
+    });
   required(result && !/[{}]|<[^>]+>/.test(result), 'incomplete skill description');
   return result;
 }
@@ -70,7 +80,7 @@ export function operatorDetails(id, character, i18n, tables) {
       kind,
       level: SKILL_LEVEL,
       name: text(group.name),
-      description: description(group, text, tables.SkillPatchTable),
+      description: skillDescription(group, text, tables.SkillPatchTable),
     };
   });
   return {
