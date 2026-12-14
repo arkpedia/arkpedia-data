@@ -106,7 +106,7 @@ export function confirmedGlobalRange(global: { dateRange?: string | null; note?:
  *      inspectable directly in the JSON).
  *   2. The same Global opening day: the one Featured or Limited banner whose Global
  *      window opens on the day the event's Global window does, and only when there is
- *      one; a banner flagged global_date_estimated is skipped. Pass null for an
+ *      one and it has no linked_event. Skip estimated banners. Pass null for an
  *      estimated event date (confirmedGlobalRange, or a listing's isPredicted); a test
  *      holds every page's call to that.
  * A banner the catalogue created from the CN client under its Chinese name
@@ -137,7 +137,7 @@ export function getBannerForEvent(eventName: string, eventGlobalDateRange: strin
   if (!eventStart) return null;
   const sameDay = banners.filter((b) => (b.pull_type === 'featured' || b.pull_type === 'limited')
     && b.nameStatus !== 'cn-official' && !b.global_date_estimated && parseStartDate(b.global_date) === eventStart);
-  return sameDay.length === 1 ? sameDay[0] : null;
+  return sameDay.length === 1 && !sameDay[0].linked_event ? sameDay[0] : null;
 }
 
 /** Before the split, published event and schedule props identified the attached
