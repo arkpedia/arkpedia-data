@@ -1,0 +1,29 @@
+[Unit]
+Description=Start arkpedia-data's client-version dispatcher on GitHub
+Documentation=https://github.com/arkpedia/arkpedia-data/tree/main/tools/dispatch-timer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/arkpedia-dispatch/trigger.sh
+# The token stays in root's credential store (/etc/credstore/arkpedia-github-token, 0600); systemd
+# hands a copy to this run alone, and skips it quietly while the file does not exist.
+ImportCredential=arkpedia-github-token
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+TimeoutStartSec=90
+Nice=10

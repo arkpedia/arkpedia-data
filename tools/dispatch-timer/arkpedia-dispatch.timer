@@ -1,0 +1,10 @@
+[Unit]
+Description=Every ten minutes, start arkpedia-data's client-version dispatcher
+
+[Timer]
+OnCalendar=*:0/10
+RandomizedDelaySec=60
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

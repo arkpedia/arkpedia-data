@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Starts the import soon after a game patch, instead of at the nightly run: every three hours
- * (.github/workflows/client-version-dispatch.yml) it asks each region's client which
+ * Starts the import soon after a game patch, instead of at the nightly run: every ten minutes
+ * (.github/workflows/client-version-dispatch.yml, started by hetzner-vps's tools/dispatch-timer,
+ * with GitHub's own schedule as the fallback) it asks each region's client which
  * version it is on (network_config's version file, scripts/lib/official-endpoints.mjs) and
  * compares that with the version the published release's tables were built from --
  * data/client-versions.json in arkpedia-data `main`, written by the client-versions stage
