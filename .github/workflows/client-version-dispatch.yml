@@ -6,6 +6,8 @@ name: Client version and official news dispatch
 # fires from the default branch: elsewhere this runs when dispatched, and then only as a dry run.
 # A push that changes the dispatcher runs it once as a dry run too, on any branch: GitHub only
 # lets a workflow be dispatched once it has run, feature branches can still run a manual dry run.
+# hetzner-vps starts it on main every ten minutes (tools/dispatch-timer), with dry_run false: the
+# hourly schedule below fired only one to three times a day, and stays as the fallback.
 on:
   schedule:
     - cron: '23 * * * *'
