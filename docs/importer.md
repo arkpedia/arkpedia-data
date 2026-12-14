@@ -108,6 +108,17 @@ maintenance openings and supply shop deadlines that the client does not enumerat
 Global stage/content and event-farming compatibility tables project the same corrected
 EN snapshot instead of keeping a separate preload opening.
 
+A rerun is dated weeks before its own activity reaches the client, from its original's
+medals in `medal_table` (`rerunMedalWindow`): a TEMP expire window ends the second before
+the rerun opens, a PERM window starts when its shop closes, and the stages close 96 hours
+before the shop. The window is joined by the event's `activityId` (`act<n>sre` ← medals
+`*_<n>side_*`) in every server, marked `status: "datamined"` and `signal: "medal-expiry"`,
+and fills only an event with no window of its own. On Global it also dates the calendar
+record (`dataminedGlobal`), replacing a hand estimate, which it keeps as `priorEstimate`
+and restores if the medals drop the window. The rerun's activity row, a notice or an
+announcement replaces it. Checked against every rerun the EN, JP and KR clients list
+(28 of 29 openings exact, the 29th within the minute; every shop close; 96 hours in all 37).
+
 The `event-stage-drops` stage adds `stageDrops` to current and upcoming calendar
 events and updates the original run's Tier 3 entries in `event_materials.json`.
 It uses the pinned CN `stage_table`, `activity_table` and `item_table`, with English
