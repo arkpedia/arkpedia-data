@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Regional client facts, joined by client IDs, never by a timezone shift of Global.
  * Same immutable mirror pin as the rest of a refresh. A failed region retains its last
- * snapshot and is quarantined; an unknown regional window never borrows Global's.
+ * snapshot and is quarantined; an unknown regional window never borrows Global's. One the
+ * client does not list yet comes from the server's own notices (regional-announcements.mjs).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,8 @@ import { pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 import { buildEventFarming } from './sync-event-farming.mjs';
 import { newsLines, newsSections, parseDuration, parseNoticeWindow } from '../build/official-news.mjs';
-import { readOfficialBulletins } from './sync-official-bulletins.mjs';
+import { OFFICIAL_BULLETINS, readOfficialBulletins } from './sync-official-bulletins.mjs';
+import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, pictureReader } from './regional-announcements.mjs';
 import { boardBannerItems, regionalPoolId, withBoardArt } from './regional-board.mjs';
 import { serverDay, SERVER_TIME, serverInstant } from '../../lib/time/servers.mjs';
 
@@ -337,6 +339,28 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
   return { farming, rewardWindows, skinWindows, sources: Object.fromEntries(TABLES.map(table => [table, source(table)])), activities, events: art.events, banners: art.banners, contents: contentWindows, weekly, forceOpen, annihilation, sss, skinReleases, releases };
 }
 
+/**
+ * The windows `next` (buildRegionalSchedule) gains from JP's and KR's notices before their clients
+ * list them, with the art of both (regional-announcements.mjs). Reviewed rows still win. In place.
+ */
+export async function addAnnouncedWindows(next, { server, notices, events, banners, board, fetcher, reader, now, onProblem, review = applyReviewedEventNotices }) {
+  // A reviewed row lists its event as a client row does, so no notice is joined to it or past it.
+  const known = { events: { ...next.events }, banners: { ...next.banners } };
+  review(server, known.events, events, known.banners, banners);
+  const found = await announcedWindows({ server, notices, windows: known, events, banners, board, fetcher, reader, now, onProblem });
+  const windows = { events: { ...next.events, ...found.events }, banners: { ...next.banners, ...found.banners } };
+  const art = withBoardArt(windows, board);
+  review(server, art.events, events, art.banners, banners);
+  // The board's own name for an event joins its notices, and finds the art nothing above did.
+  for (const [name, boardName] of Object.entries(found.names)) art.events[name] = { boardName, ...art.events[name] };
+  const named = withBoardArt(art, board).events;
+  for (const name of Object.keys(found.names)) if (!art.events[name].art && named[name].art) art.events[name] = named[name];
+  addBannerArt(art.banners, server, board, notices);
+  next.events = art.events;
+  next.banners = art.banners;
+  return found;
+}
+
 async function json(url, fetcher) {
   const response = await fetcher(url, { signal: AbortSignal.timeout(90000) });
   if (!response.ok) throw new Error(`${response.status} ${url}`);
@@ -451,7 +475,10 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     return { base, tables };
   };
   const english = (await load('en')).tables;
-  const boards = readOfficialBulletins(root).regions;
+  const bulletins = readOfficialBulletins(root), boards = bulletins.regions;
+  const boardsBefore = JSON.stringify(bulletins);
+  let pictures = null;
+  const reader = async () => (pictures ??= await pictureReader());
   const servers = { ...previous.servers };
   let freshGlobal = false;
   for (const server of ['en', 'jp', 'kr']) {
@@ -470,6 +497,11 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
         if (Number.isFinite(post.publishTime) && post.publishTime < now - 60 * 86400000) return;
         stage.add({ key: `${server}:shop:${post.id ?? post.url}:${section}`, reason, action: 'kept-previous', sourceRef: post.url });
       } });
+      if (server !== 'en') {
+        const found = await addAnnouncedWindows(next, { server, notices, events, banners, board: boards[server] ?? {}, fetcher, reader, now,
+          onProblem: problem => stage.add({ action: 'kept-previous', ...problem }) });
+        keepNoticeWindows(next, previous.servers?.[server], found.settled);
+      }
       // A notice-feed outage or old notice leaving the bounded list cannot undo its confirmed opening.
       for (const kind of ['activities', 'events', 'banners']) for (const [id, old] of Object.entries(previous.servers?.[server]?.[kind] ?? {})) {
         const row = next[kind][id];
@@ -480,6 +512,7 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
         }
       }
       keepMirroredArt(next, previous.servers?.[server]);
+      if (server !== 'en') for (const problem of missingWindows({ server, windows: next, events, banners, now })) stage.add(problem);
       // Preserve confirmed historical shops after their notice leaves the bounded feed.
       const keys = new Set(next.skinWindows.map(row => `${row.source}/${row.startAt}/${row.endAt}`));
       next.skinWindows.push(...(previous.skinParserVersion === 2 ? previous.servers?.[server]?.skinWindows ?? [] : []).filter(row => !keys.has(`${row.source}/${row.startAt}/${row.endAt}`)));
@@ -491,6 +524,9 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
       stage.add({ key: `${server}:tables`, reason: 'Regional client tables are unavailable or incomplete; no Global schedule was substituted.', action: servers[server] ? 'kept-previous' : 'omitted-new' });
     }
   }
+  await pictures?.close();
+  // A KR notice picture's own art, found above, joins the board's item for every reader of the file.
+  if (JSON.stringify(bulletins) !== boardsBefore) fs.writeFileSync(path.join(root, OFFICIAL_BULLETINS), `${JSON.stringify(bulletins, null, 1)}\n`);
   if (!servers.jp || !servers.kr) throw new Error('Initial JP/KR schedules are required');
   // Preserve published EN notices too: the client opening can be maintenance
   // preloading. The existing reconciler will retain this first-party correction.

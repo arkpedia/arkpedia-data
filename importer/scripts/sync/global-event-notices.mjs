@@ -245,12 +245,14 @@ export function applyReviewedEventNotices(server, eventWindows, events, bannerWi
   for (const row of reviewed) {
     if (row.server !== server) continue;
     const [windows, records, name] = row.banner ? [bannerWindows, banners, row.banner] : [eventWindows, events, row.event];
-    if (!records.some(record => record.name === name)) continue;
+    const record = records.find(entry => entry.name === name);
+    if (!record) continue;
     const current = windows[name];
     if (server === 'en' && current?.timingSource !== row.timingSource) continue;
     const { startAt, endAt, shopEndAt, timingSource, localName, boardName, art } = row;
     if (server !== 'en' && (!valid(row) || (shopEndAt && !(Date.parse(shopEndAt) >= Date.parse(endAt))))) throw new Error(`Invalid event notice: ${timingSource}`);
     windows[name] = { ...current, ...(server === 'en' ? {} : { startAt, endAt, ...(shopEndAt ? { shopEndAt } : {}), timingSource, status: 'announced' }),
-      localName, ...(boardName ? { boardName } : {}), art: current?.art ?? art };
+      // The game's id for the event, where its record has one: pages match a server's row to Global's by it.
+      localName, ...(server !== 'en' && record.activityId && !current?.modeId ? { activityId: current?.activityId ?? record.activityId } : {}), ...(boardName ? { boardName } : {}), art: current?.art ?? art };
   }
 }
