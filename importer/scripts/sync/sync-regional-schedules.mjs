@@ -333,7 +333,7 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
   // page shows in place of Global's when the site is in that server's mode. Global's comes from
   // the image repository.
   const art = board ? withBoardArt({ events: eventWindows, banners: bannerWindows }, board) : { events: eventWindows, banners: bannerWindows };
-  applyReviewedEventNotices(server, art.events, events);
+  applyReviewedEventNotices(server, art.events, events, art.banners, banners);
   return { farming, rewardWindows, skinWindows, sources: Object.fromEntries(TABLES.map(table => [table, source(table)])), activities, events: art.events, banners: art.banners, contents: contentWindows, weekly, forceOpen, annihilation, sss, skinReleases, releases };
 }
 
