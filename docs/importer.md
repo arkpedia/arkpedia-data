@@ -119,6 +119,23 @@ and restores if the medals drop the window. The rerun's activity row, a notice o
 announcement replaces it. Checked against every rerun the EN, JP and KR clients list
 (28 of 29 openings exact, the 29th within the minute; every shop close; 96 hours in all 37).
 
+JP's and KR's clients list an event only with the patch that opens it, days after the notice.
+Until then `regional-announcements.mjs` reads the notice itself, marking the window
+`signal: "notice"`. JP's news post prints the stages', store's and banner's intervals. KR's
+cafe post prints the opening and the banner's interval; the event's close is only in the
+in-game notice picture, which OCR is asked to confirm, not to supply. A notice joins a
+Global record when both open on the same day, close at the same wall-clock time on their
+own servers and are the same kind of event, and only one to one. Global's window picks
+the record; it never dates the region. A client row or a reviewed row
+(`importer/config/regional-event-notices.json`) replaces a notice's window.
+
+The same step finds regional art: KR's event card is cut from the notice picture by its
+host and kept on the board item as `noticeArt`, and banners whose board item has no pool,
+or the wrong one, are joined by name or rotation day. An officially dated Global event or
+banner within seven days of opening that has no JP or KR window (`jp:undated:…`), or an
+announced regional one with no art of its own (`jp:art:…`), is reported in
+`source/data/quarantine.json`: add a reviewed row for it.
+
 The `event-stage-drops` stage adds `stageDrops` to current and upcoming calendar
 events and updates the original run's Tier 3 entries in `event_materials.json`.
 It uses the pinned CN `stage_table`, `activity_table` and `item_table`, with English
