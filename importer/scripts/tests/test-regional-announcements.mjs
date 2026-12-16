@@ -1,9 +1,13 @@
 /** Reading JP's and KR's own notices before their clients list an event (scripts/sync/regional-announcements.mjs).
  *  The posts, board items and OCR lines are the servers' real ones of November and December 2026. */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { PNG } from 'pngjs';
-import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, noticeCard, readJpNotice, readKrNotice, showsInterval } from '../sync/regional-announcements.mjs';
+import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, noticeCard, readJpNotice, readKrNotice, showsInterval, showsOpening } from '../sync/regional-announcements.mjs';
+import { beginStage, readQuarantine } from '../lib/quarantine.mjs';
 import { addAnnouncedWindows } from '../sync/sync-regional-schedules.mjs';
 
 const BOLIVAR = '[Story Collection] Bolívar Diagnosed', PONY = '[Crossover] Magic and Friendship', CHAOS = 'Deterministic Chaos';
@@ -112,12 +116,58 @@ test('a KR picture that cannot be read keeps the window an earlier run found', a
   assert.deepEqual(withdrawn.events, {}, 'a notice read whole that no longer gives the window drops it');
 });
 
-test('OCR is asked to confirm an interval by its digits, never a neighbouring one', () => {
-  const shown = (text, start, close) => showsInterval(text, start, close);
-  assert.ok(shown('128179 16:00 ~ 128 24% 03:59', OPEN, CLOSE));
-  assert.ok(shown('118 30% 16:00 ~ 12 102 03:59', '2026-11-30T07:00:00Z', '2026-12-09T19:00:00Z'));
-  assert.ok(!shown('128179 16:00 ~ 128 24% 03:59', OPEN, SHOP));
-  assert.ok(!shown('128 179 16:00 ~ 128 24% 03:59', '2026-12-07T07:00:00Z', CLOSE));
+test('OCR confirms an interval only where its digits read as that day better than as any other', () => {
+  const kr = (month, day, hour, year = 2026) => new Date(Date.UTC(year, month - 1, day, hour - 9)).toISOString();
+  assert.ok(showsInterval('128179 16:00 ~ 128 24% 03:59', OPEN, CLOSE));
+  assert.ok(showsInterval('118 30% 16:00 ~ 12 102 03:59', kr(11, 30, 16), kr(12, 10, 4)), 'a 월 lost whole');
+  assert.ok(showsInterval('112 52 16:00 ~ 112 1992 03:59', kr(11, 5, 16), kr(11, 19, 4)));
+  assert.ok(!showsInterval('128179 16:00 ~ 128 24% 03:59', OPEN, SHOP));
+  // Single digits sit inside double ones: 1월 17일 is not 1월 7일, nor 12월 24일 2월 4일.
+  const open = kr(1, 2, 16, 2027);
+  assert.ok(showsInterval('12 22 16:00 ~ 12 172 03:59', open, kr(1, 17, 4, 2027)));
+  for (const line of ['12 22 16:00 ~ 12 172 03:59', '1222 16:00 ~ 12172 03:59', '12 22 16:00 ~ 12 272 03:59']) assert.ok(!showsInterval(line, open, kr(1, 7, 4, 2027)), line);
+  assert.ok(showsInterval('12 22 16:00 ~ 12 72 03:59', open, kr(1, 7, 4, 2027)));
+  assert.ok(!showsInterval('12 22 16:00 ~ 12 72 03:59', open, kr(1, 17, 4, 2027)));
+  assert.ok(showsOpening('12 72 16:00', kr(1, 7, 16, 2027)) && !showsOpening('12 172 16:00', kr(1, 7, 16, 2027)));
+});
+
+test('a window that crosses the year closes in the next one, printed or not', () => {
+  const jp = readJpNotice({ url: 'https://www.arknights.jp/news/1', publishTime: at('2026-12-28T03:00:00Z'), title: 'サイドストーリー「年越」', lines: ['▼イベント開催期間', '12月30日（水）16:00 ~ 1月13日（水）3:59', '◆イベントスカウト「新年」', '▼開催期間', '2026年12月30日（水）16:00 ~ 2027年1月13日（水）3:59'] });
+  assert.deepEqual([jp.event.startAt, jp.event.endAt], ['2026-12-30T07:00:00.000Z', '2027-01-12T19:00:00.000Z']);
+  assert.deepEqual([jp.banners[0].startAt, jp.banners[0].endAt], ['2026-12-30T07:00:00.000Z', '2027-01-12T19:00:00.000Z']);
+  const kr = readKrNotice({ ...krBanner, publishTime: at('2026-12-29T07:00:00Z'), lines: ['12월 30일(수) 16:00 ~ 1월 13일(수) 03:59 기간 중 진행될 예정인'] }).banners[0];
+  assert.deepEqual([kr.startAt, kr.endAt], ['2026-12-30T07:00:00.000Z', '2027-01-12T19:00:00.000Z']);
+  const january = readKrNotice({ ...krEvent, publishTime: at('2026-12-30T03:00:00Z'), lines: [krEvent.lines[1].replace('12월 17일(목)', '1월 2일(토)')] }).event;
+  assert.equal(january.startAt, '2027-01-02T07:00:00.000Z');
+});
+
+test('a notice about a listed event or banner never joins another that shares its dates', async () => {
+  const twin = [{ name: 'Another Banner', global_window: banners()[0].global_window }];
+  const client = { startAt: OPEN, endAt: BANNER_CLOSE, localName: '確定せし混沌', poolId: 'SINGLE_JP_1' };
+  const go = (listed, notices = [jpEvent]) => announcedWindows({ server: 'jp', notices, windows: { events: {}, banners: listed }, events: [], banners: [...banners(), ...twin], board: jpBoard(), now: NOW, ...world() });
+  assert.deepEqual((await go({ [CHAOS]: client })).banners, {});
+  assert.deepEqual((await go({ [CHAOS]: { ...client, localName: 'クライアント名' } })).banners, {}, 'nor under a name the client does not use');
+  // The other banner's own notice still joins it once each listed one is accounted for.
+  const other = { ...jpEvent, url: 'https://www.arknights.jp/news/5336', lines: ['◆イベントスカウト「別の名」', '▼開催期間', '2026年12月17日（木）16:00 ~ 2026年12月31日（木）3:59'] };
+  assert.deepEqual(Object.keys((await go({ [CHAOS]: client }, [jpEvent, other])).banners), ['Another Banner']);
+  // A reviewed row counts as listed before any notice is joined.
+  const next = empty();
+  await addAnnouncedWindows(next, { server: 'jp', notices: [jpEvent], events: [], banners: [...banners(), ...twin], board: jpBoard(), now: NOW, ...world(),
+    review: (server, _events, _records, windows) => { windows[CHAOS] = { ...client }; } });
+  assert.deepEqual(Object.keys(next.banners), [CHAOS]);
+});
+
+test('every problem this reports is one the quarantine takes', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'announcements-'));
+  try {
+    const stage = beginStage(root, 'regional-schedules', new Date(NOW));
+    const onProblem = problem => stage.add({ action: 'kept-previous', ...problem });
+    await run('kr', [krEvent], krBoard(), { w: world({ fail: true }), onProblem });
+    const found = await run('kr', [krEvent], krBoard(), { w: world({ lines: OCR.slice(0, 1) }), onProblem });
+    for (const problem of missingWindows({ server: 'kr', windows: found, events: events(), banners: banners(), now: NOW })) stage.add(problem);
+    stage.commit();
+    assert.deepEqual(readQuarantine(root).entries.map(entry => entry.key).sort(), [`kr:art:${BOLIVAR}`, 'kr:picture:8385', `kr:store:${BOLIVAR}`, `kr:undated:${CHAOS}`, `kr:undated:${PONY}`].sort());
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('a notice two records fit, or of another kind, joins nothing; a client row is never replaced', async () => {

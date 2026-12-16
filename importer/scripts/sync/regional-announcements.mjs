@@ -129,11 +129,26 @@ export function readKrNotice(post) {
   return { event: { startAt: iso(instant(starts[0].slice(1, 6), post.publishTime, 'kr')), localName, ...own, title: first }, banners: [] };
 }
 
-/** Global records this server has no window for, with an official Global window to compare: { name, title, window }. */
-const globalEvents = (events, windows) => events.filter(event => !windows[event.name] && !event.modeId && event.global?.startAt && event.global?.endAt && event.global.timingSource
+/** Global records with an official Global window to compare, { name, record, window }, listed here or not. */
+const globalEvents = events => events.filter(event => !event.modeId && event.global?.startAt && event.global?.endAt && event.global.timingSource
   && !/estimat|predict|withdrawn/i.test(event.global.note ?? '')).map(event => ({ record: event, name: event.name, window: event.global }));
-const globalBanners = (banners, windows) => banners.filter(banner => !windows[banner.name] && banner.global_window?.startAt && banner.global_window?.endAt && !banner.global_date_estimated)
+const globalBanners = banners => banners.filter(banner => banner.global_window?.startAt && banner.global_window?.endAt && !banner.global_date_estimated)
   .map(banner => ({ record: banner, name: banner.name, window: banner.global_window }));
+const unlisted = (candidates, windows) => candidates.filter(({ name }) => !windows[name]);
+
+/** A listed window a notice is about: the same name and opening. */
+const names = (notice, window) => window.startAt === notice.startAt && fold(window.localName).length > 1
+  && (fold(window.localName).startsWith(fold(notice.localName)) || fold(notice.localName).startsWith(fold(window.localName)));
+
+/**
+ * The notices that may name a record this server has not listed: not one that names a listed
+ * window, nor one whose interval a listed window no notice names also has (its notice may be this
+ * one under another name). `close(notice, endAt)` is whether the notice shows that close.
+ */
+export function openNotices(notices, windows, close = (notice, endAt) => notice.endAt === endAt) {
+  const listed = Object.values(windows), unnamed = listed.filter(window => !notices.some(notice => names(notice, window)));
+  return notices.filter(notice => !listed.some(window => names(notice, window)) && !unnamed.some(window => window.startAt === notice.startAt && close(notice, window.endAt)));
+}
 
 /**
  * One notice to one Global record: the same opening day, the same close on each server's clock
@@ -148,15 +163,35 @@ export function matchNotices(notices, candidates, server, { kinds = false, close
 
 /* ---- KR's notice picture ----------------------------------------------------------- */
 
-/** A KR stamp as OCR leaves it: its digits, with whatever the Korean letters became between them. */
-const ocrStamp = at => {
+/**
+ * How well an OCR line shows a KR stamp after `before`: 0 at best, Infinity when it does not. The
+ * digits survive; 월 and 일 each become one character, at times none or two ("128179" is 12월 17일),
+ * so the count of odd ones tells two readings of the same digits apart: "12172" is 1월 17일 (1),
+ * and 1월 7일 only with two characters for 월.
+ */
+function ocrDistance(text, at, before) {
   const [, month, date, hour, minute] = wall(at, 'kr').match(/-(\d\d)-(\d\d)T(\d\d):(\d\d)/);
-  return `${+month}\\S{0,2}?\\s?${+date}[^\\s~]{0,2}\\s?${hour}:?${minute}`;
-};
-/** Whether an OCR line shows an opening, "128 172 16:00" being 12월 17일 16:00. */
-export const showsOpening = (text, start) => new RegExp(`(?:^|\\D)${ocrStamp(start)}`).test(text);
-/** Whether an OCR line shows an interval, "128179 16:00 ~ 128 24% 03:59" being 12월 17일 16:00 ~ 12월 24일 03:59. */
-export const showsInterval = (text, start, close) => new RegExp(`(?:^|\\D)${ocrStamp(start)}\\s*\\S?\\s*${ocrStamp(Date.parse(close) - MINUTE)}`).test(text);
+  let best = Infinity;
+  for (const m of [0, 1, 2]) for (const d of [0, 1, 2]) {
+    const odd = Math.abs(m - 1) + Math.abs(d - 1);
+    if (odd < best && new RegExp(`${before}${+month}\\S{${m}}\\s?${+date}[^\\s~]{${d}}\\s?${hour}:?${minute}`).test(text)) best = odd;
+  }
+  return best;
+}
+const daysFrom = (at, from, to) => Array.from({ length: to - from + 1 }, (_, i) => at + (from + i) * DAY).filter(other => other !== at);
+/** Whether an OCR line shows an opening, the post's own, and no day near it better. */
+export function showsOpening(text, start) {
+  const at = Date.parse(start), distance = ocrDistance(text, at, '(?:^|\\D)');
+  return distance < Infinity && daysFrom(at, -15, 15).every(other => ocrDistance(text, other, '(?:^|\\D)') >= distance);
+}
+/** Whether an OCR line shows this interval: the opening, then this close and no other day of the
+ *  month after the opening as well. "128179 16:00 ~ 128 24% 03:59" is 12월 17일 16:00 ~ 12월 24일 03:59. */
+export function showsInterval(text, start, close) {
+  if (!showsOpening(text, start)) return false;
+  const at = Date.parse(close) - MINUTE, after = '\\d\\d:?\\d\\d\\s*[^\\d\\s]?\\s*', distance = ocrDistance(text, at, after);
+  const length = Math.round((at - Date.parse(start)) / DAY);
+  return distance < Infinity && daysFrom(at, 1 - length, 30 - length).every(other => ocrDistance(text, other, after) > distance);
+}
 
 /** The event's key art in the picture: the wide card whose bottom edge sits just above one of the
  *  first lines showing its opening, { x, y, width, height }, or null. `png` is the decoded strip. */
@@ -266,15 +301,17 @@ export async function announcedWindows({ server, notices, windows, events, banne
   }
   const shown = (notice, close) => (pictures.get(notice)?.lines ?? []).some(line => showsInterval(line.text, notice.startAt, close));
   const regional = window => iso(Date.parse(`${wall(window, 'en')}:00Z`) - SERVER_TIME[server].offset * 3_600_000);
-  const close = server === 'kr' ? (notice, window) => shown(notice, regional(window.endAt)) : undefined;
-  for (const { notice, name, record, window } of matchNotices(eventNotices, globalEvents(events, windows.events), server, { kinds: true, ...(close ? { close } : {}) })) {
+  const kr = server === 'kr';
+  const openEvents = openNotices(eventNotices, windows.events, kr ? shown : undefined);
+  for (const { notice, name, record, window } of matchNotices(openEvents, unlisted(globalEvents(events), windows.events), server,
+    { kinds: true, ...(kr ? { close: (notice, window) => shown(notice, regional(window.endAt)) } : {}) })) {
     const endAt = notice.endAt ?? regional(window.endAt);
     const shop = notice.shopEndAt ?? (server === 'kr' && window.shopEndAt && shown(notice, regional(window.shopEndAt)) ? regional(window.shopEndAt) : null);
     if (window.shopEndAt && !shop) onProblem({ key: `${server}:store:${name}`, action: 'published-partial', reason: 'The regional notice does not show when this event\'s store closes; the store is taken to close with the stages.', sourceRef: notice.timingSource });
     result.events[name] = { startAt: notice.startAt, endAt, ...(shop ? { shopEndAt: shop } : {}), timingSource: pictures.get(notice)?.source ?? notice.timingSource,
       status: 'announced', signal: NOTICE_SIGNAL, localName: notice.localName, ...(record.activityId ? { activityId: record.activityId } : {}) };
   }
-  for (const { notice, name } of matchNotices(bannerNotices, globalBanners(banners, windows.banners), server)) {
+  for (const { notice, name } of matchNotices(openNotices(bannerNotices, windows.banners), unlisted(globalBanners(banners), windows.banners), server)) {
     result.banners[name] = { startAt: notice.startAt, endAt: notice.endAt, timingSource: notice.timingSource, status: 'announced', signal: NOTICE_SIGNAL, localName: notice.localName };
   }
   // A collaboration's board item names the franchise, not the event: JP's by its post's own title,
@@ -347,7 +384,7 @@ export function addBannerArt(banners, server, board, notices) {
 export function missingWindows({ server, windows, events, banners, now }) {
   const soon = window => { const at = Date.parse(window?.startAt); return at > now - DAY && at <= now + REPORT_DAYS * DAY; };
   const region = server.toUpperCase();
-  const undated = [...globalEvents(events, windows.events), ...globalBanners(banners, windows.banners)].filter(({ window }) => soon(window))
+  const undated = [...unlisted(globalEvents(events), windows.events), ...unlisted(globalBanners(banners), windows.banners)].filter(({ window }) => soon(window))
     .map(({ name }) => ({ key: `${server}:undated:${name}`, action: 'omitted-new', reason: `${region} has no dates for this yet, so its pages show Global's. No ${region} notice was matched to it: add its window to config/regional-event-notices.json.` }));
   const artless = ['events', 'banners'].flatMap(kind => Object.entries(windows[kind]).filter(([, window]) => window.status === 'announced' && soon(window) && !window.art)
     .map(([name]) => ({ key: `${server}:art:${name}`, action: 'published-partial', reason: `${region}'s own art for this was not found on its board, so its pages show Global's.` })));

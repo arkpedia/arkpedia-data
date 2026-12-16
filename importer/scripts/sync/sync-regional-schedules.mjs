@@ -344,7 +344,10 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
  * list them, with the art of both (regional-announcements.mjs). Reviewed rows still win. In place.
  */
 export async function addAnnouncedWindows(next, { server, notices, events, banners, board, fetcher, reader, now, onProblem, review = applyReviewedEventNotices }) {
-  const found = await announcedWindows({ server, notices, windows: next, events, banners, board, fetcher, reader, now, onProblem });
+  // A reviewed row lists its event as a client row does, so no notice is joined to it or past it.
+  const known = { events: { ...next.events }, banners: { ...next.banners } };
+  review(server, known.events, events, known.banners, banners);
+  const found = await announcedWindows({ server, notices, windows: known, events, banners, board, fetcher, reader, now, onProblem });
   const windows = { events: { ...next.events, ...found.events }, banners: { ...next.banners, ...found.banners } };
   const art = withBoardArt(windows, board);
   review(server, art.events, events, art.banners, banners);

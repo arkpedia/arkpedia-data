@@ -125,7 +125,8 @@ Until then `regional-announcements.mjs` reads the notice itself, marking the win
 cafe post prints the opening and the banner's interval; the event's close is only in the
 in-game notice picture, which OCR is asked to confirm, not to supply. A notice joins a
 Global record when both open on the same day, close at the same wall-clock time on their
-own servers and are the same kind of event, and only one to one. Global's window picks
+own servers and are the same kind of event, and only one to one. A notice about an
+event already listed (by the client or a reviewed row) joins nothing. Global's window picks
 the record; it never dates the region. A client row or a reviewed row
 (`importer/config/regional-event-notices.json`) replaces a notice's window.
 
