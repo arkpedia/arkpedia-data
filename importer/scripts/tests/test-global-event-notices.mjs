@@ -363,6 +363,22 @@ test('My Little Pony confirms the named sign-in campaign independently of its ou
   ]);
 });
 
+test('JP and KR confirm Bolívar Diagnosed and its banner on their own clocks, with the store closing after the stages', () => {
+  const event = { name: '[Story Collection] Bolívar Diagnosed' }, banner = { name: 'Deterministic Chaos' };
+  for (const [server, host] of [['jp', 'https://ark-jp-static-online.yo-star.com/'], ['kr', 'https://ark-kr-static-online-1300509597.yo-star.com/']]) {
+    const events = {}, banners = {};
+    applyReviewedEventNotices(server, events, [event], banners, [banner]);
+    const window = events[event.name], pool = banners[banner.name];
+    assert.deepEqual([window.startAt, window.endAt, window.shopEndAt], ['2026-12-17T07:00:00.000Z', '2026-12-23T19:00:00.000Z', '2026-12-26T19:00:00.000Z']);
+    assert.deepEqual([pool.startAt, pool.endAt], ['2026-12-17T07:00:00.000Z', '2026-12-30T19:00:00.000Z']);
+    assert.ok(window.status === 'announced' && pool.status === 'announced');
+    assert.ok(window.art.url.startsWith(host) && pool.art.url.startsWith(host) && window.art.sha1 !== pool.art.sha1);
+  }
+  const en = {}, pools = {};
+  applyReviewedEventNotices('en', en, [event], pools, [banner]);
+  assert.deepEqual([en, pools], [{}, {}], 'Global keeps its own announcement');
+});
+
 test('the CCB announcement does not move Joint Operation operators onto the event', () => {
   const eventName = 'Contingency Contract Obliteration';
   const dates = '2026/12/10–2026/12/24';

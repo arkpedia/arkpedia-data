@@ -237,16 +237,20 @@ export function applyAnnouncedENWindows(eventWindows, bannerWindows, events, ban
   }
 }
 
-/** Fill reviewed campaigns missing from the in-game board. EN timing still comes
- * from the parsed article. Never apply another server's announcement. */
-export function applyReviewedEventNotices(server, eventWindows, events) {
+/** Fill reviewed campaigns and banners the client or the in-game board does not carry yet. EN
+ * timing still comes from the parsed article. Never apply another server's announcement.
+ * A JP or KR row names an `event` or a `banner`; an event's store that outlives its stages has
+ * its own close (`shopEndAt`), without which a page reads the store as closing with them. */
+export function applyReviewedEventNotices(server, eventWindows, events, bannerWindows = {}, banners = []) {
   for (const row of reviewed) {
-    if (row.server !== server || !events.some(event => event.name === row.event)) continue;
-    const current = eventWindows[row.event];
+    if (row.server !== server) continue;
+    const [windows, records, name] = row.banner ? [bannerWindows, banners, row.banner] : [eventWindows, events, row.event];
+    if (!records.some(record => record.name === name)) continue;
+    const current = windows[name];
     if (server === 'en' && current?.timingSource !== row.timingSource) continue;
-    const { startAt, endAt, timingSource, localName, boardName, art } = row;
-    if (server !== 'en' && !valid(row)) throw new Error(`Invalid event notice: ${timingSource}`);
-    eventWindows[row.event] = { ...current, ...(server === 'en' ? {} : { startAt, endAt, timingSource, status: 'announced' }),
+    const { startAt, endAt, shopEndAt, timingSource, localName, boardName, art } = row;
+    if (server !== 'en' && (!valid(row) || (shopEndAt && !(Date.parse(shopEndAt) >= Date.parse(endAt))))) throw new Error(`Invalid event notice: ${timingSource}`);
+    windows[name] = { ...current, ...(server === 'en' ? {} : { startAt, endAt, ...(shopEndAt ? { shopEndAt } : {}), timingSource, status: 'announced' }),
       localName, ...(boardName ? { boardName } : {}), art: current?.art ?? art };
   }
 }
