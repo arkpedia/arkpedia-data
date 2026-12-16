@@ -8,6 +8,7 @@ import test from 'node:test';
 import { PNG } from 'pngjs';
 import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, noticeCard, readJpNotice, readKrNotice, showsInterval, showsOpening } from '../sync/regional-announcements.mjs';
 import { beginStage, readQuarantine } from '../lib/quarantine.mjs';
+import { applyReviewedEventNotices } from '../sync/global-event-notices.mjs';
 import { addAnnouncedWindows } from '../sync/sync-regional-schedules.mjs';
 
 const BOLIVAR = '[Story Collection] Bolívar Diagnosed', PONY = '[Crossover] Magic and Friendship', CHAOS = 'Deterministic Chaos';
@@ -155,6 +156,13 @@ test('a notice about a listed event or banner never joins another that shares it
   await addAnnouncedWindows(next, { server: 'jp', notices: [jpEvent], events: [], banners: [...banners(), ...twin], board: jpBoard(), now: NOW, ...world(),
     review: (server, _events, _records, windows) => { windows[CHAOS] = { ...client }; } });
   assert.deepEqual(Object.keys(next.banners), [CHAOS]);
+});
+
+test("a reviewed event row carries its record's game id, which pages match to Global's row", () => {
+  const windows = {};
+  applyReviewedEventNotices('jp', windows, events());
+  assert.equal(windows[BOLIVAR].activityId, 'act21mini');
+  assert.equal('activityId' in windows[PONY], false, 'and none where the record has none');
 });
 
 test('every problem this reports is one the quarantine takes', async () => {
