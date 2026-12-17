@@ -312,6 +312,33 @@ the error and leaves the last complete index in place. If a missing ID persists,
 check the official listing for an intentional withdrawal before reviewing a
 removal from the source file.
 
+A new post does not wait for the night. The ten-minute dispatcher
+(`importer/scripts/content/client-version-dispatch.mjs`) compares the first page of the
+feed with the published index and starts an import of `endfield-news` and
+`endfield-events` alone when a post is missing, at most once an hour.
+
+## Endfield events
+
+The `endfield-events` stage reads the dates of every banner, weapon issue and event from
+the official "Version Update Notes" that the bulletin index lists, and writes
+`source/data/endfield-events.json`. From `importer/`, run
+`npm run endfield-events:refresh -- --dry-run` to check it.
+
+- "(server time)" is the same clock time on both servers, so each bound is stored as two
+  instants: `asia` (UTC+8) and `americas` (UTC-5). A bound that follows maintenance is one
+  moment for everyone.
+- "Before version update and maintenance" takes the next version's maintenance time. Until
+  that is announced, the version's end is the hour the Sanity Supply event is cut short on
+  the Americas / Europe server, marked `endExpected`.
+- "Ends after 3 [Chartered Headhunting] banners" counts Chartered banners from the one it
+  names. While one of them is unannounced, `end` is null and `bannersLeft` says how many.
+- An event with no stated end keeps `end: null`. Nothing is guessed.
+- A line whose time cannot be read is left out with a workflow warning. The stage fails, and
+  the last good file stays, when a version has no banner, when more than one time in five
+  cannot be read, or when a version that was published is gone. Teach `readWindow` the new
+  wording and add its line to `test-endfield-events.mjs`.
+- Version 1.0 had no update notes and is not listed.
+
 ## Endfield operator previews
 
 The `endfield-tier-list` stage refreshes `operators[].details` in
