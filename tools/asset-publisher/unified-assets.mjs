@@ -26,7 +26,7 @@ function receipt(bytes, repository, revision) {
   return saved;
 }
 
-export async function planUnifiedAssets(pins, destination, resolveSource, { reuseMedia = false } = {}) {
+export async function planUnifiedAssets(pins, destination, resolveSource, { reuseMedia = false, reuseFiles = false } = {}) {
   assert.ok(Array.isArray(pins) && pins.length && pins.length <= 10_000, 'An immutable source plan is required');
   const existing = await destination.list('');
   const receipts = new Map();
@@ -84,7 +84,21 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
     queue.push(...references.values());
     const metadata = await revisionMetadata({ repository, revision, files: input.files, references: [...references.values()] });
     if (reuseMedia && repository !== 'arkpedia-data') await loadReuseReceipts();
-    const native = reuseMedia && repository !== 'arkpedia-data' ? planMediaReuse(repository, revision, input.files, metadata.receipt.shards, receipts, existing) : undefined;
+    const legacyHashes = new Map();
+    // Why a stored object is not exactly this file, or undefined when it is. Identity is its
+    // recorded Git hash, or for older uploads the MD5 of the original Git bytes, read once per blob.
+    const conflict = async (key, file) => {
+      const listed = existing.get(key), saved = await destination.head(key);
+      if (saved.ContentLength !== file.bytes || saved.ETag?.replaceAll('"', '') !== listed.md5
+        || saved.ContentType !== nativeContentType(file.path) || saved.CacheControl !== 'public, max-age=31536000, immutable') return 'Existing native HTTP metadata conflict';
+      if (saved.Metadata?.['git-sha1']) return saved.Metadata['git-sha1'] === file.sha ? undefined : 'Existing native Git identity conflict';
+      if (!legacyHashes.has(file.sha)) legacyHashes.set(file.sha, (async () => {
+        const body = await input.read(file); verifyGitBlob(body, file); return md5(body);
+      })());
+      return await legacyHashes.get(file.sha) === listed.md5 ? undefined : 'Existing native bytes conflict';
+    };
+    const native = reuseMedia && repository !== 'arkpedia-data' ? await planMediaReuse(repository, revision, input.files, metadata.receipt.shards, receipts, existing,
+      reuseFiles ? { identical: async (path, stored, file) => !await conflict(nativeKey(repository, stored, path), file) } : {}) : undefined;
     const entry = { repository, revision, ...input, metadata, native, body: native ? Buffer.from(JSON.stringify({ ...metadata.receipt, native })) : metadata.body, references: metadata.receipt.references || [], verifiedPaths: new Set() };
     if (repository === 'arkpedia-data') {
       data.push(entry);
@@ -100,21 +114,10 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
           entry.verifiedPaths.add(path);
         }
       }
-      const legacyHashes = new Map();
       await boundedMap(input.files.filter(file => existing.has(physicalKey(file)) && !entry.verifiedPaths.has(physicalKey(file))), 16, async file => {
-        const key = physicalKey(file), listed = existing.get(key);
-        const saved = await destination.head(key);
-        assert.ok(saved.ContentLength === file.bytes && saved.ETag?.replaceAll('"', '') === listed.md5
-          && saved.ContentType === nativeContentType(file.path) && saved.CacheControl === 'public, max-age=31536000, immutable', 'Existing native HTTP metadata conflict');
-        if (saved.Metadata?.['git-sha1']) assert.equal(saved.Metadata['git-sha1'], file.sha, 'Existing native Git identity conflict');
-        else {
-          // Older verified uploads predate Git identity metadata. Check their
-          // original Git bytes once per blob without resending existing paths.
-          if (!legacyHashes.has(file.sha)) legacyHashes.set(file.sha, (async () => {
-            const body = await input.read(file); verifyGitBlob(body, file); return md5(body);
-          })());
-          assert.equal(await legacyHashes.get(file.sha), listed.md5, 'Existing native bytes conflict');
-        }
+        const key = physicalKey(file);
+        const problem = await conflict(key, file);
+        assert.ok(!problem, problem);
         entry.verifiedPaths.add(key);
       });
     }
@@ -214,13 +217,15 @@ export async function main(args = process.argv.slice(2)) {
     const destination = lease?.destination || nativeStore(client, NATIVE_BUCKET);
     const pins = JSON.parse(await readFile(options['--pins'], 'utf8'));
     const cache = resolve(options['--cache'] || '.cache/github-unified');
-    const plan = await planUnifiedAssets(pins, destination, (repository, revision) => source(repository, revision, cache), { reuseMedia: process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true' });
+    const reuseFiles = process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true' && process.env.ARKPEDIA_NATIVE_MEDIA_FILE_REUSE === 'true';
+    const plan = await planUnifiedAssets(pins, destination, (repository, revision) => source(repository, revision, cache), { reuseMedia: process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true', reuseFiles });
     console.log(JSON.stringify(plan.summary, null, 2));
     if (lease) {
       if (process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true') {
         const response = await fetch('https://www.arkpedia.net/build-info.json', { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
         const info = response.ok && await response.json();
         assert.ok(info?.nativeMediaDelivery === 1 && info.deploymentRole === 'production' && info.dirty === false, 'Production must support native media reuse before publication');
+        assert.ok(!reuseFiles || info.nativeMediaFiles === 1, 'Production must support single-file media reuse before publication');
       }
       lease.assertValid();
       await publishUnifiedAssets(plan, destination, { maxNewBytes: Number(options['--max-new-bytes']), maxTotalBytes: Number(options['--max-total-bytes']) });

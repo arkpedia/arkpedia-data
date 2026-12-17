@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { planUnifiedAssets, publishUnifiedAssets } from './unified-assets.mjs';
 import { mediaGroup, mediaRevision, validateMediaDelivery } from './mediaDelivery.mjs';
+import { MAX_FILE_MAP_BYTES } from './media-reuse.mjs';
 
 const hash = (kind, value) => createHash(kind).update(value).digest('hex');
 const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
@@ -14,6 +15,7 @@ const file = (path, text = path) => {
 function fixture() {
   const objects = new Map(), heads = new Map(), writes = [], reads = [], gets = [];
   const store = {
+    heads,
     list: async () => new Map([...objects].map(([key, value]) => [key, { bytes: value.length, md5: hash('md5', value) }])),
     get: async key => { gets.push(key); return objects.get(key); }, head: async key => heads.get(key),
     put: async (key, body, contentType) => {
@@ -22,9 +24,9 @@ function fixture() {
         CacheControl: 'public, max-age=31536000, immutable', Metadata: { 'git-sha1': hash('sha1', Buffer.concat([Buffer.from(`blob ${body.length}\0`), body])) } });
     },
   };
-  const publish = async (repository, revision, files, reuseMedia = true) => {
-    const plan = await planUnifiedAssets([{ repository, revision }], store, async () => ({ files: [...files].sort((a, b) => a.path.localeCompare(b.path)), read: async f => { reads.push(f.path); return f.body; } }), { reuseMedia });
-    await publishUnifiedAssets(plan, store, { maxNewBytes: 1_000_000, maxTotalBytes: 2_000_000, log: () => {} });
+  const publish = async (repository, revision, files, reuseMedia = true, reuseFiles = false) => {
+    const plan = await planUnifiedAssets([{ repository, revision }], store, async () => ({ files: [...files].sort((a, b) => a.path.localeCompare(b.path)), read: async f => { reads.push(f.path); return f.body; } }), { reuseMedia, reuseFiles });
+    await publishUnifiedAssets(plan, store, { maxNewBytes: 1_000_000_000, maxTotalBytes: 2_000_000_000, log: () => {} });
     return plan;
   };
   return { objects, writes, reads, gets, store, publish };
@@ -172,4 +174,132 @@ test('interrupted mapped publication resumes verified new files and preserves it
   assert.deepEqual(resumed.media[0].native, plan.media[0].native);
   await publishUnifiedAssets(resumed, f.store, { maxNewBytes: 1_000_000, maxTotalBytes: 2_000_000, log: () => {} });
   assert.deepEqual(f.writes, [`arkpedia/${image}/${b}/new/b.webp`, `__ready/${image}/${b}`]);
+});
+
+// Single files: a picture big enough that its folder is worth a map entry.
+const MB = 1_000_000;
+const picture = (path, seed = path) => file(path, seed.padEnd(MB, '.'));
+const folder = (name, count, from = 0) => Array.from({ length: count }, (_, i) => picture(`${name}/${String(i + from).padStart(3, '0')}.webp`));
+const skin = 'arkpedia-skin-assets';
+const nativeOf = (f, repository, revision) => JSON.parse(f.objects.get(`__ready/${repository}/${revision}`)).native;
+/** Every file of a published revision, read back through its map, is that file; `gone` answers nothing. */
+function assertServed(f, repository, revision, files, gone = []) {
+  const maps = { [repository]: { [revision]: nativeOf(f, repository, revision) } };
+  const at = path => `arkpedia/${repository}/${mediaRevision(validateMediaDelivery(maps), repository, revision, path.split('/').map(encodeURIComponent).join('/'))}/${path}`;
+  for (const item of files) assert.ok(f.objects.get(at(item.path))?.equals(item.body), `${item.path} is served from where its bytes are`);
+  for (const path of gone) assert.ok(!f.objects.has(at(path)), `${path} was deleted and must not be served`);
+}
+test('a new, a changed and a deleted picture in a large folder upload only the new bytes', async () => {
+  const f = fixture(), old = [...folder('originals/six-star-skins', 20), file('asset-manifest.json', 'one')];
+  await f.publish(skin, a, old, false);
+  f.writes.length = 0; f.reads.length = 0;
+  const changed = picture('originals/six-star-skins/001.webp', 'redrawn');
+  const added = picture("originals/six-star-skins/Ray - Summer Flowers' #1 (EN), 100%.webp");
+  const next = [old[0], changed, ...old.slice(3, 20), added, file('asset-manifest.json', 'two')];
+  const plan = await f.publish(skin, b, next, true, true);
+  assert.deepEqual([...f.reads].sort(), [changed.path, added.path, 'asset-manifest.json'].sort());
+  assert.deepEqual(f.writes.filter(key => key.startsWith('arkpedia/')).length, 3);
+  assert.ok(plan.summary.newBytes < 2 * MB + 10_000, `${plan.summary.newBytes} bytes planned`);
+  assert.equal(nativeOf(f, skin, b).version, 2);
+  assertServed(f, skin, b, next, ['originals/six-star-skins/002.webp']);
+  assert.ok(f.objects.has(`arkpedia/${skin}/${a}/originals/six-star-skins/002.webp`), 'historical URL retained');
+  // Next release: the folder is the same as b's, whose files sit in two places. Nothing moves.
+  f.writes.length = 0; f.reads.length = 0;
+  const later = [...next, file('sources/new.json')];
+  await f.publish(skin, c, later, true, true);
+  assert.deepEqual(f.reads, ['sources/new.json']);
+  assertServed(f, skin, c, later, ['originals/six-star-skins/002.webp']);
+  // And one more picture on top: addresses stay flat, never through b or c.
+  const d = 'd'.repeat(40), last = [...later, picture('originals/six-star-skins/900.webp')];
+  f.reads.length = 0;
+  await f.publish(skin, d, last, true, true);
+  assert.deepEqual(f.reads, ['originals/six-star-skins/900.webp']);
+  assertServed(f, skin, d, last, ['originals/six-star-skins/002.webp']);
+});
+test('without the flag a changed folder is stored whole and no version 2 map is written', async () => {
+  const f = fixture(), old = folder('originals/six-star-skins', 5);
+  await f.publish(skin, a, old, false);
+  const next = [...old, picture('originals/six-star-skins/new.webp')];
+  await f.publish(skin, b, next, true, true);
+  assert.equal(nativeOf(f, skin, b).version, 2);
+  f.reads.length = 0;
+  await f.publish(skin, c, next);
+  assert.equal(nativeOf(f, skin, c).version, 1);
+  assert.equal(f.reads.length, 6, 'a folder only a version 2 map can describe is stored again');
+  assertServed(f, skin, c, next);
+});
+test('equal size is not identity: every kept picture is proven by its stored Git hash or original bytes', async () => {
+  const f = fixture(), old = folder('icons', 4);
+  await f.publish(image, a, old, false);
+  const sameSize = picture('icons/001.webp', 'same length, other picture');
+  assert.equal(sameSize.bytes, old[1].bytes);
+  // An upload from before Git hashes were recorded, and one whose headers are not ours.
+  delete f.store.heads.get(`arkpedia/${image}/${a}/icons/002.webp`).Metadata['git-sha1'];
+  f.store.heads.get(`arkpedia/${image}/${a}/icons/003.webp`).CacheControl = 'no-store';
+  f.reads.length = 0;
+  const next = [old[0], sameSize, old[2], old[3]];
+  await f.publish(image, b, next, true, true);
+  assertServed(f, image, b, next);
+  const own = [...f.objects.keys()].filter(key => key.startsWith(`arkpedia/${image}/${b}/`)).map(key => key.slice(-8));
+  assert.deepEqual(own.sort(), ['001.webp', '003.webp']);
+});
+test('model bundles and voice packs are still stored whole', async () => {
+  for (const [repository, root] of [[art, `models/character/${'d'.repeat(12)}`], [chibi, `models/operator/name/front/${a}`], ['arkpedia-voice-japanese', 'current/char_002_amiya']]) {
+    const f = fixture(), extension = repository.includes('voice') ? 'mp3' : 'png';
+    const old = folder(root, 3).map(item => ({ ...item, path: item.path.replace('webp', extension) }));
+    await f.publish(repository, a, old, false);
+    f.reads.length = 0;
+    await f.publish(repository, b, [...old, { ...picture('x'), path: `${root}/new.${extension}` }], true, true);
+    assert.equal(f.reads.length, 4, repository);
+    assert.equal(nativeOf(f, repository, b).version, 1);
+  }
+});
+test('the map stays small: past its limit, the folders that save least are stored whole again', async () => {
+  const f = fixture();
+  let files = [...folder('originals', 30), ...folder('variants', 3)], previous = a;
+  await f.publish(skin, a, files, false);
+  let recopied = 0;
+  for (let i = 1; i <= 12; i++) {
+    const revision = i.toString(16).padStart(40, '0');
+    const name = `${String(i).padStart(3, '0')} ${'long outfit name '.repeat(8)}`;
+    // Each release adds ten small files to each folder, as an outfit's renditions do.
+    files = [...files, ...['originals', 'variants'].flatMap(dir => Array.from({ length: 10 }, (_, n) => file(`${dir}/${name}${n}.webp`)))];
+    f.reads.length = 0;
+    await f.publish(skin, revision, files, true, true);
+    const native = nativeOf(f, skin, revision);
+    assert.ok(JSON.stringify(native.files ?? {}).length <= MAX_FILE_MAP_BYTES, 'file entries stay within their limit');
+    if (f.reads.length > 20) recopied++;
+    assertServed(f, skin, revision, files);
+    previous = revision;
+  }
+  assert.ok(previous !== a && recopied > 0 && recopied < 12, `${recopied} of 12 releases stored a folder again`);
+});
+test('an interrupted single-file publication resumes with the same map', async () => {
+  const f = fixture(), old = folder('icons', 4), next = [...old, picture('icons/new.webp'), picture('icons/newer.webp')];
+  await f.publish(image, a, old, false);
+  const sources = async () => ({ files: next, read: async value => value.body }), pins = [{ repository: image, revision: b }];
+  const plan = await planUnifiedAssets(pins, f.store, sources, { reuseMedia: true, reuseFiles: true });
+  const budget = { maxNewBytes: 10 * MB, maxTotalBytes: 100 * MB, log: () => {} };
+  const failing = { ...f.store, put: async (key, ...args) => { if (key.endsWith('/newer.webp')) throw Error('interrupted'); await f.store.put(key, ...args); } };
+  await assert.rejects(publishUnifiedAssets(plan, failing, budget), /interrupted/);
+  f.writes.length = 0;
+  const resumed = await planUnifiedAssets(pins, f.store, sources, { reuseMedia: true, reuseFiles: true });
+  assert.deepEqual(resumed.media[0].native, plan.media[0].native);
+  await publishUnifiedAssets(resumed, f.store, budget);
+  assert.deepEqual(f.writes, [`arkpedia/${image}/${b}/icons/newer.webp`, `__ready/${image}/${b}`]);
+  assertServed(f, image, b, next);
+});
+test('version 2 maps are refused for other repositories, duplicate files and names that are paths', () => {
+  const map = files => ({ version: 2, baseRevision: a, overrides: {}, files });
+  assert.ok(validateMediaDelivery({ [image]: { [b]: map({ [b]: { icons: ['a.webp'], '': ['asset-manifest.json'] } }) } }));
+  for (const maps of [
+    { [chibi]: { [b]: map({ [b]: { icons: ['a.webp'] } }) } },
+    { [image]: { [b]: map(undefined) } },
+    { [image]: { [b]: { ...map({}), version: 1 } } },
+    { [image]: { [b]: map({ main: { icons: ['a.webp'] } }) } },
+    { [image]: { [b]: map({ [b]: { '../icons': ['a.webp'] } }) } },
+    { [image]: { [b]: map({ [b]: { icons: ['../a.webp'] } }) } },
+    { [image]: { [b]: map({ [b]: { icons: [] } }) } },
+    { [image]: { [b]: map({ [a]: { icons: ['a.webp'] }, [b]: { icons: ['a.webp'] } }) } },
+  ]) assert.throws(() => validateMediaDelivery(maps), /Invalid/);
 });

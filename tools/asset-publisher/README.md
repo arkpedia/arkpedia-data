@@ -63,6 +63,22 @@ lease, new-bucket-only destination and readiness-before-pointer ordering. Disabl
 the flag does not undo published maps: older app rollback requires restoring and
 verifying an unmapped historical content release first. No deletion is performed.
 
+### Single files in image and skin folders
+
+Reuse works per folder, so a new outfit used to store every picture in each folder it
+touched again: 21 MB of new art was planned as 4.3 GB on 17 December 2026.
+`ARKPEDIA_NATIVE_MEDIA_FILE_REUSE=true`, on top of the flag above, stores only the changed
+files of the image and skin repositories. It is off by default. The readiness map becomes
+version 2 and names the files stored at another revision than their folder; a kept file
+must match its stored Git hash, or the MD5 of its original Git bytes. Those names take at
+most 8,000 bytes a revision: past that, the folders that save least are stored whole again.
+
+Set the variable only after an app release that advertises `nativeMediaFiles: 1` is in
+production. Until then the publisher refuses to write. Turning it off stops new version 2
+maps and leaves published ones. The stage simulator step never sets it, because the
+simulator's own map reader (`tools/arkpedia/media-delivery.mjs` there) takes version 1 only.
+The app's `docs/development/unified-asset-storage.md` has the full description.
+
 ## Event media before a site Preview
 
 The existing Content release owner accepts an optional `animation_revision`: a
