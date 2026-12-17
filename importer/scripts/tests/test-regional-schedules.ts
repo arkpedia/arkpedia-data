@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 // @ts-expect-error Plain Node ingestion.
-import { boardOpening, englishNoticeSkinWindows, eventActivity, regionalCrisisEvent, noticeOpening, noticeSkinWindows, buildRegionalSchedule, dataminedGlobal, rerunMedalWindow } from '../sync/sync-regional-schedules.mjs';
+import { boardOpening, englishNoticeSkinWindows, eventActivity, regionalCrisisEvent, noticeOpening, noticeSkinWindows, buildRegionalSchedule, dataminedGlobal, keepShowcaseWindow, moduleShowcaseWindow, rerunMedalWindow } from '../sync/sync-regional-schedules.mjs';
 
 /*
  * What the regional ingestion reads out of each client's own notices and in-game board
@@ -311,4 +311,88 @@ test("a regional build dates an unlisted rerun from the medals, and the rerun's 
   const listed = build('en', true).events[massesRerun.name];
   assert.equal(listed.signal, undefined);
   assert.equal(listed.timingSource, 'https://example.test/excel/activity_table.json');
+});
+
+// The tables of 2026-12-17: the newest modules EN and JP show, the batch before them, and China's
+// own run of the same modules, whose showcase ended as Till the Lands Become an Orange opened there.
+const showcase = {
+  en: { equipDict: { uniequip_002_aphris: { uniEquipGetTime: 1797508800, uniEquipShowEnd: 1799679600 }, uniequip_003_blaze2: { uniEquipGetTime: 1797508800, uniEquipShowEnd: 1799679600 }, uniequip_002_old: { uniEquipGetTime: 1794841200, uniEquipShowEnd: 1797508800 }, uniequip_001_amiya: { uniEquipShowEnd: -1 } } },
+  jp: { equipDict: { uniequip_002_aphris: { uniEquipGetTime: 1797472800, uniEquipShowEnd: 1799650800 }, uniequip_003_blaze2: { uniEquipGetTime: 1797472800, uniEquipShowEnd: 1799650800 } } },
+};
+const china = {
+  uniequip: { equipDict: { uniequip_002_aphris: { uniEquipShowEnd: 1785538800 }, uniequip_003_blaze2: { uniEquipShowEnd: 1785538800 }, uniequip_002_old: { uniEquipShowEnd: 1783656000 } } },
+  activity: { basicInfo: {
+    act53side: { startTime: 1785538800, endTime: 1787342399, rewardEndTime: 1787947199 },
+    act60sign: { startTime: 1785538800, endTime: 1787342399, rewardEndTime: 1787342399 },
+    act21mini: { startTime: 1783656000, endTime: 1784231999, rewardEndTime: 1784491199 },
+  } },
+};
+const uniequipSource = medalSource.replace('medal_table', 'uniequip_table');
+const orange = { name: '[Side Story – Carnival] Till the Lands Become an Orange', activityId: 'act53side', cn: { dateRange: '2026/08/01–2026/08/22' },
+  global: { dateRange: '2027/01/17–2027/02/06', note: 'as the 2026 Summer Carnival event (estimated Global date, not officially confirmed)' } };
+const ask = (over = {}) => moduleShowcaseWindow({ server: 'en', modules: showcase.en, china, source: uniequipSource, activities: { act21mini: { startTime: 1797508800 } }, ...over });
+
+test("the next major event is dated from the newest modules' showcase and named by China's run of them", () => {
+  assert.deepEqual(ask(), { activityId: 'act53side', window: {
+    startAt: '2027-01-11T15:00:00.000Z', endAt: '2027-02-01T11:00:00.000Z', shopEndAt: '2027-02-08T11:00:00.000Z',
+    timingSource: uniequipSource, status: 'datamined', activityId: 'act53side', signal: 'module-showcase' } });
+  const { window: jp } = ask({ server: 'jp', modules: showcase.jp })!;
+  assert.deepEqual([jp.startAt, jp.endAt, jp.shopEndAt], ['2027-01-11T07:00:00.000Z', '2027-01-31T19:00:00.000Z', '2027-02-07T19:00:00.000Z'], "JP's own clock, not Global's shifted");
+});
+
+test('the showcase dates nothing it cannot pin to one coming event', () => {
+  assert.equal(ask({ china: null }), null, 'no China tables');
+  assert.equal(ask({ modules: undefined }), null, 'no module table');
+  const modules = (extra: object) => ({ ...china, uniequip: { equipDict: { ...china.uniequip.equipDict, ...extra } } });
+  assert.equal(ask({ china: modules({ uniequip_003_blaze2: { uniEquipShowEnd: 1783656000 } }) }), null, 'the batch is two batches in China');
+  assert.equal(ask({ china: modules({ uniequip_003_blaze2: undefined }) }), null, 'China lacks one of the modules');
+  const opened = (extra: object) => ({ ...china, activity: { basicInfo: { ...china.activity.basicInfo, ...extra } } });
+  assert.equal(ask({ china: opened({ act99mini: { ...china.activity.basicInfo.act53side } }) }), null, 'two events opened together');
+  assert.equal(ask({ china: opened({ act53side: { ...china.activity.basicInfo.act53side, startTime: 1785539400 } }) }), null, 'no event opened at that second: a sign-in is not one');
+  assert.equal(ask({ activities: {} }), null, 'China ran Bolívar Diagnosed first and this server has not: it may be next instead');
+  assert.equal(ask({ activities: { act21mini: { startTime: 1799679600 } } }), null, 'nor one this server lists as still to come');
+  assert.ok(ask({ activities: {}, china: opened({ act21mini: { ...china.activity.basicInfo.act21mini, startTime: 1753900000 } }) }), 'an event Global never ran stops nothing a year on');
+  assert.equal(ask({ modules: { equipDict: { uniequip_002_aphris: { uniEquipGetTime: 1799679600, uniEquipShowEnd: 1799679600 } } } }), null, 'modules never shown as new');
+});
+
+test('a showcase window replaces an estimate on the Global record and gives it back', () => {
+  const { window } = ask()!;
+  const filled = dataminedGlobal(orange.global, window);
+  assert.equal(filled.dateRange, '2027/01/11–2027/02/01');
+  assert.equal(filled.startAt, window.startAt);
+  assert.deepEqual(filled.priorEstimate, orange.global);
+  assert.equal(dataminedGlobal(filled, { ...window, timingSource: uniequipSource.replace('0123', '4567') }), null, 'a new pin alone: no rewrite');
+  assert.deepEqual(dataminedGlobal(filled, undefined), orange.global, 'the estimate comes back');
+  const announced = { dateRange: '2027/01/12–2027/02/02', startAt: '2027-01-12T15:00:00.000Z', endAt: '2027-02-02T11:00:00.000Z', timingSource: 'https://www.arknights.global/news/1', note: null };
+  assert.equal(dataminedGlobal(announced, window), null, 'never over an announcement');
+});
+
+test("a regional build dates the next event from the showcase, and the event's own activity outranks it", () => {
+  const filler = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`act${900 + i}x`, { name: `Filler ${i}`, startTime: 1700000000, endTime: 1700086399 }]));
+  const ran = { act21mini: { name: 'Bolívar Diagnosed', startTime: 1797472800, endTime: 1798109999 } };
+  const build = (server: 'en' | 'jp', { listed = {}, events = [orange] as object[], modules = showcase[server] as object } = {}) => {
+    const activity = { basicInfo: { ...filler, ...ran, ...listed } };
+    return buildRegionalSchedule({ server, english: { activity, item: { items: {} } }, china, events, banners: [], skins: [], stages: [], contents: {}, base: 'https://example.test/excel',
+      tables: { activity, medal: massesMedals, uniequip: modules,
+        gacha: { gachaPoolClient: Array.from({ length: 100 }, (_, i) => ({ gachaPoolId: `POOL_${i}`, openTime: 1700000000, endTime: 1700086399 })) },
+        zone: { weeklyAdditionInfo: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`weekly_${i}`, { daysOfWeek: [1] }])), zoneValidInfo: {} },
+        stage: { stages: Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`s_${i}`, { stageType: 'MAIN' }])) },
+        campaign: {}, climb_tower: {}, crisis_v2: {}, checkin: {}, skin: {}, sandbox_perm: {} } }).events;
+  };
+  assert.equal(build('en')[orange.name].signal, 'module-showcase');
+  assert.equal(build('en')[orange.name].timingSource, 'https://example.test/excel/uniequip_table.json');
+  assert.equal(build('jp')[orange.name].startAt, '2027-01-11T07:00:00.000Z', 'every server reads its own modules');
+  assert.equal(build('en', { listed: { act53side: { name: 'Till the Lands Become an Orange', startTime: 1799679600, endTime: 1801479599 } } })[orange.name].signal, undefined);
+  assert.deepEqual(build('en', { events: [{ ...orange, activityId: undefined }] }), {}, 'no id: never by name');
+  assert.deepEqual(build('en', { events: [orange, { ...orange, name: 'Copy' }] }), {}, 'two records share the id');
+});
+
+test("a run without China's tables keeps the date an earlier one named", () => {
+  const { window } = ask()!;
+  const next = { events: {} as Record<string, object> };
+  keepShowcaseWindow(next, { events: { [orange.name]: window, other: { ...window, signal: 'medal-expiry' } } });
+  assert.deepEqual(next.events, { [orange.name]: window });
+  const listed = { events: { [orange.name]: { startAt: 'the client row' } } };
+  keepShowcaseWindow(listed, { events: { [orange.name]: window } });
+  assert.deepEqual(listed.events[orange.name], { startAt: 'the client row' });
 });

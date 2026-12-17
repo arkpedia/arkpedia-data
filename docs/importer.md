@@ -119,6 +119,24 @@ and restores if the medals drop the window. The rerun's activity row, a notice o
 announcement replaces it. Checked against every rerun the EN, JP and KR clients list
 (28 of 29 openings exact, the 29th within the minute; every shop close; 96 hours in all 37).
 
+The next side story, vignette or main-theme event is dated the same way from the newest
+modules in `uniequip_table` (`moduleShowcaseWindow`), marked `signal: "module-showcase"`. A
+batch of modules is shown as new until that event opens (`uniEquipShowEnd`). The event's name
+comes from China: the same module ids' showcase there ended the second the event opened in
+China's `activity_table`, which gives its `activityId`. The client does not hold the close, so
+it is China's: the same number of days on the server's own calendar, at the same clock time,
+and the store as long after it. Nothing is dated when the modules disagree, China lacks one, no
+single event opened at that second, or China ran an earlier event (within a year) that this
+server has not: Global does not always keep China's order, and in 2025-08 such a batch ended
+with See You Soon here and When Elegies Are Ashes there. A run that cannot read China's tables
+keeps the date it had, and a showcase already over keeps its date until the client lists the
+event, since the mirror can lag the opening by hours. Replayed on every copy of
+the module table from 2025-08 to 2026-12, with the event list each held: eight events in each of
+EN, JP and KR, most of them 24 to 37 days ahead, every opening, close and store close exact and
+none wrong. Where a copy gave no date, the mirror had the new modules hours before the new
+event list, or the 2025-08 order was the reason.
+An activity row, a notice or an announcement replaces the date.
+
 JP's and KR's clients list an event only with the patch that opens it, days after the notice.
 Until then `regional-announcements.mjs` reads the notice itself, marking the window
 `signal: "notice"`. JP's news post prints the stages', store's and banner's intervals. KR's
