@@ -343,6 +343,23 @@ the official "Version Update Notes" that the bulletin index lists, and writes
   wording and add its line to `test-endfield-events.mjs`.
 - Version 1.0 had no update notes and is not listed.
 
+## Endfield gacha pools
+
+The `endfield-gacha` stage reads what each Chartered and RE-Factor banner and each weapon issue can
+give from the same EndfieldData commit as the roster, and writes `source/data/endfield-gacha.json`
+for the app's Endfield gacha simulator. Check it with `npm run endfield-gacha:refresh -- --dry-run`.
+
+- `headhunting` and `issue` hold the rates, guarantees and rewards of each kind of banner, under
+  the names the official notices use. `pools` has one entry per banner, its `up` the rate-up.
+- The tables weigh weapons (`upShare`, 25%) but not operators. The rate-up operator's half of the
+  6★ is in the app, with its source.
+- A banner is matched to its dates in `endfield-events.json` by kind, rate-up and `version`: an
+  Arsenal Issue can raise the same weapon in two versions with different others beside it.
+  RE-Factor pools have no `version`, one pool serves every run.
+- The stage fails, and the last good file stays, when rates do not add up to 100%, an ID is not
+  in the roster or the weapon catalogue, its rarity differs, or a pool is incomplete.
+- The beginner, Basic and one-time Special banners have other rules and are left out.
+
 ## Endfield operator previews
 
 The `endfield-tier-list` stage refreshes `operators[].details` in

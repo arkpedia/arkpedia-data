@@ -189,6 +189,9 @@ stage endfield-tier-list -- npm run endfield-tier-list:refresh
 # Its banners and events with their dates, from the official update notes the bulletin index lists
 # (data/endfield-events.json), named against the refreshed roster.
 stage endfield-events --needs endfield-news,endfield-tier-list -- npm run endfield-events:refresh
+# What each of its banners and weapon issues can give, with the game's odds and guarantees
+# (data/endfield-gacha.json), from the same game pin.
+stage endfield-gacha --needs endfield-tier-list -- npm run endfield-gacha:refresh
 # Use the refreshed roster and the same game pin for individual operator dossiers.
 stage endfield-operators --needs endfield-tier-list -- npm run endfield-operators:refresh
 # Each event's PVs and official videos (data/event-videos.json), from the official YouTube
