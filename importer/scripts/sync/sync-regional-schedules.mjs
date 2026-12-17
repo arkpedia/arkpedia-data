@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyAnnouncedENWindows, applyReviewedEventNotices } from './global-event-notices.mjs';
-import { pinnedRef } from '../content/pin-upstream.mjs';
+import { cnTableUrl, cnTables, pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 import { buildEventFarming } from './sync-event-farming.mjs';
 import { newsLines, newsSections, parseDuration, parseNoticeWindow } from '../build/official-news.mjs';
@@ -18,7 +18,9 @@ import { boardBannerItems, regionalPoolId, withBoardArt } from './regional-board
 import { serverDay, SERVER_TIME, serverInstant } from '../../lib/time/servers.mjs';
 
 export const OUTPUT = 'data/regional-schedules.json';
-const TABLES = ['activity', 'gacha', 'stage', 'zone', 'skin', 'campaign', 'climb_tower', 'crisis_v2', 'checkin', 'item', 'sandbox_perm', 'medal'];
+const TABLES = ['activity', 'gacha', 'stage', 'zone', 'skin', 'campaign', 'climb_tower', 'crisis_v2', 'checkin', 'item', 'sandbox_perm', 'medal', 'uniequip'];
+/** The China tables moduleShowcaseWindow names an event by. */
+const CHINA_TABLES = ['activity', 'uniequip'];
 const fold = text => String(text ?? '').normalize('NFKC').toLowerCase().replace(/\[[^\]]*\]|\brerun\b/gi, '').replace(/[^\p{L}\p{N}]/gu, '');
 const end = seconds => seconds + (seconds % 60 === 59 ? 1 : 0);
 const iso = seconds => new Date(seconds * 1000).toISOString();
@@ -228,7 +230,53 @@ export function rerunMedalWindow(event, medals, source) {
   return { startAt: iso(opening), endAt: iso(close), shopEndAt: iso(shopClose), timingSource: source, status: 'datamined', activityId: event.activityId, signal: 'medal-expiry' };
 }
 
-export function buildRegionalSchedule({ server, tables, english, events, banners, skins, stages, contents, rewards = [], notices = [], board = null, shopOverrides = [], onProblem, base }) {
+/** The windows read from a client before it lists the event: anything that lists or announces it replaces them. */
+export const DATAMINED_SIGNALS = ['medal-expiry', 'module-showcase'];
+
+/** How far back an event only China ran still counts as to come: one Global never runs must not end the dating for good. */
+const SKIPPED_DAYS = 365;
+
+/**
+ * The next major event's window, read from the newest modules weeks before the client lists the
+ * event. Each batch of modules is shown as new until the next side story, vignette or main-theme
+ * event opens (uniequip_table uniEquipShowEnd). That gives a time but no event. The same modules in
+ * China's table name it: their own showcase there ended the second that event opened in China
+ * (activity_table), so the join is module id -> China's opening -> activity id, never a name or a
+ * place in a list. The two showcases can span different events: in 2025-08 a batch ended here as See
+ * You Soon opened, where China had shown it on to the event after, When Elegies Are Ashes. So an
+ * event China opened earlier that this server has not run leaves the batch unnamed. The reverse,
+ * China's showcase ending an event sooner than this server's, is not caught. Replayed 2026-12-17
+ * on every copy of the tables since 2025-08 (docs/importer.md has the figures).
+ *
+ * The close is not in the client yet. It is China's: the same number of days on the server's own
+ * calendar, at the same clock time, and the store as long after it (all 25 such events since 2025
+ * in each of EN, JP and KR).
+ *
+ * { activityId, window }, or null when the batch's modules disagree, China lacks them, no single
+ * event opened there at that second, or an earlier one is still to come here. A showcase already over still answers: the mirror can carry the
+ * event's own tables hours after it opens, and the date must not fall back to the estimate meanwhile.
+ */
+export function moduleShowcaseWindow({ server, modules, activities, china, source }) {
+  // A batch that ends as it arrives was never shown as new: its end is no event's opening.
+  const rows = Object.entries(modules?.equipDict ?? {}).filter(([, row]) => Number.isSafeInteger(row.uniEquipShowEnd) && row.uniEquipShowEnd > row.uniEquipGetTime);
+  const opening = end(rows.reduce((latest, [, row]) => Math.max(latest, row.uniEquipShowEnd), 0));
+  const chinese = new Set(rows.filter(([, row]) => end(row.uniEquipShowEnd) === opening).map(([id]) => china?.uniequip?.equipDict?.[id]?.uniEquipShowEnd));
+  const [chinaOpening] = chinese;
+  if (chinese.size !== 1 || !(chinaOpening > 0)) return null;
+  const major = Object.entries(china.activity?.basicInfo ?? {}).filter(([id]) => /^act\d+(?:side|mini|mainss)$/.test(id));
+  const opened = major.filter(([, row]) => end(row.startTime) === end(chinaOpening));
+  if (opened.length !== 1) return null;
+  if (major.some(([id, row]) => row.startTime < chinaOpening && row.startTime > chinaOpening - SKIPPED_DAYS * 86400 && !(activities?.[id]?.startTime < opening))) return null;
+  const [[activityId, run]] = opened;
+  const local = (seconds, place) => seconds + SERVER_TIME[place].offset * 3600;
+  const midnight = seconds => seconds - seconds % 86400;
+  const close = midnight(local(opening, server)) + local(end(run.endTime), 'cn') - midnight(local(end(run.startTime), 'cn')) - SERVER_TIME[server].offset * 3600;
+  if (!(close > opening)) return null;
+  const store = end(run.rewardEndTime) - end(run.endTime);
+  return { activityId, window: { startAt: iso(opening), endAt: iso(close), ...(store > 0 ? { shopEndAt: iso(close + store) } : {}), timingSource: source, status: 'datamined', activityId, signal: 'module-showcase' } };
+}
+
+export function buildRegionalSchedule({ server, tables, english, china, events, banners, skins, stages, contents, rewards = [], notices = [], board = null, shopOverrides = [], onProblem, base }) {
   const source = table => `${base}/${table}_table.json`;
   if (Object.keys(tables.activity?.basicInfo ?? {}).length < 100 || (tables.gacha?.gachaPoolClient?.length ?? 0) < 100
     || Object.keys(tables.zone?.weeklyAdditionInfo ?? {}).length < 9 || Object.keys(tables.stage?.stages ?? {}).length < 1000) throw new Error(`Incomplete ${server} client tables`);
@@ -267,6 +315,10 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
     const record = rerunMedalWindow(event, tables.medal, source('medal'));
     if (record) eventWindows[event.name] = record;
   }
+  // The next major event, on the same terms (moduleShowcaseWindow).
+  const next = moduleShowcaseWindow({ server, modules: tables.uniequip, activities: tables.activity.basicInfo, china, source: source('uniequip') });
+  const upcoming = next ? events.filter(event => event.activityId === next.activityId) : [];
+  if (upcoming.length === 1 && !eventWindows[upcoming[0].name]) eventWindows[upcoming[0].name] = next.window;
   const pools = new Map(tables.gacha.gachaPoolClient.map(pool => [pool.gachaPoolId, pool]));
   const bannerWindows = Object.fromEntries(banners.flatMap(banner => {
     const id = regionalPoolId(banner.globalPoolId, server);
@@ -345,7 +397,8 @@ export function buildRegionalSchedule({ server, tables, english, events, banners
  */
 export async function addAnnouncedWindows(next, { server, notices, events, banners, board, fetcher, reader, now, onProblem, review = applyReviewedEventNotices }) {
   // A reviewed row lists its event as a client row does, so no notice is joined to it or past it.
-  const known = { events: { ...next.events }, banners: { ...next.banners } };
+  // A datamined window does not list it: the notice replaces that one.
+  const known = { events: Object.fromEntries(Object.entries(next.events).filter(([, window]) => !(window.status === 'datamined' && DATAMINED_SIGNALS.includes(window.signal)))), banners: { ...next.banners } };
   review(server, known.events, events, known.banners, banners);
   const found = await announcedWindows({ server, notices, windows: known, events, banners, board, fetcher, reader, now, onProblem });
   const windows = { events: { ...next.events, ...found.events }, banners: { ...next.banners, ...found.banners } };
@@ -409,30 +462,37 @@ export function keepMirroredArt(next, previous) {
   }
 }
 
+/** A run that could not read China's tables keeps the window an earlier one named. In place. */
+export function keepShowcaseWindow(next, previous) {
+  for (const [name, old] of Object.entries(previous?.events ?? {})) {
+    if (old.signal === 'module-showcase' && old.status === 'datamined' && !next.events[name]) next.events[name] = old;
+  }
+}
+
 const UNANNOUNCED = 'Global release unannounced';
 // The notes that mark a calendar date as a guess (lib/time/releaseTiming.ts reads the same words).
 const ESTIMATE = /estimat|predict|unannounced|withdrawn/i;
-const fromMedals = window => /\/medal_table\.json$/.test(window?.timingSource ?? '');
+const fromSignal = window => /\/(?:medal|uniequip)_table\.json$/.test(window?.timingSource ?? '');
 
 /**
- * The Global calendar record (data/events) for a rerun window read from the medals
- * (rerunMedalWindow), so every page that reads the record dates the rerun, not only Schedule.
- * It fills only a record with no Global date of its own, and it gives the record back its
- * unannounced state when the medals stop carrying the window and nothing else dates it. Once the
- * client lists the rerun, the event-windows stage copies its activity window over this one, and
+ * The Global calendar record (data/events) for a window read before the client lists the event
+ * (rerunMedalWindow, moduleShowcaseWindow), so every page that reads the record dates it, not only
+ * Schedule. It fills only a record with no Global date of its own, and it gives the record back its
+ * unannounced state when the client stops carrying the window and nothing else dates it. Once the
+ * client lists the event, the event-windows stage copies its activity window over this one, and
  * an announcement replaces both. Returns the new `global`, or null when nothing changes.
  */
 export function dataminedGlobal(global, time) {
   if (!global) return null;
-  // No `status` on the record: the medal table's client URL already reads as datamined
+  // No `status` on the record: the table's client URL already reads as datamined
   // (lib/time/releaseTiming.ts), and a status would outlive the window when another stage or an
   // announcement replaces it by spreading the record.
-  const ours = fromMedals(global);
-  // An announcement over the medal window keeps its fields (applyAnnouncedENWindows spreads it):
-  // only a window still datamined is the medals'.
-  if (time?.signal === 'medal-expiry' && time.status === 'datamined') {
-    // A date the calendars only estimated ("ESTIMATED Global date, ...") is no date: the medals
-    // replace it, and it is kept (priorEstimate) to come back if they drop the window.
+  const ours = fromSignal(global);
+  // An announcement over such a window keeps its fields (applyAnnouncedENWindows spreads it):
+  // only a window still datamined is the signal's.
+  if (DATAMINED_SIGNALS.includes(time?.signal) && time.status === 'datamined') {
+    // A date the calendars only estimated ("ESTIMATED Global date, ...") is no date: the signal
+    // replaces it, and it is kept (priorEstimate) to come back if the client drops the window.
     const estimate = !global.startAt && (!global.dateRange || ESTIMATE.test(global.note ?? ''));
     if (!ours && !estimate) return null;
     const dateRange = `${serverDay(Date.parse(time.startAt) / 1000, SERVER_TIME.en.offset)}–${serverDay(Date.parse(time.endAt) / 1000, SERVER_TIME.en.offset)}`;
@@ -475,6 +535,21 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     return { base, tables };
   };
   const english = (await load('en')).tables;
+  // China's tables only name the next major event. Without them it keeps the date it has.
+  let china = null;
+  try {
+    const { repository, ref } = cnTables();
+    china = Object.fromEntries(await Promise.all(CHINA_TABLES.map(async table => {
+      const file = path.join(root, '.cache/regional-tables', ref, 'cn', repository.split('/')[1], `${table}_table.json`);
+      if (fs.existsSync(file)) return [table, JSON.parse(fs.readFileSync(file, 'utf8'))];
+      const value = await json(cnTableUrl(`excel/${table}_table.json`), fetcher);
+      if (/^[a-f0-9]{40}$/.test(ref)) { fs.mkdirSync(path.dirname(file), { recursive: true });fs.writeFileSync(file, JSON.stringify(value)); }
+      return [table, value];
+    })));
+  } catch (error) {
+    console.warn(`China tables: ${error.message}`);
+    stage.add({ key: 'cn:tables', reason: 'The China tables that name the next major event could not be read; a date it already has is kept.', action: 'kept-previous' });
+  }
   const bulletins = readOfficialBulletins(root), boards = bulletins.regions;
   const boardsBefore = JSON.stringify(bulletins);
   let pictures = null;
@@ -493,10 +568,11 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
         console.warn(`${server} notices: ${error.message}`);
         stage.add({ key: `${server}:notices`, reason: 'Regional official notices could not be read; prior announcement overrides are retained.', action: 'kept-previous' });
       }
-      const next = buildRegionalSchedule({ server, tables, english, events, banners, skins, stages, contents, rewards, notices, board: server === 'en' ? null : boards[server], shopOverrides, base, onProblem: ({ post, section, reason }) => {
+      const next = buildRegionalSchedule({ server, tables, english, china, events, banners, skins, stages, contents, rewards, notices, board: server === 'en' ? null : boards[server], shopOverrides, base, onProblem: ({ post, section, reason }) => {
         if (Number.isFinite(post.publishTime) && post.publishTime < now - 60 * 86400000) return;
         stage.add({ key: `${server}:shop:${post.id ?? post.url}:${section}`, reason, action: 'kept-previous', sourceRef: post.url });
       } });
+      if (!china) keepShowcaseWindow(next, previous.servers?.[server]);
       if (server !== 'en') {
         const found = await addAnnouncedWindows(next, { server, notices, events, banners, board: boards[server] ?? {}, fetcher, reader, now,
           onProblem: problem => stage.add({ action: 'kept-previous', ...problem }) });
