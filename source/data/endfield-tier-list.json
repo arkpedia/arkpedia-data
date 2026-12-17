@@ -1766,6 +1766,55 @@
           }
         ]
       }
+    },
+    {
+      "id": "chr_0039_mimino",
+      "name": "Mimino",
+      "rarity": 5,
+      "image": "/endfield/operators/Mimino.webp",
+      "details": {
+        "profession": "Supporter",
+        "element": "Physical",
+        "stats": {
+          "level": 90,
+          "hp": 5495,
+          "atk": 294,
+          "strength": 171.79055333473647,
+          "agility": 91.85567010309278,
+          "intellect": 91.85567010309278,
+          "will": 112.47633073848121
+        },
+        "skills": [
+          {
+            "id": "chr_0039_mimino_NormalAttack",
+            "kind": "basic",
+            "level": 1,
+            "name": "CQB Tactics",
+            "description": "BASIC ATTACK:\nAn attack with up to 5 sequences that deals Physical DMG. As the controlled operator, Final Strike also deals 16 Stagger.\n\nDIVE ATTACK:\nBasic attack performed in mid-air becomes a dive attack that deals Physical DMG to nearby enemies.\n\nFINISHER:\nBasic attack performed near a Staggered enemy becomes a finisher attack that deals massive Physical DMG and recovers some SP."
+          },
+          {
+            "id": "chr_0039_mimino_NormalSkill",
+            "kind": "battle",
+            "level": 1,
+            "name": "Counter-Assault Tactic",
+            "description": "The battle skill has 2 different moves when cast consecutively. Battle Skill MOVE 1 is Zone Marking.\nMOVE 1 - Zone Marking: Costs 100 SP. Mimino throws a Portable Defender that temporarily sticks to the target. Casting this skill returns 50 SP and temporarily changes the battle skill to MOVE 2 - Zone Purging.\nWhen the Portable Defender sticks to a target, casting the combo skill Concentrating Fusillade can enhance and set off the Portable Defender. The enhanced Portable Defender then explodes after a 1.5s delay to create an Armed DEF-Zone and deals massive Physical DMG and applies 1 stack of Vulnerability on enemies in a large area of effect (AOE).\nMOVE 2 - Zone Purging: Costs 50 SP. Mimino detonates the Portable Defender to create a Temp DEF-Zone, and deals Physical DMG and applies 1 stack of Vulnerability on enemies in a small AOE.\nOperators entering a Temp DEF-Zone or Armed DEF-Zone gain Protection and Physical Amp.\nIf the Portable Defender fails to hit an enemy, it will detonate quickly to deal Physical DMG and apply 1 stack of Vulnerability on enemies in a small AOE, and create a Temp DEF-Zone."
+          },
+          {
+            "id": "chr_0039_mimino_ComboSkill",
+            "kind": "combo",
+            "level": 1,
+            "name": "Concentrating Fusillade",
+            "description": "COMBO TRIGGER: When applying Lift, Knock Down, Solidification, or Immobilization on an enemy with a Portable Defender sticking on them.\nMimino lays down a continuous barrage with her \"Peacekeeper\" Rotary Guns to deal Physical DMG, then enhances and shoots down the Portable Defender sticking to the enemy."
+          },
+          {
+            "id": "chr_0039_mimino_UltimateSkill",
+            "kind": "ultimate",
+            "level": 1,
+            "name": "Direct LoS Firing",
+            "description": "Mimino charges forward and applies Force Lift and temporary Physical Susceptibility to targets in front of her. She then lays down a continuous barrage with her \"Peacekeeper\" Rotary Guns to deal Physical DMG. The attribute of Will increases the effect of the said Physical Susceptibility."
+          }
+        ]
+      }
     }
   ],
   "bosses": [
@@ -2019,6 +2068,12 @@
       "name": "Kay",
       "operatorId": "chr_0040_sweetpie",
       "image": "/endfield/character-stories/Kay.webp"
+    },
+    {
+      "id": "story-mimino",
+      "name": "Mimino",
+      "operatorId": "chr_0039_mimino",
+      "image": "/endfield/character-stories/Mimino.webp"
     }
   ],
   "gamemodes": [
