@@ -59,10 +59,20 @@ function stamp(year, month, day, hour = 0, minute = 0, offset = 0) {
 
 /** Only the campaign's duration/rules field, not reward-claim or shipping dates. */
 export function campaignWindow(text, region) {
+  // The lottery rules are HTML embedded in a string, sometimes escaped twice.
+  // Read only period-labelled items, ignoring shipping and prize deadlines.
+  const period = /^(?:DURATION|EVENT (?:PERIOD|DURATION)|開催期間|イベント期間|이벤트 (?:시간|기간))\s*[:：]/i;
+  const durations = [];
+  for (const [, rules] of String(text).matchAll(/"game\.lottery\.rule"\s*:\s*"(.+?)(?<!\\)"/g)) {
+    for (const line of newsLines(rules)) {
+      const item = line.replace(/^\d+\.\s*/, '');
+      if (period.test(item)) durations.push(item);
+    }
+  }
   text = String(text).replaceAll('\\"', '"');
-  const durations = [...text.matchAll(/"duration"\s*:\s*\[\s*"([^"\n]+)"/g)].map(m => m[1]);
+  for (const [, duration] of text.matchAll(/"duration"\s*:\s*\[\s*"([^"\n]+)"/g)) durations.push(duration);
   // Static HTML campaigns may put their rules directly in the page.
-  durations.push(...newsLines(text).filter(line => /^(?:DURATION|EVENT (?:PERIOD|DURATION)|開催期間|イベント期間|이벤트 (?:시간|기간))\s*[:：]/i.test(line)));
+  durations.push(...newsLines(text).filter(line => period.test(line)));
   const windows = new Map();
   for (const duration of durations) {
     const statedZone = duration.match(/UTC\s*([+\-−])\s*(\d{1,2})/i);
@@ -117,9 +127,13 @@ export async function readCampaign(url, region, { fetcher = globalThis.fetch, so
   if (!name || name.length > 100) throw new Error('Campaign title is missing');
   const texts = [html];
   // Read first-party entry scripts as text. Ignore analytics, login SDKs and runtime vendors.
-  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m => new URL(decodeEntities(m[1]), url).href)
-    .filter(script => !script.includes('/websdk/') && (new URL(script).origin === new URL(url).origin || officialMedia(script)) && /\/(?:index|main|app)[^/]*\.js(?:\?|$)/i.test(script)).slice(0, 4);
-  for (const script of scripts) texts.push(await read(script, fetcher));
+  const origin = new URL(url).origin;
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)]
+    .map(m => new URL(decodeEntities(m[1]), url))
+    .filter(script => !script.pathname.includes('/websdk/') && (script.origin === origin || officialMedia(script))
+      && /\/(?:(?:index|main|app)[^/]*|rogue_\d+(?:\.[a-f0-9]+)?)\.js$/i.test(script.pathname))
+    .slice(0, 4);
+  for (const script of scripts) texts.push(await read(script.href, fetcher));
   let window;
   try { window = campaignWindow(texts.join('\n'), region); }
   catch (error) { error.verifiedCampaign = true; throw error; }
@@ -153,22 +167,40 @@ export async function discoverCampaigns({ fetcher = globalThis.fetch, now = defa
       } catch (error) { console.warn(error.message); report(`source:${region.id}:${kind.split('/')[0]}`, 'The official regional feed could not be read; previously verified campaigns stand.', url); }
     }
   }
-  // KR's own website directs announcements to this official cafe (event board 3).
+  // The Korean event board links campaigns even when titles never say "web".
+  // Bound both lists, deduplicate pinned notices and preserve board order for citations.
+  const articles = new Set();
+  const cafeError = (error, source) => {
+    console.warn(error.message);
+    report('source:kr:cafe', 'The official Korean event board could not be read completely; previously verified campaigns stand.', source);
+  };
   for (const route of ['menus/3/articles?page=1&pageSize=30', 'notices/menus/3']) {
     const source = `${BOARD}/${route}`;
     try {
       const body = await read(source, fetcher, true);
       if (!Array.isArray(body.result?.articleList)) throw new Error('Invalid Korean official board');
-      for (const entry of body.result.articleList) {
-        const post = entry.item;
-        if (post?.menuId !== 3 || !Number.isSafeInteger(post.articleId) || !Number.isFinite(post.writeDateTimestamp) || post.writeDateTimestamp < now - RECENT || !/웹|web/i.test(post.subject)) continue;
-        const url = `https://cafe.naver.com/f-e/cafes/29703924/articles/${post.articleId}`;
-        if ([...candidates.values()].some(candidate => candidate.sourceUrl === url)) continue;
-        const article = await read(`https://article.cafe.naver.com/gw/v4/cafes/29703924/articles/${post.articleId}`, fetcher, true);
-        if (article.result?.article?.menu?.id !== 3 || typeof article.result.article.contentHtml !== 'string') throw new Error('Invalid official Korean article');
-        add(article.result.article.contentHtml, REGIONS.find(region => region.id === 'kr'), url);
+      for (const entry of body.result.articleList.slice(0, 30)) {
+        const item = entry?.item;
+        if (item?.menuId === 3 && Number.isSafeInteger(item.articleId) && item.articleId > 0
+          && Number.isFinite(item.writeDateTimestamp) && item.writeDateTimestamp >= now - RECENT) articles.add(item.articleId);
       }
-    } catch (error) { console.warn(error.message); report('source:kr:cafe', 'The official Korean event board could not be read completely; previously verified campaigns stand.', source); }
+    } catch (error) { cafeError(error, source); }
+  }
+  const ids = [...articles];
+  const korea = REGIONS.find(region => region.id === 'kr');
+  for (let i = 0; i < ids.length; i += 4) {
+    const batch = ids.slice(i, i + 4);
+    const posts = await Promise.allSettled(batch.map(async id => {
+      const body = await read(`https://article.cafe.naver.com/gw/v4/cafes/29703924/articles/${id}`, fetcher, true);
+      const post = body.result?.article;
+      if (post?.menu?.id !== 3 || typeof post.contentHtml !== 'string') throw new Error('Invalid official Korean article');
+      return post.contentHtml;
+    }));
+    posts.forEach((post, index) => {
+      const url = `https://cafe.naver.com/f-e/cafes/29703924/articles/${batch[index]}`;
+      if (post.status === 'rejected') cafeError(post.reason, url);
+      else add(post.value, korea, url);
+    });
   }
   // A link announced in one region can reveal its localized siblings. No record is
   // published on naming alone: readCampaign requires that sibling's own URL and rules.
@@ -182,7 +214,7 @@ export async function discoverCampaigns({ fetcher = globalThis.fetch, now = defa
   return candidates;
 }
 
-export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = defaultNow().getTime(), seeds } = {}) {
+export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = defaultNow().getTime(), seeds, warn = console.warn } = {}) {
   // The record is the only source: what a previous run verified is what this run starts from.
   const fallback = seeds ?? [];
   const at = path.join(root, OUTPUT);
@@ -191,6 +223,12 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   const stage = beginStage(root, 'community-web-events', now);
   const report = (key, reason, sourceRef, action = 'kept-previous') => stage.add({ key, reason, sourceRef, action });
   const candidates = await discoverCampaigns({ fetcher, now, report });
+  const discovered = candidates.size;
+  if (!discovered) {
+    const warning = 'No web campaign candidates discovered in official feeds. Check regional announcements and discovery filters. Existing records are retained.';
+    warn(process.env.GITHUB_ACTIONS === 'true' ? `::warning title=Web event discovery empty::${warning}` : `Warning: ${warning}`);
+  }
+  let verified = 0;
   for (const event of events.values()) {
     // Closed campaigns are retained as history, but no longer polled forever.
     if (Date.parse(event.expiresAt) <= now) continue;
@@ -200,6 +238,7 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   for (const [url, { region, sourceUrl, announced }] of [...candidates].sort(([a], [b]) => a < b ? -1 : 1)) {
     try {
       const event = await readCampaign(url, region, { fetcher, sourceUrl });
+      verified++;
       events.set(url, event);
       if (!event.image) report(`art:${url}`, 'The official campaign artwork is unavailable; the verified event is published without art.', url, 'published-partial');
     }
@@ -219,6 +258,7 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(at, `${JSON.stringify(output, null, 2)}\n`);
   stage.commit();
+  console.log(`Web campaigns: ${discovered} candidates discovered, ${verified} verified this run, ${output.length} total records including history.`);
   return output;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) syncWebEvents(process.cwd()).then(events => console.log(`Web campaigns: ${events.length} verified records.`)).catch(error => { console.error(error); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) syncWebEvents(process.cwd()).catch(error => { console.error(error); process.exitCode = 1; });
