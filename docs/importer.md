@@ -127,14 +127,15 @@ China's `activity_table`, which gives its `activityId`. The client does not hold
 it is China's: the same number of days on the server's own calendar, at the same clock time,
 and the store as long after it. Nothing is dated when the modules disagree, China lacks one, no
 single event opened at that second, or China ran an earlier event (within a year) that this
-server has not: Global does not always keep China's order, and in 2025-08 such a batch ended
-with See You Soon here and When Elegies Are Ashes there. A run that cannot read China's tables
+server has not: in 2025-08 a batch ended here as See You Soon opened, where China had shown it
+on to the event after, When Elegies Are Ashes. The reverse, China's showcase ending an event
+sooner than this server's, is not caught; it has not happened in the copies replayed. A run that cannot read China's tables
 keeps the date it had, and a showcase already over keeps its date until the client lists the
 event, since the mirror can lag the opening by hours. Replayed on every copy of
 the module table from 2025-08 to 2026-12, with the event list each held: eight events in each of
-EN, JP and KR, most of them 24 to 37 days ahead, every opening, close and store close exact and
-none wrong. Where a copy gave no date, the mirror had the new modules hours before the new
-event list, or the 2025-08 order was the reason.
+EN, JP and KR, 18 to 37 days ahead, every opening, close and store close exact and none wrong.
+Three times the mirror had the new modules 2 to 25 hours before the new event list, and the date
+came with the list.
 An activity row, a notice or an announcement replaces the date.
 
 JP's and KR's clients list an event only with the patch that opens it, days after the notice.

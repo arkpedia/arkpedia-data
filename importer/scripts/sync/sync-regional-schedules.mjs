@@ -242,9 +242,10 @@ const SKIPPED_DAYS = 365;
  * event opens (uniequip_table uniEquipShowEnd). That gives a time but no event. The same modules in
  * China's table name it: their own showcase there ended the second that event opened in China
  * (activity_table), so the join is module id -> China's opening -> activity id, never a name or a
- * place in a list. Global does not always keep China's order: in 2025-08 the batch China ended with
- * When Elegies Are Ashes ended here with See You Soon, which China had already run. So an event
- * China opened earlier that this server has not run leaves the batch unnamed. Replayed 2026-12-17
+ * place in a list. The two showcases can span different events: in 2025-08 a batch ended here as See
+ * You Soon opened, where China had shown it on to the event after, When Elegies Are Ashes. So an
+ * event China opened earlier that this server has not run leaves the batch unnamed. The reverse,
+ * China's showcase ending an event sooner than this server's, is not caught. Replayed 2026-12-17
  * on every copy of the tables since 2025-08 (docs/importer.md has the figures).
  *
  * The close is not in the client yet. It is China's: the same number of days on the server's own
