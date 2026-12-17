@@ -51,17 +51,27 @@ export async function syncEndfieldOperators({
     const previous = before === null ? null : JSON.parse(before);
     let sourceRef = 'https://github.com/' + UPSTREAM_REPO + '/tree/' + ref + '/TableCfg';
     let profile;
+    let silent = false;
     try {
       profile = operatorFiles(op.id, tables);
       sourceRef = dialoguePage(op);
-      if (!pages.has(sourceRef)) {
-        const response = await fetcher(sourceRef, {
-          headers: { 'user-agent': 'Arkpedia/1.0 (https://arkpedia.org)' }, signal: AbortSignal.timeout(30_000),
-        });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        pages.set(sourceRef, await response.text());
+      try {
+        if (!pages.has(sourceRef)) {
+          const response = await fetcher(sourceRef, {
+            headers: { 'user-agent': 'Arkpedia/1.0 (https://arkpedia.org)' }, signal: AbortSignal.timeout(30_000),
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          pages.set(sourceRef, await response.text());
+        }
+        profile = attachDialogueAudio(profile, op, pages.get(sourceRef));
+      } catch (error) {
+        // The wiki adds a new operator's recordings some time after the patch. Their files, skill ranks,
+        // talents and written lines are the game's own, so they do not wait for it: the record goes
+        // out without audio and each run asks again. An operator who has recordings keeps them.
+        if (previous?.audioCredit) throw error;
+        log('Endfield operator ' + op.id + ', no recordings yet: ' + error.message);
+        silent = true;
       }
-      profile = attachDialogueAudio(profile, op, pages.get(sourceRef));
       assertComplete(profile, previous);
     } catch (error) {
       log('Endfield operator ' + op.id + ': ' + error.message);
@@ -74,6 +84,10 @@ export async function syncEndfieldOperators({
       stage.add(entry);
       continue;
     }
+    if (silent) stage.add({
+      key: 'operator-audio:' + op.id, sourceRef, action: 'omitted-new',
+      reason: 'the dialogue page has no matching recordings yet; the written lines are kept',
+    });
     const contents = JSON.stringify(profile, null, 2) + '\n';
     clips += profile.lines.reduce((count, line) => count + Object.keys(line.audio ?? {}).length, 0);
     if (before === contents) continue;

@@ -77,6 +77,23 @@ Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a ste
 its changes put back and costs only its own records. `run-imports.sh` and
 `scripts/sync/refresh-stage-data.sh` list the steps.
 
+## Community web events
+
+From `importer/`, run `node scripts/sync/sync-community-web-events.mjs` to refresh
+`source/data/community-web-events.json`. The `community-web-events` stage scans
+official Global, JP and KR feeds and the Korean café event board. It checks the
+links in up to 30 recent posts and 30 pinned notices regardless of title, reading
+each post once. A link on one server suggests matching subdomains on the others.
+Each site must supply its own canonical URL and event period.
+The importer reads approved scripts as text, including numbered lottery rules
+in `rogue_6.*.js`. Reward and shipping deadlines do not set the event window.
+
+A local warning or GitHub Actions annotation flags zero candidates before active
+records are rechecked. Check the official announcements and the discovery filters
+even if the stage passed. The log separates candidates, successful verifications
+and total stored records. The total includes closed events and reviewed social
+posts. Missing or ambiguous campaign rules still go to quarantine.
+
 ## Official pack artwork
 
 The `pack-art` import reads pictures only from official pack sections in the cached
@@ -473,6 +490,10 @@ supply 210 files and 2,860 profile voice lines for 36 playable IDs.
   distinct M/F sources. The female defeat line has a transcription difference
   on that page. All four recorded durations were checked against the matching
   `AudioDialog` entry. No client files or wiki HTML are published here.
+- A new operator's dialogue page can exist without recordings. Their record then goes out
+  with every game field and written line but no audio and no `audioCredit`, listed in the
+  quarantine as `operator-audio:<charId>`. Each run asks again. Once an operator has
+  recordings, a page without them keeps the previous record.
 - At initial import the wiki supplied 11,433 links. Pogranichnik's Combo
   Casting 3 has no listed clips. Snowshine's Operation Prep 2 and Purrchena's
   Finisher 2 lack Japanese, and Fluorite's Greeting 1 lacks Korean. All seven
