@@ -55,7 +55,8 @@ function fixture() {
     posts: [post('3', '[Third Wind] Chartered Headhunting', '2026-11-24'), post('2', '[New] Version Update Notes', '2026-11-25'),
       post('1', '[Old] Version Update Notes', '2026-10-15')],
     articles: new Map([
-      ['1', notes('Old', n => `Oct. ${14 + n}, 2026`, () => [...banner(1, 'First Wind', 'Si', 'After [Old] version update – Nov. 5, 2026 at 11:59 (server time)', ['Typhoeus', 'Liino']),
+      ['1', notes('Old', n => `Oct. ${14 + n}, 2026`, () => [...banner(5, 'Day One', 'Liino', 'Oct. 13, 2026 at 12:00 (server time) – Oct. 14, 2026 at 11:59 (server time)', ['Mr. Arcane', 'Camille']),
+        ...banner(6, 'Day Two', 'Typhoeus', 'Oct. 14, 2026 at 12:00 (server time) – Oct. 15, 2026 at 11:59 (server time)', ['Liino', 'Mr. Arcane']), ...banner(1, 'First Wind', 'Si', 'After [Old] version update – Nov. 5, 2026 at 11:59 (server time)', ['Typhoeus', 'Liino']),
         '2. [Jade Issue] Arsenal Issue Open', '· Availability: Opens after [Old] version update; ends after 3 [Chartered Headhunting] banners (starting from [First Wind])',
         '· Issue Details: [Jade Issue] features the Rate-UP 6★ weapon [Jade Vessel (Greatsword)].',
         ...banner(3, 'Second Wind', 'Argent Flow', 'Nov. 5, 2026 at 12:00 (server time) – Before version update and maintenance', ['Si', 'Typhoeus']), ...events.slice(0, 15)])],
@@ -80,6 +81,7 @@ test('a calendar follows the chain of versions and banners, and leaves open what
   assert.deepEqual(find(now, 'Third Wind').operators, [{ name: 'Kay', id: 'kay' }]);
   assert.deepEqual(find(now, 'Third Wind').earlier, [{ name: 'Argent Flow' }, { name: 'Si', id: 'si' }], 'the last two rate-ups, without the permanent operators');
   assert.deepEqual(find(old, 'First Wind').earlier.map(({ name }) => name), ['Typhoeus', 'Liino'], 'rate-ups from before the first notes too');
+  assert.deepEqual(find(old, 'Day Two').earlier.map(({ name }) => name), ['Liino', 'Mr. Arcane'], 'a full stop inside a name');
   assert.equal(find(now, 'Combat Drills').earlier, undefined);
   assert.equal(find(now, 'Third Wind').cover, 'cover-3');
   assert.deepEqual(find(old, 'Jade Issue').end, both('2026-12-23T03:59:00Z', '2026-12-23T16:59:00Z'), 'the third banner from First Wind is Third Wind');
@@ -114,12 +116,14 @@ test('one unreadable time is left out with a warning; several stop the stage', (
 });
 
 test('a banner whose operator list is missing or reads wrong has no earlier rate-ups, and says so', () => {
-  for (const list of ['', ' 6★ operators that may appear include: Kay / A / B / C / Ember / Lifeng / Last Rite.']) {
+  for (const list of ['', ' 6★ operators that may appear include: Kay, Argent Flow, Si, Ember, Lifeng, Last Rite.', ' 6★ operators that may appear include: Kay / Si / Ember / Lifeng / Last Rite.', ' 6★ operators that may appear include: Kay / A / B / C / Ember / Lifeng / Last Rite.']) {
     const input = fixture(), warnings = [];
     const lines = input.articles.get('2'), at = lines.findIndex(line => line.includes('operator [Kay]'));
     lines[at] = lines[at].replace(/ 6★ operators that may.*/, list);
-    const { versions: [now] } = buildCalendar({ ...input, warn: text => warnings.push(text) });
+    const { versions: [now, old] } = buildCalendar({ ...input, warn: text => warnings.push(text) });
     assert.equal(now.entries.find(entry => entry.name === 'Third Wind').earlier, undefined);
+    // One bad line costs only its own banner.
+    assert.deepEqual(old.entries.find(entry => entry.name === 'Second Wind').earlier.map(({ name }) => name), ['Si', 'Typhoeus']);
     assert.ok(warnings.some(text => text.includes('earlier rate-up')));
   }
 });

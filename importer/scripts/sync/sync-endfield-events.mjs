@@ -181,11 +181,13 @@ function rateUp(text, what) {
 }
 
 /** "6★ operators that may appear in this banner include: Kay / Argent Flow / Si / Ember / …": everyone a banner can give. */
-const pool = text => text.match(/6★ operators that may appear.*? include: ([^.]+)\./)?.[1].split(' / ').map(name => name.trim()) ?? [];
+const pool = text => text.match(/6★ operators that may appear.*? include: (.+)/)?.[1].split(' / ')
+  // The sentence ends after the last name; a full stop inside an earlier one is part of it.
+  .map((name, i, all) => (i === all.length - 1 ? name.replace(/\.(\s.*)?$/, '') : name).trim()) ?? [];
 
 /**
  * A Chartered banner's rate-up operator stays in the next two, at the base odds. The notes list them
- * after the new one and before the permanent operators, who are in every Chartered banner.
+ * after the new one and before the permanent operators. A rate-up is in three banners, so a name in more than three is permanent.
  */
 function earlierRateUps(listed, featured, permanent) {
   const rest = listed.filter(name => !featured.includes(name));
@@ -249,8 +251,7 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
   const chartered = versions.flatMap(version => version.items.filter(item => item.kind === 'Chartered Headhunting')
     .map(item => ({ item, version }))).sort((a, b) => a.item.windows[0].start.asia.localeCompare(b.item.windows[0].start.asia));
   const pools = chartered.map(({ item }) => pool(item.text.join('\n'))).filter(names => names.length);
-  const raised = new Set(chartered.flatMap(({ item }) => rateUp(item.text.join('\n'), 'operator')));
-  const permanent = new Set((pools[0] ?? []).filter(name => !raised.has(name) && pools.every(names => names.includes(name))));
+  const permanent = new Set(pools.flat().filter(name => pools.filter(names => names.includes(name)).length > 3));
   const bannerEnd = ({ item, version }) => item.windows[0].end ?? (version.end && same(version.end));
   const notices = posts.filter(post => /Headhunting|Issue\]|Event Details/.test(post.title) && !NOTES.test(post.title));
   const output = versions.map(version => {
@@ -291,8 +292,8 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
           entry.operators = featured.map(named);
           if (item.kind === 'Chartered Headhunting') {
             const earlier = earlierRateUps(pool(text), featured, permanent);
-            // Three banners each: more than two here, or none, is a list this stage misread.
-            if (earlier.length > 0 && earlier.length < 3) entry.earlier = earlier.map(named);
+            // Always the last two: any other number is a list this stage misread.
+            if (earlier.length === 2) entry.earlier = earlier.map(named);
             else warn(`::warning::Endfield ${version.version}: no earlier rate-up operators read for ${item.name}`);
           }
         }

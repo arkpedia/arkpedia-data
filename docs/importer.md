@@ -334,7 +334,8 @@ the official "Version Update Notes" that the bulletin index lists, and writes
   names. While one of them is unannounced, `end` is null and `bannersLeft` says how many.
 - A Chartered banner's rate-up operator stays in the next two Chartered banners. `earlier`
   holds those still in a banner: the names its notes list after its own rate-up (`operators`)
-  and before the permanent operators, who are in every Chartered banner.
+  and before the permanent operators (a name in more than three banners). Other than two is
+  a misread list: that banner gets no `earlier`, and the run warns.
 - An event with no stated end keeps `end: null`. Nothing is guessed.
 - A line whose time cannot be read is left out with a workflow warning. The stage fails, and
   the last good file stays, when a version has no banner, when more than one time in five
