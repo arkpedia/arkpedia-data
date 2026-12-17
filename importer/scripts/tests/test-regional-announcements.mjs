@@ -158,6 +158,18 @@ test('a notice about a listed event or banner never joins another that shares it
   assert.deepEqual(Object.keys(next.banners), [CHAOS]);
 });
 
+test('a notice replaces a datamined window, which stays until one does', async () => {
+  for (const signal of ['module-showcase', 'medal-expiry']) {
+    const datamined = { startAt: OPEN, endAt: CLOSE, shopEndAt: SHOP, timingSource: 'https://example.test/jp/table.json', status: 'datamined', activityId: 'act21mini', signal };
+    const next = { events: { [BOLIVAR]: datamined }, banners: {} };
+    await addAnnouncedWindows(next, { server: 'jp', notices: [], events: events(), banners: banners(), board: jpBoard(), now: NOW, ...world(), review() {} });
+    assert.equal(next.events[BOLIVAR].signal, signal);
+    await addAnnouncedWindows(next, { server: 'jp', notices: [jpEvent], events: events(), banners: banners(), board: jpBoard(), now: NOW, ...world(), review() {} });
+    const { status, timingSource, localName, startAt } = next.events[BOLIVAR];
+    assert.deepEqual([status, timingSource, localName, startAt], ['announced', jpEvent.url, '密林の腫瘍', OPEN]);
+  }
+});
+
 test("a reviewed event row carries its record's game id, which pages match to Global's row", () => {
   const windows = {};
   applyReviewedEventNotices('jp', windows, events());
