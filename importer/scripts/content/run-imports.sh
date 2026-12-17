@@ -186,6 +186,9 @@ stage endfield-news -- npm run endfield-news:refresh
 # Arknights: Endfield's tier-list entities, from pinned EndfieldData tables and the Endfield wiki
 # (data/endfield-tier-list.json, scripts/sync/sync-endfield-tier-list.mjs).
 stage endfield-tier-list -- npm run endfield-tier-list:refresh
+# Its banners and events with their dates, from the official update notes the bulletin index lists
+# (data/endfield-events.json), named against the refreshed roster.
+stage endfield-events --needs endfield-news,endfield-tier-list -- npm run endfield-events:refresh
 # Use the refreshed roster and the same game pin for individual operator dossiers.
 stage endfield-operators --needs endfield-tier-list -- npm run endfield-operators:refresh
 # Each event's PVs and official videos (data/event-videos.json), from the official YouTube

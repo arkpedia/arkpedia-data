@@ -26,6 +26,9 @@
  * watcher (arkpedia/arkpedia scripts/content/editorial-watch.mjs) compiles a marked import as soon
  * as it sees it, rather than at its nightly run. Moved here from the application with the import
  * (data split phase 4), so no token crosses between the repositories.
+ * A new post on Arknights: Endfield's official English news starts a run of that game's two notice
+ * stages only (ENDFIELD_STAGES), when no full import is due: the site's Endfield news, banners and
+ * event calendar come from them. It keeps its own last dispatch, so it never holds back a patch.
  * Its last dispatch (when, and for which versions) is the state file STATE, kept between runs
  * in the Actions cache by the workflow. Every run logs why it did or did not dispatch.
  *
@@ -113,10 +116,37 @@ export async function unpublishedNews(fetcher, api, dataBranch, now) {
     && !cached.has(`${row.id}.json`)).map(row => row.id))].sort((a, b) => a - b);
 }
 
+export const ENDFIELD_STAGES = 'endfield-news,endfield-events';
+const ENDFIELD_FEED = 'https://web-news.gryphline.com/api/bulletin?lang=en-us&code=arknights_endfield_official&page=1&pageSize=20';
+
+/** The posts on the first page of Endfield's official news that the published index does not list. */
+export async function unpublishedEndfieldNews(fetcher, api, dataBranch) {
+  const response = await fetcher(ENDFIELD_FEED, { signal: AbortSignal.timeout(30_000), redirect: 'error', headers: { 'user-agent': OFFICIAL_USER_AGENT } });
+  if (!response.ok) throw new Error(`Endfield news HTTP ${response.status}`);
+  const { code, data } = await response.json();
+  if (code !== 0 || !Array.isArray(data?.list) || !data.list.length) throw new Error('Unreadable Endfield news list');
+  const file = api(`repos/${DATA}/contents/source/data/endfield-news.json?ref=${encodeURIComponent(dataBranch)}`);
+  const { posts } = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+  if (!posts?.length) throw new Error('Published Endfield news baseline unavailable');
+  const published = new Set(posts.map(post => post.id));
+  return data.list.map(post => String(post.cid)).filter(id => !published.has(id)).sort();
+}
+
+/** Whether new Endfield posts start their two stages: at most hourly, and once a day for the same posts. */
+export function endfieldPlan({ news, busy, last, now }) {
+  if (!news.length) return { dispatch: false, reason: 'No new Endfield post.' };
+  const names = `Endfield news ${news.join(', ')}`;
+  if (busy) return { dispatch: false, reason: `${names}: an import is already queued or running.` };
+  const hours = (now.getTime() - Date.parse(last?.at ?? '')) / HOUR;
+  if (hours < 1) return { dispatch: false, reason: `${names}: the last one was started ${hours.toFixed(1)} h ago.` };
+  if (hours < RETRY_HOURS && news.every(id => last.news?.includes(id))) return { dispatch: false, reason: `${names}: already started ${hours.toFixed(1)} h ago and still unpublished; see that run.` };
+  return { dispatch: true, reason: `New ${names}. Starting its stages.` };
+}
+
 export function readState(file) {
   try {
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return state && typeof state.at === 'string' ? state : null;
+    return state && (typeof state.at === 'string' || state.endfield) ? state : null;
   } catch {
     return null;
   }
@@ -183,16 +213,31 @@ export async function run({ dryRun = false, dataBranch = 'main', branch = 'main'
   let news = [];
   try { news = await unpublishedNews(fetcher, api, dataBranch, now); }
   catch (error) { console.warn(`Official news discovery: ${error.message}; client checks still apply.`); }
-  const plan = dispatchPlan({ live, mirrors, published, busy: isBusy(runs), last: readState(state), news, now });
+  let endfieldNews = [];
+  try { endfieldNews = await unpublishedEndfieldNews(fetcher, api, dataBranch); }
+  catch (error) { console.warn(`Endfield news discovery: ${error.message}; the other checks still apply.`); }
+  const busy = isBusy(runs), last = readState(state);
+  const plan = dispatchPlan({ live, mirrors, published, busy, last, news, now });
   for (const entry of plan.regions) console.log(`${entry.region}: ${entry.status} (${entry.detail})`);
   console.log(`${plan.dispatch ? (dryRun ? 'Would dispatch' : 'Dispatching') : 'Not dispatching'}: ${plan.reason}`);
-  if (plan.dispatch && !dryRun) {
-    start(['workflow', 'run', 'import.yml', '--repo', DATA, '--ref', branch, '-f', 'reason=patch']);
+  const save = next => {
     fs.mkdirSync(path.dirname(state), { recursive: true });
-    fs.writeFileSync(state, `${JSON.stringify({ at: now.toISOString(), versions: plan.versions, news: plan.news }, null, 1)}\n`);
+    fs.writeFileSync(state, `${JSON.stringify(next, null, 1)}\n`);
+  };
+  if (plan.dispatch) {
+    if (dryRun) return plan;
+    start(['workflow', 'run', 'import.yml', '--repo', DATA, '--ref', branch, '-f', 'reason=patch']);
+    save({ at: now.toISOString(), versions: plan.versions, news: plan.news, ...(last?.endfield && { endfield: last.endfield }) });
     return { ...plan, started: true };
   }
-  return plan;
+  // A full import reads Endfield's notices too, so its own run starts only when none is due.
+  const endfield = endfieldPlan({ news: endfieldNews, busy, last: last?.endfield, now });
+  console.log(`Endfield: ${endfield.dispatch && dryRun ? 'would start. ' : ''}${endfield.reason}`);
+  const result = { ...plan, reason: `${plan.reason} ${endfield.reason}`, endfield };
+  if (!endfield.dispatch || dryRun) return result;
+  start(['workflow', 'run', 'import.yml', '--repo', DATA, '--ref', branch, '-f', 'reason=patch', '-f', `stages=${ENDFIELD_STAGES}`]);
+  save({ ...last, endfield: { at: now.toISOString(), news: endfieldNews } });
+  return { ...result, started: true };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

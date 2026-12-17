@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 // @ts-expect-error Node publication scripts are plain JavaScript.
-import { dispatchPlan, MIN_HOURS_BETWEEN, RETRY_HOURS, run } from '../content/client-version-dispatch.mjs';
+import { dispatchPlan, ENDFIELD_STAGES, MIN_HOURS_BETWEEN, RETRY_HOURS, run } from '../content/client-version-dispatch.mjs';
 
 const CONFIGS: Record<string, string> = {
   en: 'https://ak-conf.arknights.global/config/prod/official/network_config',
@@ -174,4 +174,35 @@ test('the workflow starts a real import only from main, on its schedule or when 
   assert.equal(evaluate('main', 'push'), true, 'a push to the dispatcher only tries it');
   assert.equal(evaluate('dev', 'push'), true);
   assert.equal(evaluate('dev', 'workflow_dispatch', false), true, 'off main, always a dry run');
+});
+
+test('a new Endfield post starts its two stages alone, never in place of a patch import or for the same post twice', async () => {
+  const versions = ALL('v1'), files = { 'endfield-news.json': { posts: [{ id: '0740' }] } };
+  const go = async ({ live = versions, runs = [] as any[], state = null as any, list = ['5290', '0740'], now = NOW, dryRun = false }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-dispatch-')), file = path.join(dir, 'state.json');
+    if (state) fs.writeFileSync(file, JSON.stringify(state));
+    const started: string[][] = [], base = server({ live }), api = github({ published: publishedAt(versions), runs });
+    const { log, warn } = console;
+    console.log = console.warn = () => {};
+    try {
+      await run({ dryRun, state: file, now, head: async (repository: string) => HEADS[repository], start: (args: string[]) => started.push(args),
+        fetcher: async (url: string, init?: any) => url.includes('arknights_endfield_official')
+          ? { ok: true, status: 200, json: async () => ({ code: 0, data: { list: list.map(cid => ({ cid })) } }) } : base(url, init),
+        api: (route: string) => route.includes('endfield-news.json')
+          ? { content: Buffer.from(JSON.stringify(files['endfield-news.json'])).toString('base64') } : api(route) });
+      return { started, saved: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null };
+    } finally { Object.assign(console, { log, warn }); fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  const patched = { at: hoursAgo(2), versions, news: [] };
+  const first = await go({ state: patched });
+  assert.deepEqual(first.started, [['workflow', 'run', 'import.yml', '--repo', 'arkpedia/arkpedia-data', '--ref', 'main', '-f', 'reason=patch', '-f', `stages=${ENDFIELD_STAGES}`]]);
+  assert.deepEqual(first.saved, { ...patched, endfield: { at: NOW.toISOString(), news: ['5290'] } }, 'the patch dispatch is remembered as it was');
+  assert.equal((await go({ list: ['0740'] })).started.length, 0);
+  assert.equal((await go({ dryRun: true })).started.length, 0);
+  assert.equal((await go({ runs: [{ status: 'in_progress' }] })).started.length, 0);
+  assert.equal((await go({ state: { endfield: { at: hoursAgo(3), news: ['5290'] } } })).started.length, 0);
+  assert.equal((await go({ state: { endfield: { at: hoursAgo(3), news: ['5289'] } } })).started.length, 1);
+  const patch = await go({ live: { ...versions, jp: V('jp', 'v2') }, state: { endfield: { at: hoursAgo(0.5), news: ['5290'] } } });
+  assert.deepEqual(patch.started.map(args => args.length), [9], 'a patch imports everything at once, whatever Endfield started');
+  assert.ok(patch.saved.endfield && patch.saved.at);
 });
