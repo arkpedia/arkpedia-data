@@ -119,6 +119,36 @@ test('pinned file, voice and skill joins round-trip and survive a damaged or una
   assert.equal(JSON.parse(fs.readFileSync(file)).files[0].text, 'New file text');
 });
 
+test('a new operator without recordings keeps every game record, and gets the audio once the wiki has it', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-dialogue-'));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  fs.mkdirSync(path.join(root, 'data'));
+  fs.writeFileSync(path.join(root, FILE), JSON.stringify({ operators: [op] }));
+  const file = path.join(root, DIRECTORY, op.id + '.json');
+  const tables = fixture();
+  let html = '';
+  const run = () => syncEndfieldOperators({
+    root, env: { ARKPEDIA_PIN_RMXLINUX_ENDFIELDDATA: 'c'.repeat(40) }, log: () => {},
+    fetcher: async url => url.startsWith('https://endfield.wiki.gg/') ? new Response(html, { status: html ? 200 : 404 })
+      : new Response(JSON.stringify(tables[url.split('/').pop().slice(0, -5)]).replace('"SIGNED_TEXT"', '-6121007227902503402')),
+  });
+  for (const none of ['', '<table><tr><td><div>Operation prep 1</div><div>Let’s go!</div></td><td></td></tr></table>']) {
+    html = none;
+    assert.deepEqual((await run()).skipped, []);
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(record.lines[0].text, "Let's go!");
+    assert.ok(!record.lines[0].audio && !record.audioCredit);
+    assert.equal(record.skillRanks.chr_test_combo.length, 2);
+    assert.deepEqual(readQuarantine(root).entries.map(entry => [entry.key, entry.action]), [['operator-audio:chr_test', 'omitted-new']]);
+  }
+  tables.I18nTextTable_EN.file = 'New file text';
+  assert.deepEqual((await run()).updated, [op.id], 'the game records still refresh while the audio is awaited');
+  html = wikiRow();
+  assert.deepEqual(await run(), { updated: [op.id], skipped: [], clips: 1 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).audioCredit, { source: dialoguePage(op) });
+  assert.deepEqual(readQuarantine(root).entries, []);
+});
+
 test('only unique same-operator dialogue rows with matching text and real source URLs can produce audio', () => {
   const profile = { lines: [{ id: voiceId, title: 'Operation Prep 1', text: "Let's go!" }] };
   for (const bad of [

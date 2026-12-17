@@ -490,6 +490,10 @@ supply 210 files and 2,860 profile voice lines for 36 playable IDs.
   distinct M/F sources. The female defeat line has a transcription difference
   on that page. All four recorded durations were checked against the matching
   `AudioDialog` entry. No client files or wiki HTML are published here.
+- A new operator's dialogue page can exist without recordings. Their record then goes out
+  with every game field and written line but no audio and no `audioCredit`, listed in the
+  quarantine as `operator-audio:<charId>`. Each run asks again. Once an operator has
+  recordings, a page without them keeps the previous record.
 - At initial import the wiki supplied 11,433 links. Pogranichnik's Combo
   Casting 3 has no listed clips. Snowshine's Operation Prep 2 and Purrchena's
   Finisher 2 lack Japanese, and Fluorite's Greeting 1 lacks Korean. All seven
