@@ -180,6 +180,21 @@ function rateUp(text, what) {
   return pool ? pool[1].split(' / ').map(name => name.trim()) : [];
 }
 
+/** "6★ operators that may appear in this banner include: Kay / Argent Flow / Si / Ember / …": everyone a banner can give. */
+const pool = text => text.match(/6★ operators that may appear.*? include: (.+)/)?.[1].split(' / ')
+  // The sentence ends after the last name; a full stop inside an earlier one is part of it.
+  .map((name, i, all) => (i === all.length - 1 ? name.replace(/\.(\s.*)?$/, '') : name).trim()) ?? [];
+
+/**
+ * A Chartered banner's rate-up operator stays in the next two, at the base odds. The notes list them
+ * after the new one and before the permanent operators. A rate-up is in three banners, so a name in more than three is permanent.
+ */
+function earlierRateUps(listed, featured, permanent) {
+  const rest = listed.filter(name => !featured.includes(name));
+  const end = rest.findIndex(name => permanent.has(name));
+  return end < 0 ? [] : rest.slice(0, end);
+}
+
 /** Per server windows, paired by their order, as single windows with both instants. */
 function paired(windows) {
   const asia = windows.filter(window => window.server === 'asia'), americas = windows.filter(window => window.server === 'americas');
@@ -235,6 +250,8 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
 
   const chartered = versions.flatMap(version => version.items.filter(item => item.kind === 'Chartered Headhunting')
     .map(item => ({ item, version }))).sort((a, b) => a.item.windows[0].start.asia.localeCompare(b.item.windows[0].start.asia));
+  const pools = chartered.map(({ item }) => pool(item.text.join('\n'))).filter(names => names.length);
+  const permanent = new Set(pools.flat().filter(name => pools.filter(names => names.includes(name)).length > 3));
   const bannerEnd = ({ item, version }) => item.windows[0].end ?? (version.end && same(version.end));
   const notices = posts.filter(post => /Headhunting|Issue\]|Event Details/.test(post.title) && !NOTES.test(post.title));
   const output = versions.map(version => {
@@ -271,7 +288,14 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
         if (item.group === 'headhunting') {
           const featured = rateUp(text, 'operator');
           if (!featured.length) warn(`::warning::Endfield ${version.version}: no rate-up operator found for ${item.name}`);
-          entry.operators = featured.map(name => ({ name, ...(idOf.has(name) && { id: idOf.get(name) }) }));
+          const named = name => ({ name, ...(idOf.has(name) && { id: idOf.get(name) }) });
+          entry.operators = featured.map(named);
+          if (item.kind === 'Chartered Headhunting') {
+            const earlier = earlierRateUps(pool(text), featured, permanent);
+            // Always the last two: any other number is a list this stage misread.
+            if (earlier.length === 2) entry.earlier = earlier.map(named);
+            else warn(`::warning::Endfield ${version.version}: no earlier rate-up operators read for ${item.name}`);
+          }
         }
         if (item.group === 'issue') {
           const featured = rateUp(text, 'weapon').map(name => name.replace(/ \([^)]+\)$/, ''));
@@ -281,7 +305,7 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
         entries.push(entry);
         if (item.group === 'headhunting' && /\[Combat Drills\] will also/.test(text)) {
           entries.push({ ...entry, id: `${version.version.replace('.', '-')}-combat-drills-${slug(entry.operators[0]?.name ?? item.name)}`, group: 'event',
-            kind: 'Operator Trial Event', name: 'Combat Drills', part: entry.operators[0]?.name, cover: undefined, notice: undefined });
+            kind: 'Operator Trial Event', name: 'Combat Drills', part: entry.operators[0]?.name, cover: undefined, notice: undefined, earlier: undefined });
         }
       }
     }
