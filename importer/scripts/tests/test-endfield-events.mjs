@@ -128,11 +128,11 @@ test('a banner whose operator list is missing or reads wrong has no earlier rate
   }
 });
 
-test('a failed article or a lost version keeps the last good file', async t => {
+function localFeed(t, input) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-endfield-events-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'data'));
-  const input = fixture(), write = (name, value) => fs.writeFileSync(path.join(root, 'data', name), JSON.stringify(value));
+  const write = (name, value) => fs.writeFileSync(path.join(root, 'data', name), JSON.stringify(value));
   write('endfield-news.json', { posts: input.posts });
   write('endfield-tier-list.json', { operators: input.operators, patches: input.patches });
   write('endfield-reference.json', { weapons: input.weapons });
@@ -140,6 +140,41 @@ test('a failed article or a lost version keeps the last good file', async t => {
     const id = url.match(/bulletin\/(\d+)\?/)[1];
     return Response.json({ code: 0, data: { cid: id, data: input.articles.get(id).map(line => `<p>${line.replace('&', '&amp;')}</p>`).join('') } });
   };
+  return { root, fetcher, write };
+}
+
+test('a combined bulletin supplies the issue section of that notice, never the operator cover', async t => {
+  const input = fixture();
+  input.posts[0].title = '[Third Wind] RE-Factor Headhunting #1 and [Roamer Issue] RE-Factor Issue #1 Available';
+  const cdn = 'https://web-static.hg-cdn.com/upload/image/20261214/';
+  const lines = [
+    '▼// [Third Wind] RE-Factor Headhunting #1 Details', `<img src="${cdn}operator.png">`,
+    '<strong>▼// [Roamer Issue] RE-Factor Issue #1 Details\u00a0</strong>', `<img src="${cdn}weapon.png">`,
+    '▼// [Other Issue] RE-Factor Issue #1 Details', `<img src="${cdn}other.png">`,
+  ];
+  input.articles.set('3', lines);
+  const { root, fetcher } = localFeed(t, input);
+  const warnings = [];
+  const read = async () => (await syncEndfieldEvents({ root, fetcher, warn: line => warnings.push(line) })).versions[0].entries;
+  const entries = await read(), weapon = entries.find(item => item.name === 'Roamer Issue');
+  assert.equal(entries.find(item => item.name === 'Third Wind').cover, 'cover-3');
+  assert.deepEqual([weapon.cover, weapon.coverWidth, weapon.coverHeight], [cdn + 'weapon.png', 1650, 300]);
+  assert.equal(warnings.length, 0);
+  lines[3] = `<img data-width="1320" data-height="240" src="${cdn}small.jpg">`;
+  const small = (await read()).find(item => item.name === 'Roamer Issue');
+  assert.deepEqual([small.cover, small.coverWidth, small.coverHeight], [cdn + 'small.jpg', 1320, 240]);
+  for (const invalid of ['<img src="https://untrusted.example/cover.png">', '', `<img src="${cdn}../outside.jpg">`]) {
+    lines[3] = invalid;
+    const missing = (await read()).find(item => item.name === 'Roamer Issue');
+    assert.equal(missing.cover, undefined);
+    assert.equal(missing.notice, input.posts[0].url);
+    assert.match(warnings.at(-1), /missing issue art for Roamer Issue/);
+  }
+});
+
+test('a failed article or a lost version keeps the last good file', async t => {
+  const input = fixture();
+  const { root, fetcher, write } = localFeed(t, input);
   await syncEndfieldEvents({ root, fetcher });
   const saved = fs.readFileSync(path.join(root, FILE), 'utf8');
   assert.equal(JSON.parse(saved).versions.length, 2);

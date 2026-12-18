@@ -91,6 +91,26 @@ export function readWindow(text, version, server) {
 const names = text => [...text.matchAll(/\[([^\]]+)\]/g)].map(match => match[1]);
 const slug = text => text.normalize('NFKD').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+// The cover of a combined bulletin advertises the operator. Its weapon strip is the
+// image immediately below the matching Issue heading, not necessarily the last image.
+const combined = title => /Headhunting/.test(title) && names(title).some(name => name.endsWith(' Issue'));
+function issueStrips(html) {
+  const strips = new Map();
+  let start = 0;
+  for (const image of html.matchAll(/<img\b[^>]*>/gi)) {
+    const heading = noticeLines(html.slice(start, image.index)).at(-1);
+    start = image.index + image[0].length;
+    const name = heading?.match(/^▼\s*\/\/\s*\[([^\]]+ Issue)\]\s+.*Issue(?: #\d+)? Details$/)?.[1];
+    const cover = image[0].match(/\ssrc=["'](https:\/\/web-static\.hg-cdn\.com\/upload\/image\/\d{8}\/[\w-]+\.(?:jpe?g|png|webp))["']/i)?.[1];
+    if (!name || !cover) continue;
+    // Some notices (e.g. 8992) omit dimensions on the standard 1650 x 300 strip.
+    const coverWidth = Number(image[0].match(/\sdata-width=["'](\d+)["']/)?.[1]) || 1650;
+    const coverHeight = Number(image[0].match(/\sdata-height=["'](\d+)["']/)?.[1]) || 300;
+    strips.set(name, { cover, coverWidth, coverHeight });
+  }
+  return strips;
+}
+
 /** A numbered heading as its name and kind. */
 function heading(text, operators) {
   const [name, second] = names(text);
@@ -208,7 +228,7 @@ function paired(windows) {
  * The calendar, from the bulletin index and the articles it needs. `articles` maps an id to its lines.
  * Throws when a banner or a whole version cannot be read, so the last good file stays.
  */
-export function buildCalendar({ posts, articles, operators, weapons, patches, warn = console.warn }) {
+export function buildCalendar({ posts, articles, operators, weapons, patches, strips = new Map(), warn = console.warn }) {
   const idOf = new Map(operators.map(({ id, name }) => [name, id]));
   const weaponOf = new Map(weapons.map(({ id, name }) => [name, id]));
   const notes = posts.filter(post => NOTES.test(post.title)).reverse();
@@ -301,7 +321,14 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, wa
           const featured = rateUp(text, 'weapon').map(name => name.replace(/ \([^)]+\)$/, ''));
           if (featured.length) entry.weapons = featured.map(name => ({ name, ...(weaponOf.has(name) && { id: weaponOf.get(name) }) }));
         }
-        if (notice) { entry.notice = notice.url; if (notice.cover) entry.cover = notice.cover; }
+        if (notice) {
+          entry.notice = notice.url;
+          if (item.group === 'issue' && combined(notice.title)) {
+            const strip = strips.get(notice.id)?.get(item.name);
+            if (strip && strip.cover !== notice.cover) Object.assign(entry, strip);
+            else warn(`::warning::Endfield ${version.version}: missing issue art for ${item.name} in notice ${notice.id}`);
+          } else if (notice.cover) entry.cover = notice.cover;
+        }
         entries.push(entry);
         if (item.group === 'headhunting' && /\[Combat Drills\] will also/.test(text)) {
           entries.push({ ...entry, id: `${version.version.replace('.', '-')}-combat-drills-${slug(entry.operators[0]?.name ?? item.name)}`, group: 'event',
@@ -324,16 +351,17 @@ const MAINTENANCE = /^\[.+\] Version (?:Pre-Download & Update Notice|Update & Ma
 export async function syncEndfieldEvents({ root = process.cwd(), fetcher = fetch, dryRun = false, warn } = {}) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const { posts } = read(NEWS), { operators, patches } = read(RECORDS), { weapons } = read(REFERENCE);
-  const wanted = posts.filter(post => NOTES.test(post.title) || MAINTENANCE.test(post.title));
-  const articles = new Map();
-  for (const { id } of wanted) {
+  const wanted = posts.filter(post => NOTES.test(post.title) || MAINTENANCE.test(post.title) || combined(post.title));
+  const articles = new Map(), strips = new Map();
+  for (const { id, title } of wanted) {
     const response = await fetcher(article(id), { signal: AbortSignal.timeout(30_000), redirect: 'error' });
     if (!response.ok) throw new Error(`Endfield notice ${id}: HTTP ${response.status}`);
     const { code, data } = await response.json();
     if (code !== 0 || data?.cid !== id || typeof data.data !== 'string' || !data.data.trim()) throw new Error(`Endfield notice ${id}: unreadable`);
-    articles.set(id, noticeLines(data.data));
+    if (combined(title)) strips.set(id, issueStrips(data.data));
+    else articles.set(id, noticeLines(data.data));
   }
-  const calendar = buildCalendar({ posts, articles, operators, weapons, patches, ...(warn && { warn }) });
+  const calendar = buildCalendar({ posts, articles, operators, weapons, patches, strips, warn });
   const file = path.join(root, FILE);
   const previous = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   // The official index keeps every version's notes; one that goes missing is a bad read.
