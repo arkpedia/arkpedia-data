@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { convertBuff } from '../sync/is-planner-runs.mjs';
+
+const data = path => JSON.parse(readFileSync(new URL('../../../source/data/' + path, import.meta.url)));
+const run = n => data('is-planner/runs-' + n + '.json');
+const control = (season, id) => run(season).mechanics.find(row => row.id === id).options;
+
+test('linked Emergency Ops include both Revenge of the Toys variants without separate artwork', () => {
+  const stages = season => data('is-planner/stages-' + season + '.json').stages;
+  const counts = [2, 3, 4, 5, 6].map(season =>
+    stages(season).flatMap(stage => stage.variants).filter(variant => variant.emergency).length);
+  assert.deepEqual(counts, [36, 37, 36, 124, 91]);
+  const { variants } = stages(5).find(stage => stage.id === 'ro4_t_8');
+  assert.equal(variants.length, 2);
+  for (const variant of variants) {
+    assert.equal(variant.emergency, 'All enemies gain greatly increased HP');
+    const hp = variant.enemies.find(enemy => enemy.name === 'Fatty').base.hp;
+    assert.equal(hp, 80000);
+    const rule = variant.runes.find(rune => rune.mode === 'emergency' && rune.type === 'mul');
+    assert.equal(hp * rule.values.hp, 144000);
+  }
+});
+
+test('weight includes stage rules, defaults and only unconditional changes', () => {
+  const artifact = (n, name) => run(n).artifacts.find(a => a.name === name);
+  const weight = item => item.effects.find(e => e.key === 'enemy_weight_add')?.blackboard[0].value;
+  for (const season of [2, 3]) assert.equal(weight(artifact(season, "Angelina's Inspiration")), -1);
+  for (const season of [5, 6]) assert.equal(weight(artifact(season, 'Gravity Defying Machine')), -2);
+  const totem = artifact(4, 'Cloud-Moving Totem');
+  assert.ok(totem.partial);
+  assert.equal(weight(totem), undefined);
+  for (const name of ['Lone Aegis', "Fate's Decree"]) {
+    const coin = control(6, 'tongbao').find(row => row.name === name);
+    assert.equal(weight(coin), -1);
+    assert.ok(coin.partial);
+  }
+  const { stages } = data('is-planner/stages-6.json');
+  const { variants } = stages.find(stage => stage.name === 'Muted Past');
+  assert.equal(variants.length, 3);
+  for (const variant of variants) {
+    assert.ok(variant.runes.some(r => r.mode === 'emergency' && r.type === 'add' && r.values.weight === 1));
+  }
+  const enemies = stages.flatMap(s => s.variants.flatMap(v => v.enemies));
+  assert.equal(enemies.find(e => e.name === 'Professional Performer').base.weight, 1);
+  assert.equal(enemies.find(e => e.id === 'enemy_1124_spbow_2').base.weight, 0);
+});
+
+test('enemy collectible effects preserve tags, damage types and coin scopes', () => {
+  const artifacts = run(5).artifacts;
+  const first = name => artifacts.find(a => a.name === name).effects[0];
+  const tags = first('Halo').selector.enemyIdFilter;
+  assert.ok(tags.includes('enemy_1010_demon') && tags.includes('enemy_1010_demon_a'));
+  assert.ok(!tags.includes('enemy_1017_defdrn'));
+  assert.equal(first('Halo').blackboard[0].value, -0.3);
+  assert.equal(first('Rusted Razor').blackboard[0].valueStr, 'enemy_damage_scale[phy]');
+  assert.equal(first('Rusted Razor').blackboard[1].value, 0.15);
+  assert.equal(first("Disaster's Origin").blackboard[0].valueStr, 'enemy_damage_scale[mag]');
+  assert.ok(artifacts.find(a => a.name === "Disaster's Origin").partial);
+  assert.ok(!artifacts.find(a => a.name === "'Civilight Eterna'")?.effects);
+  const coin = name => control(6, 'tongbao').find(row => row.name === name);
+  const risk = coin('Risk-Northern Sting');
+  assert.deepEqual(risk.effects.flatMap(e => e.selector.enemyRanks), ['ELITE', 'BOSS']);
+  assert.equal(risk.dreadfulOrRemnant[0].blackboard[0].value, 1.2);
+  assert.equal(coin('Nanwu Glory').effects[0].blackboard[0].value, 1.2);
+});
+
+test('IS timed routes use form-specific enemy swaps and enabled groups from the roster', () => {
+  const stages = season => data('is-planner/stages-' + season + '.json').stages;
+  const phantom = stages(2);
+  for (const [stage, from, to] of [
+    ['Gun Salute', 'enemy_1024_mortar', 'enemy_1024_mortar_2'],
+    ['Accident', 'enemy_1013_airdrp', 'enemy_1109_uabone'],
+  ]) {
+    const variant = phantom.find(row => row.name === stage).variants[0];
+    assert.deepEqual(variant.replacements, { emergency: { [from]: to } });
+    assert.ok(variant.enemies.some(row => row.id === from && row.form === 'normal'));
+    assert.ok(variant.enemies.some(row => row.id === to && row.form === 'emergency'));
+  }
+  const variants = stages(6).find(row => row.name === 'Whack-A-Mus').variants;
+  for (const { enabledGroups } of variants) {
+    assert.deepEqual(enabledGroups.normal, ['copper_d']);
+    assert.deepEqual(enabledGroups.emergency, ['copper_d', 'fstar']);
+  }
+});
+
+test('Global seasons have distinct selectable entries, complete artwork and reviewed ending steps', () => {
+  const files = new Set(data('assets/public-asset-index.json').files);
+  for (const season of [2, 3, 4, 5, 6]) {
+    const record = run(season);
+    assert.equal(record.season, season);
+    assert.ok(record.artifacts.length > 200);
+    for (const item of [...record.squads, ...record.artifacts]) {
+      assert.ok(item.icon && files.has(item.icon.slice(1)), item.id);
+    }
+    for (const items of [record.squads, record.artifacts, ...record.mechanics.map(row => row.options)]) {
+      assert.equal(new Set(items.map(row => row.id)).size, items.length);
+      assert.equal(new Set(items.map(row => row.name)).size, items.length);
+      for (const row of items) assert.ok(row.name && row.description, row.id);
+    }
+    assert.equal(record.endings.length, season < 4 ? 4 : 5);
+    for (const ending of record.endings) {
+      assert.ok(ending.name && ending.steps.length && ending.steps.every(Boolean), ending.id);
+      assert.match(ending.source, /^https:\/\/arknights\.wiki\.gg\/wiki\//);
+    }
+  }
+});
+
+test('sheet rules preserve profession and rank selectors and ignore unsupported conditions', () => {
+  const select = (key, valueStr) => ({ key: 'selector.' + key, valueStr });
+  const blackboard = [{ key: 'atk', value: 0.15 }];
+  const ally = selector => convertBuff({ key: 'char_attribute_mul', blackboard: [...blackboard, selector] });
+  assert.equal(ally(select('profession', 'medic|caster')).selector.professionMask, 40);
+  assert.equal(ally(select('profession', 'unknown')), null);
+  assert.equal(ally(select('buildable', 'melee')).selector.deploymentType, 'melee');
+  assert.equal(ally(select('buildable', 'ranged')).selector.deploymentType, 'ranged');
+  assert.equal(ally(select('buildable', 'unknown')), null);
+  assert.equal(ally(select('buildable_type', 'melee')), null);
+  assert.equal(ally({ key: 'duration', value: 10 }), null);
+  assert.equal(convertBuff({ key: 'char_attribute_add', blackboard: [{ key: 'atk', value: 0 }] }), null);
+  const enemy = value => convertBuff({ key: 'global_buff_normal', blackboard: [
+    { key: 'key', valueStr: 'enemy_atk_down' }, select('enemy_level_type', 'ELITE'), { key: 'atk', value },
+  ] });
+  assert.deepEqual(enemy(1.2).selector.enemyRanks, ['ELITE']);
+  assert.equal(enemy(1.2).key, 'enemy_attribute_mul');
+  assert.equal(enemy(-0.3).key, 'enemy_attribute_additive_mul');
+});
+
+test('season effects keep their dependencies and unresolved rules', () => {
+  const item = (season, id, name) => control(season, id).find(x => x.name === name);
+  const survival = item(2, 'hallucination', 'Survivalist');
+  assert.deepEqual(survival.effects[2].selector.enemyRanks, ['NORMAL', 'ELITE']);
+  assert.ok(survival.partial);
+  assert.equal(control(3, 'light').length, 4);
+  assert.equal(item(4, 'collapse', 'Complete Cecity').exclusive, item(4, 'collapse', 'Partial Cecity').exclusive);
+  assert.equal(item(5, 'toil', 'Mind Fractured · Heavy').minDifficulty, 11);
+  assert.equal(item(6, 'hours', 'Ssu-Nung · Clear').minDifficulty, 6);
+  assert.equal(item(6, 'tongbao', 'Bal-Wood to Fire').effects[0].blackboard[0].value, -0.3);
+  assert.equal(item(6, 'tongbao', 'Risk-West Stones').dreadfulOrRemnant.length, 4);
+  assert.ok(!item(6, 'tongbao', 'Bal-Cold').effects, 'tile buffs must never affect the whole squad');
+  assert.equal(run(6).artifacts.find(x => x.name === 'Golden Chalice').aspdPerFiveIngots, 7);
+});

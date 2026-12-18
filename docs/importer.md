@@ -379,6 +379,73 @@ the official "Version Update Notes" that the bulletin index lists, and writes
   wording and add its line to `test-endfield-events.mjs`.
 - Version 1.0 had no update notes and is not listed.
 
+Calendar artwork follows the dated event, including each rerun.
+
+- A combined headhunting and weapon notice uses its operator as the bulletin cover.
+  For the weapon, the importer reads the strip immediately under that issue's named
+  details heading. For example, [notice 0733](https://endfield.gryphline.com/en-us/news/0733)
+  contains both Precious Scarlet and Scarlet Claws Issue. An unrecognized section
+  produces a warning and leaves the weapon art blank.
+- For entries without an individual cover, review the exact version and entry ID
+  in `importer/config/endfield-event-covers.json`. Use the image's actual width and
+  height. The 1.7 story and gameplay artwork comes from the English
+  [version guide](https://endfield.gryphline.com/version_briefing/latest?source_from=official)
+  announced in [notice 9569](https://endfield.gryphline.com/en-us/news/9569).
+  The guide changes each release, so keep the versioned CDN paths in the mapping.
+- Local paths point to the image repository's `endfield/events/` and
+  `endfield/gamemodes/` folders. A sign-in without its own banner can use its named
+  permit. Combat Drills use the trial operator already identified in the record.
+  Publish new local artwork before the corresponding data release.
+
+## Endfield gear and operator builds
+
+Run `npm run endfield-builds:refresh -- --dry-run` from `importer/` after updating the
+roster and reference. The nightly `endfield-builds` stage reads the same pinned
+[EndfieldData tables](https://github.com/rmxlinux/EndfieldData/tree/54b0ea00fc2f4b005b2017b95047385deb9a9755/TableCfg)
+and replaces `source/data/endfield-builds.json` only after validating the joins.
+
+* Gear comes from EquipFormulaTable outcomes. Each line retains its display index
+  (1 primary, 2 secondary, 3 bonus), even for a kit with just a bonus. Values
+  start at the base amount, followed by each Artificing step where supported.
+  Percentages are display points. Main and Sub can be flat or percentage bonuses.
+  Set descriptions use the skill rank in EquipSuitTable and its numerical parameters.
+* CharacterTable supplies the unmodified level curves through the playable cap.
+  At a promotion boundary, the level uses the row before promotion. The next level
+  incurs the associated cost. CharBreakStageTable determines those levels, including
+  level 80 for the historically named charBreak70 node. Outfitting I–III are
+  [required before the next promotions](https://endfield.wiki.gg/wiki/Operator)
+  and charged then, assuming none prepaid. Costs exclude optional talent nodes.
+  `costs[0]` takes level 1 to 2. The two EXP item keys hold raw EXP by type, with
+  a 10,000 EXP card as the illustration. Item and currency counts use actual units.
+* Operator skill ranks reuse the archive's CharGrowthTable and SkillPatchTable
+  reader. Each skill group has one ordered list of metric names and one row of
+  values per rank. A changed metric order within a skill fails the import.
+* In `upgrades`, CharGrowthTable supplies separate skillLevelUp costs for each
+  skill group (including Mastery) and talentNodeMap costs for the four attribute
+  nodes, ordered by promotion. CharBreakStageTable supplies the skill rank caps.
+  Skill recipes exclude promotions to keep independent ranges additive.
+  Optional combat talents use passiveSkillNodeInfo by index and rank, including
+  the shared Endministrator kit. The first rank can be free. The talents record
+  keeps all display ranks and gates, but recipes start at the first paid rank.
+  Dijiang Base Skills are opt-in. Match factorySkillNodeInfo in talentNodeMap
+  to SpaceshipCharSkillTable and SpaceshipSkillTable by operator, index and
+  level. Keep each rank’s promotion gate, exact Greek suffix and cost. Both
+  Endministrators lack these tracks. Skills with the same icon share one sprite.
+  WeaponUpgradeTemplateTable gives the shared EXP and credit curve, validated
+  across all weapons. WeaponBreakThroughTemplateTable supplies each weapon’s
+  tuning costs. WeaponExpItemTable determines EXP item and refund values.
+  [Excess EXP at tuning caps](https://endfield.wiki.gg/wiki/Weapon) is refunded
+  in units of 200 EXP. The calculator assumes those units are reused.
+  Recipe indices refer only to the current snapshot.
+* Weapon rank descriptions and numerical parameters come from SkillPatchTable.
+  Match an essence by its tag. Three-star weapons have no secondary line, so
+  their second skill matches slot 2. Attribute modifiers on potentials only
+  include unconditional entries. Conditional effects remain in the descriptions.
+* Gear and material paths are keyed by item ID. Asset sync resolves each item's
+  ItemTable iconId separately because several variants share one texture.
+
+Check the resulting records with `node --test scripts/tests/test-endfield-builds.mjs`.
+
 ## Endfield gacha pools
 
 The `endfield-gacha` stage reads what each Chartered and RE-Factor banner and each weapon issue can
@@ -610,3 +677,13 @@ to identify stages the importer already owns. After adding, removing, or renamin
 a stage, regenerate the catalogue from `importer/` with
 `node scripts/content/write-import-stage-catalogue.mjs`. The importer tests check
 its equality with the stage commands.
+
+## Integrated Strategies planner
+
+Refresh these snapshots manually when the Global game tables change. From
+`importer/`, point `ARKPEDIA_EN` at the pinned English checkout's `en` directory,
+then run `python3 scripts/build/is-planner-stages.py` and
+`node scripts/sync/is-planner-runs.mjs "$ARKPEDIA_EN/gamedata/excel/roguelike_topic_table.json"`.
+Refresh stages first because the run builder reads enemy tags from them. Review
+floor rules and ending guide steps before publishing. The file numbers use the
+Global convention, from Phantom at IS2 through Sui at IS6.

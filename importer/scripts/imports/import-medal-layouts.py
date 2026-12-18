@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read Global medal set arrangements and native sprite sizes from Yostar's client.
+"""Read medal arrangements and native sprite sizes from the Global or CN client.
 
 The EN medal table contains membership but not layout. ui/medal/[uc]groupframe.ab
 holds each set's _medalPosList and canvas size; spritepack/ui_medal_icons_*.ab
@@ -8,12 +8,10 @@ CDN decoder, cache each bundle by md5, and retain yesterday's data on failure.
 Artwork itself is published by arkpedia-image-assets/scripts/sync_profile_art.py.
 """
 import importlib.util
-import io
 import json
 import math
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,12 +22,7 @@ spec.loader.exec_module(client)
 
 
 def read_bundle(raw):
-    import UnityPy
-    from UnityPy.enums.BundleFile import CompressionFlags
-    from UnityPy.helpers import CompressionHelper
-    CompressionHelper.DECOMPRESSION_MAP[CompressionFlags.LZHAM] = client.decompress_lz4ak
-    archive = zipfile.ZipFile(io.BytesIO(raw))
-    env = UnityPy.load(archive.read(archive.namelist()[0]))
+    env = client._client_bundles.load(raw)
     rows = []
     for obj in env.objects:
         if obj.type.name in ('GameObject', 'RectTransform', 'MonoBehaviour', 'Sprite'):
@@ -74,37 +67,42 @@ def extract_sizes(rows):
     return sizes
 
 
-def main():
-    previous = json.loads(OUTPUT.read_text()) if OUTPUT.exists() else {}
-    version = json.loads(client.get(f'{client.CDN}/version'))['resVersion']
-    listing = json.loads(client.get(f'{client.CDN}/assets/{version}/hot_update_list.json'))['abInfos']
+def import_layouts(source, output):
+    previous = json.loads(output.read_text()) if output.exists() else {}
     bundles = dict(previous.get('bundles', {}))
     # By stable name: a client that hashes bundle names (CN since 2026-11-27) keeps the hash in the
     # download URL only (client_bundles.stable_name).
     stable = client._client_bundles.stable_name
-    wanted = [info for info in listing if stable(info['name']) == 'ui/medal/[uc]groupframe.ab' or re.fullmatch(r'spritepack/ui_medal_icons_\d+\.ab', stable(info['name']))]
-    if not wanted or not any(stable(info['name']) == 'ui/medal/[uc]groupframe.ab' for info in wanted):
-        raise ValueError('Global client no longer lists the medal set bundle')
+    wanted = {name: md5 for name, md5 in source.files().items()
+              if stable(name) == 'ui/medal/[uc]groupframe.ab' or re.fullmatch(r'spritepack/ui_medal_icons_\d+\.ab', stable(name))}
+    if not any(name.startswith('ui/') for name in wanted) or not any(name.startswith('spritepack/') for name in wanted):
+        raise ValueError(f'{source.region} client no longer lists the medal set or icon bundles')
     fetched = 0
-    for info in wanted:
-        if bundles.get(info['name'], {}).get('md5') == info['md5']:
+    for name, md5 in wanted.items():
+        if md5 and bundles.get(name, {}).get('md5') == md5:
             continue
-        url = f'{client.CDN}/assets/{version}/' + client._client_bundles.bundle_url_name(info['name'])
-        rows = read_bundle(client.get(url))
-        field, values = ('layouts', extract_layouts(rows)) if info['name'].startswith('ui/') else ('sizes', extract_sizes(rows))
-        bundles[info['name']] = {'md5': info['md5'], field: values}
+        rows = read_bundle(source.bundle(name))
+        field, values = ('layouts', extract_layouts(rows)) if name.startswith('ui/') else ('sizes', extract_sizes(rows))
+        bundles[name] = {'md5': md5, field: values}
         fetched += 1
-        print(f"Read {info['name']}: {len(values)} {field}", flush=True)
+        print(f"Read {name}: {len(values)} {field}", flush=True)
     # Do not keep a removed pack's stale geometry. Background pins are seeded by the asset
     # publication and kept until the normal published asset index includes them.
-    bundles = {info['name']: bundles[info['name']] for info in wanted}
-    result = {'resVersion': version, 'bundles': bundles, 'backgrounds': previous.get('backgrounds', {})}
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    temporary = OUTPUT.with_suffix('.tmp')
+    bundles = {name: bundles[name] for name in wanted}
+    result = {'resVersion': source.version, 'bundles': bundles, 'backgrounds': previous.get('backgrounds', {})}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output.with_suffix('.tmp')
     temporary.write_text(json.dumps(result, separators=(',', ':')) + '\n')
-    temporary.replace(OUTPUT)
+    temporary.replace(output)
     print(f'Medal geometry: {len(bundles)} bundles, {fetched} changed.')
     return 0
+
+
+def main():
+    if '--cn' in sys.argv:
+        return import_layouts(client._client_bundles.Client('cn'), OUTPUT.with_name('medal-set-layouts-cn.json'))
+    version = json.loads(client.get(f'{client.CDN}/version'))['resVersion']
+    return import_layouts(client._client_bundles.Client('en', client.CDN, version, fetch=client.get), OUTPUT)
 
 
 if __name__ == '__main__':

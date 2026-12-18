@@ -19,8 +19,14 @@ import { pathToFileURL } from 'node:url';
 export const ICON_FOLDERS = /^(?:[a-z]+-star-icons|enemies-icons|npc-icons|faction-icons|alliance-icons|nation-marks|essential-icons|stat-icons|enemy-stat-icons|class-icons|branch-icons|material-icons|item-icons|skill-icons|base-skill-icons|profile-avatars|profile-ui)\/[^/]+\.(?:webp|png)$/;
 const normalise = value => value.normalize('NFKC').replace(/Replaces.*$/, '').replace(/['’“”"\s._-]/g, '').toLowerCase();
 
-export function buildProfileAvatars({ files, operators }) {
-  const icons = files.filter(file => ICON_FOLDERS.test(file)).sort();
+export function buildProfileAvatars({ files, operators, endfieldOperators = [] }) {
+  // The roster names the small portrait. Keep its exact spelling in the index,
+  // including spaces and the suffix distinguishing the two Endministrators.
+  const portraits = new Set(endfieldOperators
+    .map(operator => operator.image)
+    .filter(image => /^\/endfield\/operators\/[^/\\?#%]+\.webp$/.test(image))
+    .map(image => image.slice(1)));
+  const icons = files.filter(file => ICON_FOLDERS.test(file) || portraits.has(file)).sort();
   const skills = new Map(), single = new Map();
   for (const op of operators) {
     const facilities = new Set((op.baseSkills ?? []).map(skill => skill.facility).filter(Boolean));
@@ -48,7 +54,9 @@ function readOperators(root) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const files = JSON.parse(readFileSync('data/assets/public-asset-index.json', 'utf8')).files;
-  const avatars = buildProfileAvatars({ files, operators: readOperators('.') });
+  const endfieldOperators = JSON.parse(readFileSync('data/endfield-tier-list.json', 'utf8')).operators;
+  if (!endfieldOperators?.length) throw new Error('Missing Endfield operator roster; keeping the last avatar list.');
+  const avatars = buildProfileAvatars({ files, operators: readOperators('.'), endfieldOperators });
   // A catalogue that lost most of its icons is a broken index, not a release to publish.
   if (avatars.icons.length < 1000) throw new Error(`Only ${avatars.icons.length} catalogue icons in the asset index; keeping the last list.`);
   writeFileSync('data/profile-avatars.json', `${JSON.stringify(avatars)}\n`);

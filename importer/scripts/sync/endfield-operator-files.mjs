@@ -9,7 +9,7 @@ const ATTRIBUTES = {
 
 // The English effect strings refer to four different kinds of modifiers. A
 // repeated parameter must agree across all applications of the same effect.
-function effectText(id, tables, text) {
+export function effectText(id, tables, text) {
   const effect = tables.PotentialTalentEffectTable[id];
   required(effect?.id === id, 'missing effect ' + id);
   const values = new Map();
@@ -41,7 +41,7 @@ function effectText(id, tables, text) {
   return description;
 }
 
-function ranks(group, text, patches) {
+export function ranks(group, text, patches) {
   const keys = group.skillIdList;
   const levels = patches[keys[0]].SkillPatchDataBundle.map(row => row.level).sort((a, b) => a - b);
   required(levels.length > 0 && levels.every((level, i) => level === i + 1), 'invalid skill levels');

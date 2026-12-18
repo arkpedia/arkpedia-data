@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildMedalCatalogue, holdIncompleteSets } from '../build/build-medal-catalogue.mjs';
+import { buildMedalCatalogue, cnEventMedals, holdIncompleteSets } from '../build/build-medal-catalogue.mjs';
 
 test('official catalogue preserves descriptions, grouping, trim variants, and published icons only', () => {
   const table = { medalList: [
@@ -27,6 +27,22 @@ test('official catalogue preserves descriptions, grouping, trim variants, and pu
 const layout = id => ({ width: 10, height: 10, positions: [{ id, x: 1, y: 1 }] });
 const set = (id, medal, extra = {}) => ({ id, name: id, description: '', type: 'activityMedal', medals: [medal], color: '#394b54', background: null, ...extra });
 const catalogue = sets => ({ version: 1, medals: [{ id: 'medal_a' }, { id: 'medal_b' }, { id: 'medal_c' }], sets, categories: [] });
+
+test('the separate CN preview keeps only event medals, their trims and client sets until Global catches up', () => {
+  const global = catalogue([set('existing', 'medal_a')]);
+  const base = { id: 'medal_activity_53side_10', type: 'activityMedal', advanced: 'medal_activity_53side_105' };
+  const trim = { id: base.advanced, type: 'activityMedal', origin: base.id };
+  const hidden = { id: 'medal_hidden_54side_01', type: 'hiddenMedal' };
+  const group = set('new', base.id, { layout: layout(base.id), background: '/profile-medals/new-background.webp' });
+  const cn = {
+    medals: [{ id: 'medal_a', type: 'activityMedal' }, base, trim, hidden,
+      { id: 'medal_hidden_tower_21', type: 'hiddenMedal' }, { id: 'medal_rogue_06', type: 'rogueMedal' }],
+    sets: [set('existing', 'medal_a'), group, set('rogue', 'medal_rogue_06', { type: 'rogueMedal' })],
+  };
+  assert.deepEqual(cnEventMedals(global, cn), { medals: [base, trim, hidden], sets: [group] });
+  assert.equal(global.medals.length, 3);
+  assert.deepEqual(cnEventMedals({ ...global, medals: [...global.medals, base, trim] }, cn), { medals: [hidden], sets: [] });
+});
 
 test('a set without its published background or client positions is held, never published incomplete', () => {
   const complete = set('done', 'medal_a', { layout: layout('medal_a'), background: '/profile-medals/done-background.webp' });
@@ -78,4 +94,6 @@ test('the nightly import builds the catalogue after the client positions it read
   assert.match(imports, /stage medal-layouts -- python3 scripts\/imports\/import-medal-layouts\.py/);
   assert.match(imports, /stage medal-catalogue -- node scripts\/build\/build-medal-catalogue\.mjs/);
   assert.ok(imports.indexOf('stage medal-layouts') < imports.indexOf('stage medal-catalogue'), 'the layouts are imported before the catalogue that carries them');
+  assert.match(imports, /stage medal-layouts-cn -- python3 scripts\/imports\/import-medal-layouts\.py --cn/);
+  assert.ok(imports.indexOf('stage medal-layouts-cn') < imports.indexOf('stage medal-catalogue'));
 });

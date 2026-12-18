@@ -22,6 +22,7 @@ export const FILE = 'data/endfield-events.json';
 const NEWS = 'data/endfield-news.json';
 const RECORDS = 'data/endfield-tier-list.json';
 const REFERENCE = 'data/endfield-reference.json';
+const eventCovers = JSON.parse(fs.readFileSync(new URL('../../config/endfield-event-covers.json', import.meta.url), 'utf8'));
 const article = id => `https://web-news.gryphline.com/api/bulletin/${id}?lang=en-us&code=arknights_endfield_official`;
 const OFFSET = { asia: 8, americas: -5 };
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -339,6 +340,8 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, st
     const pass = articles.get(version.notice.split('/').at(-1)).join('\n').match(/\[(Protocol Pass: [^\]]+)\] is available/)?.[1];
     if (pass) entries.push({ id: `${slug(version.version)}-${slug(pass)}`, group: 'event', kind: 'Protocol Pass', name: pass,
       start: same(version.start), end: version.end && same(version.end), ...(version.endExpected && { endExpected: true }) });
+    // Reviewed artwork is specific to a version, including its separate windows and passes.
+    for (const entry of entries) if (!entry.cover && eventCovers[entry.id]) Object.assign(entry, eventCovers[entry.id]);
     const { items, maintenance: window, ...record } = version;
     return { ...record, entries };
   });

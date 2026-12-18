@@ -1,11 +1,11 @@
-/** Official EN medal descriptions and set membership, with already-published client icons. */
+/** Global account medals and a separate CN event preview, with published client icons. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beginStage } from '../lib/quarantine.mjs';
 
 export function buildMedalCatalogue(table, published, geometry = {}) {
-  if (!Array.isArray(table.medalList) || !table.medalList.length || !table.medalTypeData) throw new Error('The EN medal table is missing medals or categories.');
+  if (!Array.isArray(table.medalList) || !table.medalList.length || !table.medalTypeData) throw new Error('The medal table is missing medals or categories.');
   const layouts = Object.assign({}, ...Object.values(geometry.bundles ?? {}).map(b => b.layouts ?? {}));
   const sizes = Object.assign({}, ...Object.values(geometry.bundles ?? {}).map(b => b.sizes ?? {}));
   const types = Object.values(table.medalTypeData).sort((a, b) => a.sortId - b.sortId);
@@ -32,14 +32,14 @@ export function buildMedalCatalogue(table, published, geometry = {}) {
  * entry, listed in the daily 'Content quarantined' issue and called overdue there if the art
  * never arrives; the set's medals stay in the catalogue either way.
  */
-export function holdIncompleteSets(catalogue, previous) {
+export function holdIncompleteSets(catalogue, previous, region = 'Global') {
   const complete = set => Boolean(set?.layout && set.background);
   const ids = new Set(catalogue.medals.map(m => m.id));
   const before = new Map((Array.isArray(previous?.sets) ? previous.sets : []).map(set => [set.id, set]));
   const held = [];
   const sets = catalogue.sets.flatMap(set => {
     if (complete(set)) return [set];
-    const reason = [!set.background && 'the image sync has not published its set background', !set.layout && 'the Global client has no medal positions for it'].filter(Boolean).join('; ');
+    const reason = [!set.background && 'the image sync has not published its set background', !set.layout && `the ${region} client has no medal positions for it`].filter(Boolean).join('; ');
     const last = before.get(set.id);
     const keep = complete(last) && Array.isArray(last.medals) && last.medals.length && last.medals.every(id => ids.has(id));
     held.push({ key: `medal-set:${set.id}`, action: keep ? 'kept-previous' : 'omitted-new', reason });
@@ -48,12 +48,42 @@ export function holdIncompleteSets(catalogue, previous) {
   return { catalogue: { ...catalogue, sets }, held };
 }
 
+// Keep unreleased medals out of the Global collection and ownership totals. Only
+// client-defined groups are sets. Some collabs have individual hidden medals instead.
+export function cnEventMedals(global, cn) {
+  const known = new Set(global.medals.map(m => m.id));
+  const groups = new Set(global.sets.map(s => s.id));
+  const medals = cn.medals.filter(m => !known.has(m.id) && (m.type === 'activityMedal'
+    || (m.type === 'hiddenMedal' && /^medal_hidden_\d+(?:mini|side)_\d+$/.test(m.id))));
+  const extra = new Set(medals.map(m => m.id));
+  const sets = cn.sets.filter(s => s.type === 'activityMedal' && !groups.has(s.id)
+    && s.medals.every(id => extra.has(id)));
+  return { medals, sets };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const source = path.join(process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata', 'en/gamedata/excel/medal_table.json');
+  const cnSource = path.join(process.env.ARKPEDIA_CN || '.cache/upstream/cn-resource', 'gamedata/excel/medal_table.json');
   const output = 'public/medal-catalogue.json';
-  const built = buildMedalCatalogue(JSON.parse(fs.readFileSync(source, 'utf8')), new Set(JSON.parse(fs.readFileSync('data/assets/external-asset-index.json', 'utf8')).files),
-    fs.existsSync('data/medal-set-layouts.json') ? JSON.parse(fs.readFileSync('data/medal-set-layouts.json', 'utf8')) : {});
-  const { catalogue, held } = holdIncompleteSets(built, fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, 'utf8')) : null);
+  const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const previous = fs.existsSync(output) ? read(output) : null;
+  const published = new Set(read('data/assets/external-asset-index.json').files);
+  const built = buildMedalCatalogue(read(source), published, fs.existsSync('data/medal-set-layouts.json') ? read('data/medal-set-layouts.json') : {});
+  const { catalogue, held } = holdIncompleteSets(built, previous);
+  if (fs.existsSync(cnSource) || previous?.cnEvents) {
+    try {
+      const cn = buildMedalCatalogue(read(cnSource), published, read('data/medal-set-layouts-cn.json'));
+      if (!cn.medals.some(m => m.type === 'activityMedal')) throw new Error('Missing CN event medals');
+      const preview = holdIncompleteSets(cnEventMedals(built, cn), previous?.cnEvents, 'CN');
+      catalogue.cnEvents = preview.catalogue;
+      held.push(...preview.held);
+    } catch (error) {
+      // A CN mirror outage must not block updates to the Global account catalogue.
+      if (previous?.cnEvents) catalogue.cnEvents = cnEventMedals(built, previous.cnEvents);
+      held.push({ key: 'cn-event-medals', action: previous?.cnEvents ? 'kept-previous' : 'omitted-new', reason: 'CN medal table or layout data unavailable' });
+      console.warn(`CN event medals: ${error.message}`);
+    }
+  }
   const report = beginStage(process.cwd(), 'medal-catalogue');
   held.forEach(entry => report.add(entry));
   report.commit();

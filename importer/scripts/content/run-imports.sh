@@ -151,6 +151,8 @@ stage import-aliases --needs material-catalogue --output data/material-catalogue
 stage namecard-styles -- python3 scripts/imports/import-namecard-styles.py
 stage game-account-map -- npx tsx scripts/build/build-game-account-map.ts
 stage medal-layouts -- python3 scripts/imports/import-medal-layouts.py
+# Keep the CN preview geometry independent of the Global account catalogue.
+stage medal-layouts-cn -- python3 scripts/imports/import-medal-layouts.py --cn
 # Shadow mode, publishing nothing: the CN client's own avatar and skill-icon sprites compared
 # with the mirror files arkpedia-image-assets publishes (scripts/imports/shadow-client-art.py),
 # and any operator whose avatar the client ships while the site has no icon for them yet.
@@ -192,6 +194,8 @@ stage endfield-events --needs endfield-news,endfield-tier-list -- npm run endfie
 # What each of its banners and weapon issues can give, with the game's odds and guarantees
 # (data/endfield-gacha.json), from the same game pin.
 stage endfield-gacha --needs endfield-tier-list -- npm run endfield-gacha:refresh
+# Gear, operator curves, weapon ranks, essence tags and level-up costs.
+stage endfield-builds --needs endfield-tier-list -- npm run endfield-builds:refresh
 # Use the refreshed roster and the same game pin for individual operator dossiers.
 stage endfield-operators --needs endfield-tier-list -- npm run endfield-operators:refresh
 # Each event's PVs and official videos (data/event-videos.json), from the official YouTube

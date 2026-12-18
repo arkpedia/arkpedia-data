@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Compile the Global IS planner from the pinned EN checkout, stage records and enemy archive.
+
+From importer/:
+  ARKPEDIA_EN=/path/to/ArknightsGamedata/en python3 scripts/build/is-planner-stages.py
+
+The checkout needs gamedata/excel/roguelike_topic_table.json and gamedata/levels/obt/roguelike.
+Refresh source stages, is-nodes, enemies and simulator/raw/enemy_database first. This is an
+explicit archive refresh. Review floor and tier rules when the Global tables change.
+"""
+import json
+import os
+import re
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parents[3] / 'source/data'
+EN = Path(os.environ.get('ARKPEDIA_EN', '.cache/upstream/en-gamedata/en')).resolve()
+
+# Enemy strength columns in https://arknights.wiki.gg/wiki/IS{2..6}#Difficulty_levels
+# and the "敌人难度" tables in prts.wiki's five corresponding theme pages (Dec 2026).
+# Percent per floor, never cumulative between grades. IS2 has no per-floor strength.
+STRENGTH = {
+    2: [0] * 16,
+    3: [*range(16), 20, 25, 30],
+    4: [0] * 5 + [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
+    5: [0] * 5 + [1, 2, 3, 5, 6, 7, 8, 10, 13, 16, 20, 21, 22, 22],
+    6: [0] * 4 + [1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 15, 18, 21, 25],
+}
+ATTR = {'hp': 'maxHp', 'atk': 'atk', 'def': 'def', 'res': 'magicResistance',
+        'attack_interval': 'baseAttackTime', 'move_speed': 'moveSpeed', 'aspd': 'attackSpeed',
+        'weight': 'massLevel'}
+RUNE_STATS = {'max_hp': 'hp', 'atk': 'atk', 'def': 'def', 'magic_resistance': 'res',
+              'move_speed': 'move_speed', 'attack_speed': 'aspd'}
+RANK = {'NORMAL': 'Normal', 'ELITE': 'Elite', 'BOSS': 'Boss'}
+
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def clean(text):
+    return re.sub(r'<(?:[@$][^>]*|/)>', '', text or '').strip()
+
+
+def difficulties(season, topic):
+    result = []
+    for row in topic['difficulties']:
+        if row['modeDifficulty'] not in ('NORMAL', 'EASY'):
+            continue
+        grade = -1 if row['modeDifficulty'] == 'EASY' else row['grade']
+        rate = STRENGTH[season][max(0, grade)]
+        rules = row['ruleDescReplacements'] or [row]
+        result.append(dict(level=grade, name=row['name'] + (f' {grade}' if grade > 0 else ''),
+                           effects=[clean(rules[-1]['ruleDesc'])], hpPerFloor=rate,
+                           atkPerFloor=20 if season == 3 and grade > 16 else rate))
+    if [r['level'] for r in result if r['level'] >= 0] != list(range(len(STRENGTH[season]))):
+        raise ValueError(f'Review the difficulty scale for IS{season}')
+    return result
+
+
+def placement(season, stage):
+    """Normal stage IDs encode their zone. Boss and event indices are NOT floor numbers.
+    Special pools follow the Floors and Nodes sections of the five English theme pages.
+    """
+    _, group, index, *_ = stage['id'].split('_')
+    if group == 'n':
+        # Zones 6 and 7 of IS5/6 are alternate sixth floors.
+        floor = str(min(int(index), 6))
+        floors = [floor]
+        if season == 3 and floor in ('5', '6'):
+            floors.append('Indigo Cradle')
+        if season == 4:
+            floors.append('Bosky')
+        if season == 5:
+            floors.append('Fragment')
+        return 'Operation', floors
+    if group == 'b':
+        boss = int(index)
+        if season == 6 and boss == 8:
+            return 'Wander into Wonderland', ['Remnant']
+        if season == 3 and boss > 7:
+            floor = 'Indigo Cradle'
+        elif season == 4 and boss == 7:
+            floor = 'Dust of Eternity'
+        elif season == 5 and boss == 8:
+            floor = 'Endless Rest'
+        elif season == 5 and boss == 9:
+            floor = 'Fragment'
+        elif season == 6 and boss >= 9:
+            floor = 'Laiqu Point'
+        elif season == 2:
+            floor = '3' if boss <= 5 else '5' if boss <= 7 else '6'
+        else:
+            floor = '3' if boss <= 3 else '5' if boss <= 5 else '6'
+        return 'Dreadful Foe', [floor]
+    if group == 'duel':
+        return 'Face-Off', ['Face-Off', 'Fragment'] if season == 5 and index != 'b' else ['Face-Off']
+    if group in ('fs', 'dv'):
+        return 'Pathfinder', ['Pathfinder']
+    if group == 'sv':
+        return 'Turmoil', ['Remnant']
+    if group in ('ev', 't'):
+        if season == 5 and index == '7' and group == 't':
+            return 'Dreadful Foe', ['Fragment']
+        return 'Special operation', ['Encounter']
+    raise ValueError(stage['id'])
+
+
+def resolve_enemy(key, refs, database, catalogue):
+    ref = refs.get(key, {})
+    eid = key.split('#')[0]
+    number = ref.get('level', 0)
+    layers = [r['enemyData'] for r in database.get(eid, []) if r['level'] <= number]
+    if ref.get('overwrittenData'):
+        layers.append(ref['overwrittenData'])
+
+    def attr(name, default=None, stat=False):
+        for layer in reversed(layers):
+            values = (layer.get('attributes') or {}) if stat else layer
+            record = values.get(name)
+            if record and record.get('m_defined'):
+                return record['m_value']
+        return default
+
+    # Local enemies can define their own stats and reuse another prefab. Only
+    # reuse its illustration on an exact name match, never its stats or link.
+    profile = catalogue.get(eid, {})
+    rank = RANK.get(attr('levelType'), profile.get('rank', 'Normal'))
+    base = {name: attr(raw, stat=True) for name, raw in ATTR.items()}
+    # MASS_LEVEL defaults to zero (https://prts.wiki/w/数值范围). Apply only
+    # after checking every inherited level and any stage-local override.
+    if base['weight'] is None and layers:
+        base['weight'] = 0
+    if base['aspd'] is None and base['attack_interval'] is not None:
+        base['aspd'] = 100
+    if base['aspd'] and base['attack_interval'] is not None:
+        base['attack_interval'] *= 100 / base['aspd']
+    base.update(physicalTaken=100, artsTaken=100)
+    enemy = dict(id=key, name=attr('name') or profile.get('name') or key, rank=rank, base=base, level=number,
+                 tags=attr('enemyTags') or [])
+    for field in ('icon', 'slug'):
+        if profile.get(field):
+            enemy[field] = profile[field]
+    if 'icon' not in enemy:
+        prefab = catalogue.get(attr('prefabKey'), {})
+        if prefab.get('icon') and prefab['name'] == enemy['name']:
+            enemy['icon'] = prefab['icon']
+        else:
+            icons = {e['icon'] for e in catalogue.values() if e['name'] == enemy['name'] and e.get('icon')}
+            if len(icons) == 1:
+                enemy['icon'] = icons.pop()
+    return enemy
+
+
+def waves(level):
+    for wave in level['waves']:
+        for fragment in wave['fragments']:
+            for action in fragment['actions']:
+                if action['actionType'] == 'SPAWN' and action['key']:
+                    yield action, False
+    for branch in (level['branches'] or {}).values():
+        for phase in branch['phases']:
+            for action in phase['actions']:
+                if action['actionType'] == 'SPAWN' and action['key']:
+                    yield action, True
+
+
+def spawn_rules(level, emergency):
+    """The roster and the timed routes must use the same group and replacement runes."""
+    groups, replacements = {}, {}
+    masks = {'ALL', 'FOUR_STAR' if emergency else 'NORMAL'}
+    for rune in level['runes'] or []:
+        key = rune['key']
+        values = {b['key']: b['valueStr'] for b in rune['blackboard'] or []}
+        enabled = rune['difficultyMask'] in masks
+        if key in ('level_hidden_group_enable', 'level_hidden_group_disable'):
+            group = values['key']
+            if enabled:
+                groups[group] = key.endswith('_enable')
+            elif key.endswith('_enable'):
+                groups.setdefault(group, False)
+        if enabled and key == 'level_enemy_replace':
+            replacements[values['key']] = values['value']
+    return groups, replacements
+
+
+def options(level, groups, replacements):
+    """Keep non-guaranteed options separate. Mutually exclusive branches and weighted
+    picks are possibilities, not extra waves to sum. Counts are per trigger for those rows.
+    """
+    result = Counter()
+    for action, branch in waves(level):
+        key = replacements.get(action['key'], action['key'])
+        group = action['hiddenGroup']
+        if groups.get(group) is False:
+            continue
+        gate = group if group and group not in groups else ''
+        random = action['randomSpawnGroupKey'] or action['randomSpawnGroupPackKey']
+        condition = 'Branch' if branch else 'Random draw' if random else ''
+        token = (key, gate, condition)
+        count = action['count'] or 1
+        if condition:
+            result[token] = max(count, result[token])
+        else:
+            result[token] += count
+    return result
+
+
+def roster(level, modes, database, catalogue):
+    refs = {r['id']: r for r in level['enemyDbRefs']}
+    normal = options(level, *modes['normal'])
+    hard = options(level, *modes['emergency']) if 'emergency' in modes else normal
+    result = []
+    for token in dict.fromkeys([*normal, *hard]):
+        key, gate, condition = token
+        enemy = resolve_enemy(key, refs, database, catalogue)
+        if condition:
+            enemy['condition'] = condition
+        if gate:
+            enemy['gate'] = gate
+        if normal[token] == hard[token]:
+            result.append(dict(enemy, count=normal[token]))
+        else:
+            if normal[token]:
+                result.append(dict(enemy, count=normal[token], form='normal'))
+            if hard[token]:
+                result.append(dict(enemy, count=hard[token], form='emergency'))
+    return result
+
+
+def stat_runes(level):
+    for rune in level['runes'] or []:
+        if rune['key'] not in ('enemy_attribute_mul', 'ebuff_attribute', 'enemy_attribute_add', 'enemy_weight_add'):
+            continue
+        mode = {'FOUR_STAR': 'emergency', 'ALL': 'all', 'NORMAL': 'normal'}[rune['difficultyMask']]
+        stats = {'value': 'weight'} if rune['key'] == 'enemy_weight_add' else RUNE_STATS
+        values = {stats[b['key']]: b['value'] for b in rune['blackboard'] if b['key'] in stats}
+        if not values:
+            continue
+        item = dict(mode=mode, type='add' if rune['key'].endswith('_add') else 'mul', values=values)
+        for b in rune['blackboard']:
+            if b['key'] == 'enemy' and b['valueStr']:
+                item['targets'] = b['valueStr'].split('|')
+        yield item
+
+
+def level_paths(stage):
+    return [path.lower() for path in [stage['levelId'], *(stage['levelReplaceIds'] or [])]]
+
+
+def compile_book(season, topic, levels, nodes, database, catalogue):
+    # The EN stage link determines eligibility. Some special operations share
+    # normal artwork, and a FOUR_STAR rune alone doesn't make a stage playable.
+    emergencies = {(stage['linkedStageId'], path): stage for stage in topic['stages'].values()
+                   if stage['difficulty'] == 'FOUR_STAR' for path in level_paths(stage)}
+    # Halo's selector.tag needs the actual stage tags, including local enemies
+    # missing from the enemy handbook. Keep only the IDs in the compiled book.
+    sarkaz = {}
+    grouped = {}
+    tabs = [str(i) for i in range(1, 7)] + ['Encounter']
+    for stage in topic['stages'].values():
+        if stage['difficulty'] != 'NORMAL':
+            continue
+        kind, floors = placement(season, stage)
+        for key in floors:
+            if key not in tabs:
+                tabs.append(key)
+        name = stage['name'].strip() or 'The End'
+        record = grouped.setdefault((name, kind, tuple(floors)), dict(id=stage['id'], name=name,
+                                                                         kind=kind, floors=floors, variants=[]))
+        for path in level_paths(stage):
+            slug = levels[path]
+            node = nodes[slug]
+            level = load(EN / 'gamedata/levels' / (path + '.json'))
+            special = emergencies.pop((stage['id'], path), None)
+            modes = {'normal': spawn_rules(level, False)}
+            if special:
+                modes['emergency'] = spawn_rules(level, True)
+            number = len(record['variants']) + 1
+            variant = dict(slug=slug, label='Original' if number == 1 else f'Variant {number}',
+                           description=clean(stage['description']),
+                           enemies=roster(level, modes, database, catalogue))
+            for enemy in variant['enemies']:
+                tagged = 'sarkaz' in enemy.pop('tags')
+                eid = enemy['id'].split('#')[0]
+                if season == 5 and sarkaz.setdefault(eid, tagged) != tagged:
+                    raise ValueError(f'IS5 Sarkaz status differs by stage for {eid}')
+            for mode, (groups, replacements) in modes.items():
+                if replacements:
+                    variant.setdefault('replacements', {})[mode] = replacements
+                enabled = sorted(group for group, active in groups.items() if active)
+                if enabled:
+                    variant.setdefault('enabledGroups', {})[mode] = enabled
+            if node.get('render'):
+                variant['render'] = '/stages-images/' + node['render']
+            if special:
+                variant['emergency'] = clean(special['eliteDesc'])
+                render = (node.get('emergency') or {}).get('render')
+                if render:
+                    variant['emergencyRender'] = '/stages-images/' + render
+            rules = list(stat_runes(level))
+            if rules:
+                variant['runes'] = rules
+            record['variants'].append(variant)
+    if emergencies:
+        raise ValueError(f'IS{season} emergency levels without a matching normal stage: {list(emergencies)}')
+    book = dict(season=season, floors=tabs, difficulties=difficulties(season, topic), stages=list(grouped.values()))
+    if season == 5:
+        book['enemyTagIds'] = {'sarkaz': sorted(eid for eid, tagged in sarkaz.items() if tagged)}
+    return book
+
+
+def main():
+    lock = load(DATA / 'upstream.lock.json')['repositories']['ArknightsAssets/ArknightsGamedata']['commit']
+    if subprocess.check_output(['git', '-C', EN, 'rev-parse', 'HEAD'], text=True).strip() != lock:
+        raise ValueError(f'Expected EN checkout at {lock}')
+    if load(DATA / 'simulator/upstream.json')['source']['commit'] != lock:
+        raise ValueError('Refresh the pinned enemy database first')
+    table = load(EN / 'gamedata/excel/roguelike_topic_table.json')
+    levels = {load(f)['id']: f.stem for f in sorted((DATA / 'stages').glob('*level_rogue*.json'))}
+    catalogue = {e['id']: e for f in sorted((DATA / 'enemies').glob('*.json')) for e in load(f)['enemies']}
+    nodes = load(DATA / 'is-nodes.json')
+    database = load(DATA / 'simulator/raw/enemy_database.json')
+    output = DATA / 'is-planner'
+    output.mkdir(exist_ok=True)
+    books = [compile_book(int(k.split('_')[1]) + 1, v, levels, nodes, database, catalogue)
+             for k, v in table['details'].items()]
+    included = [v['slug'] for book in books for s in book['stages'] for v in s['variants']]
+    if Counter(included) != Counter(levels.values()):
+        raise ValueError('Expected every level, including replacements, exactly once')
+    for book in books:
+        path = output / f"stages-{book['season']}.json"
+        print(path.name, len(book['stages']), 'stages', sum(len(s['variants']) for s in book['stages']), 'variants')
+        path.write_text(json.dumps(book, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

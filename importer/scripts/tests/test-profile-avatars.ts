@@ -19,8 +19,19 @@ test('the avatar catalogue offers only small catalogue icons, sorted, and files 
   assert.deepEqual(avatars.facilities, { 'base-skill-icons/Lone - Unknown.webp': 'Trading Post', 'base-skill-icons/Mixed - Other.webp': 'Other base skills', 'base-skill-icons/Surtr - Pyroclast.webp': 'Factory' });
 });
 
-test('the import builds the catalogue after the last stage that rewrites the asset index', () => {
+test('Endfield avatars require a roster portrait with an exact published path', () => {
+  const portraits = ['Endministrator (Female)', 'Endministrator (Male)', 'Zhuang Fangyi'].map(name => `endfield/operators/${name}.webp`);
+  const invalid = ['endfield/splash/Zhuang Fangyi.webp', 'endfield/operators/sub/a.webp',
+    'endfield/operators/..\\a.webp', 'endfield/operators/%2Fhidden.webp', 'endfield/operators/icon.webp?large.webp'];
+  const files = [...portraits, ...invalid, 'endfield/operators/Retired.webp'];
+  const endfieldOperators = [...portraits, ...invalid, 'endfield/operators/Unpublished.webp'].map(path => ({ image: '/' + path }));
+  const avatars = buildProfileAvatars({ files, operators: [], endfieldOperators });
+  assert.deepEqual(avatars.icons, portraits);
+});
+
+test('the import builds the catalogue after the roster and the last stage that rewrites the asset index', () => {
   const run = fs.readFileSync('scripts/content/run-imports.sh', 'utf8');
   const at = (name: string) => run.search(new RegExp(`^stage ${name} `, 'm'));
   assert.ok(at('profile-avatars') > at('staged-art') && at('staged-art') > 0, 'after staged-art, whose assets:update rewrites data/assets/public-asset-index.json');
+  assert.ok(at('profile-avatars') > at('endfield-tier-list') && at('endfield-tier-list') > 0);
 });

@@ -1,6 +1,9 @@
 import importlib.util
+import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 spec = importlib.util.spec_from_file_location('medal_layouts', Path(__file__).resolve().parents[1] / 'imports/import-medal-layouts.py')
 importer = importlib.util.module_from_spec(spec)
@@ -8,6 +11,24 @@ spec.loader.exec_module(importer)
 
 
 class MedalLayoutTests(unittest.TestCase):
+    def test_cn_hashed_bundles_use_their_own_cache_and_keep_previous_record_on_failure(self):
+        source = Mock(region='cn', version='second')
+        frame = 'ui/medal/[uc]groupframe.bd5073.ab'
+        icons = 'spritepack/ui_medal_icons_1.d48df1.ab'
+        source.files.return_value = {frame: 'one', icons: 'two'}
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / 'medal-set-layouts-cn.json'
+            bundles = {frame: {'md5': 'one', 'layouts': {'group': {}}}, icons: {'md5': 'two', 'sizes': {'medal': {}}}}
+            output.write_text(json.dumps({'resVersion': 'first', 'bundles': bundles}))
+            importer.import_layouts(source, output)
+            source.bundle.assert_not_called()
+            saved = output.read_text()
+            self.assertEqual(json.loads(saved), {'resVersion': 'second', 'bundles': bundles, 'backgrounds': {}})
+            source.files.return_value = {frame: 'one'}
+            with self.assertRaisesRegex(ValueError, 'icon bundles'):
+                importer.import_layouts(source, output)
+            self.assertEqual(output.read_text(), saved)
+
     def test_prefab_positions_keep_the_client_canvas_and_bottom_left_origin(self):
         rows = [
             {'id': 1, 'type': 'MonoBehaviour', 'data': {'_groupId': 'set', '_medalPosList': [{'medalId': 'medal_a', 'pos': {'x': 914.3, 'y': 223.3}}], 'm_GameObject': {'m_PathID': 2}}},

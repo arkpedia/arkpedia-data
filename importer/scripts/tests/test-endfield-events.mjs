@@ -172,6 +172,15 @@ test('a combined bulletin supplies the issue section of that notice, never the o
   }
 });
 
+test('reviewed calendar art matches a version and an exact window', () => {
+  const input = fixture();
+  const { versions: [now] } = buildCalendar(input);
+  assert.equal(now.entries.find(entry => entry.name === 'Sanity Supply').cover, '/endfield/events/sanity-supply.webp');
+  input.patches.push({ title: 'New', version: '2.0' });
+  const [later] = buildCalendar(input).versions;
+  assert.equal(later.entries.find(entry => entry.name === 'Sanity Supply').cover, undefined);
+});
+
 test('a failed article or a lost version keeps the last good file', async t => {
   const input = fixture();
   const { root, fetcher, write } = localFeed(t, input);
