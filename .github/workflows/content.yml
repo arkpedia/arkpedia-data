@@ -271,20 +271,11 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: ${{ runner.temp }}/arkpedia-asset-publisher
       - name: Publish the stage simulator's pinned art
-        continue-on-error: true
         timeout-minutes: 40
-        run: |
-          set -euo pipefail
-          batches="$RUNNER_TEMP/simulator-pins"
-          node "$RUNNER_TEMP/arkpedia-asset-publisher/simulator-pins.mjs" "$batches" 10
-          for batch in "$batches"/batch-*.json; do
-            [ -e "$batch" ] || break
-            if [ "$SECONDS" -ge 1200 ]; then echo "::notice::Simulator art: time budget reached; the rest follows with the next release."; break; fi
-            node "$RUNNER_TEMP/arkpedia-asset-publisher/unified-assets.mjs" --apply --pins="$batch" --cache="$RUNNER_TOOL_CACHE/arkpedia-public-git" --max-new-bytes="$NATIVE_NEW_BYTES" --max-total-bytes="$NATIVE_TOTAL_BYTES"
-          done
+        run: node "$RUNNER_TEMP/arkpedia-asset-publisher/simulator-pins.mjs" "$RUNNER_TEMP/simulator-pins" 10 --apply
         env:
-          # No ARKPEDIA_NATIVE_MEDIA_FILE_REUSE: the simulator reads version 1 maps only.
           ARKPEDIA_NATIVE_MEDIA_REUSE: ${{ vars.ARKPEDIA_NATIVE_MEDIA_REUSE }}
+          ARKPEDIA_NATIVE_MEDIA_FILE_REUSE: ${{ vars.ARKPEDIA_NATIVE_MEDIA_FILE_REUSE }}
           ARKPEDIA_R2_ACCOUNT_ID: '1ff51c10571eaa9934bc451e1bfdb361'
           ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID: ${{ secrets.ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID }}
           ARKPEDIA_NATIVE_R2_SECRET_ACCESS_KEY: ${{ secrets.ARKPEDIA_NATIVE_R2_SECRET_ACCESS_KEY }}
