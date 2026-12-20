@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { directory } from './contract.mjs';
 import { boundedMap } from './mirror-github-assets.mjs';
-import { mediaGroup, mediaRevision, reusesMediaFiles, validateMediaDelivery } from './mediaDelivery.mjs';
+import { MAX_MEDIA_DELIVERY_BYTES, mediaGroup, mediaRevision, reusesMediaFiles, validateMediaDelivery } from './mediaDelivery.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const directories = paths => [...new Set(paths.map(directory))].sort();
@@ -40,6 +40,7 @@ function fileMap(repository, placed) {
   const sorted = (value, inner) => Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1).map(([key, item]) => [key, inner(item)]));
   return sorted(map, folders => sorted(folders, names => names.sort()));
 }
+const fileMapBytes = (repository, placed) => Buffer.byteLength(JSON.stringify(fileMap(repository, placed)));
 
 /** Readiness hashes prove complete same-path groups, not merely equal file sizes.
  * Only completed physical copies are candidates; aliases are flattened, never chained.
@@ -106,13 +107,13 @@ export async function planMediaReuse(repository, revision, files, shards, receip
     if (!locations) { targets.set(group, revision); continue; }
     const placed = placeGroup(repository, revision, group, locations, physical);
     targets.set(group, placed.target);
-    if (placed.files.length) shared.push({ ...placed, group, saved: members.reduce((sum, file) => sum + (locations.get(file.path) === revision ? 0 : file.bytes), 0), cost: JSON.stringify(fileMap(repository, [placed])).length });
+    if (placed.files.length) shared.push({ ...placed, group, saved: members.reduce((sum, file) => sum + (locations.get(file.path) === revision ? 0 : file.bytes), 0), cost: fileMapBytes(repository, [placed]) });
   }
   // The folders that save most per map byte keep their entries; the rest are stored whole,
   // as all are while single-file reuse is off.
   const kept = [];
   for (const item of shared.sort((a, b) => b.saved / b.cost - a.saved / a.cost || (a.group < b.group ? -1 : 1))) {
-    if (identical && item.saved >= MIN_FILE_REUSE_BYTES && JSON.stringify(fileMap(repository, [...kept, item])).length <= MAX_FILE_MAP_BYTES) kept.push(item);
+    if (identical && item.saved >= MIN_FILE_REUSE_BYTES && fileMapBytes(repository, [...kept, item]) <= MAX_FILE_MAP_BYTES) kept.push(item);
     else targets.set(item.group, revision);
   }
   const counts = new Map();
@@ -122,6 +123,17 @@ export async function planMediaReuse(repository, revision, files, shards, receip
   // A directory deleted by the new source must not reappear from the baseline.
   for (const group of physical.get(baseRevision)?.keys() ?? []) if (!targets.has(group)) overrides[group] = revision;
   const native = { version: kept.length ? 2 : 1, baseRevision, overrides: Object.fromEntries(Object.entries(overrides).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)), ...(kept.length ? { files: fileMap(repository, kept) } : {}) };
-  validateMediaDelivery({ [repository]: { [revision]: native } });
+  const delivery = { [repository]: { [revision]: native } };
+  // An old snapshot may predate thousands of folders in the most-used copy.
+  // Naming the retained groups instead preserves every physical file target.
+  if (native.version === 1 && baseRevision !== revision && Buffer.byteLength(JSON.stringify(delivery)) > MAX_MEDIA_DELIVERY_BYTES) {
+    const allowed = new Set(files.map(file => file.path));
+    for (const paths of physical.get(revision)?.values() ?? []) {
+      for (const path of paths) assert.ok(allowed.has(path), 'Unexpected native path at alternate base');
+    }
+    native.baseRevision = revision;
+    native.overrides = Object.fromEntries([...targets].filter(([, target]) => target !== revision).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+  }
+  validateMediaDelivery(delivery);
   return native;
 }

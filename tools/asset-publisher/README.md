@@ -79,6 +79,14 @@ maps; data readiness carries bounded `media` maps for its dependencies. Git JSON
 and historical URLs remain unchanged. `media-reuse.mjs`, `mediaDelivery.mjs` and
 `media-reuse.test.mjs` are vendored from the app with local imports only.
 
+An old simulator snapshot may omit thousands of model folders present in a
+newer physical copy. If masking those folders exceeds the 128,000-byte
+version 1 map limit, the publisher uses the requested revision as the default
+and lists the retained folders stored elsewhere. It checks for unexpected
+files at that revision before changing the default. Every retained file still
+resolves to the same physical copy. An oversized replacement map or readiness
+receipt still stops publication before writes.
+
 Deploy the app consumer with `nativeMediaDelivery: 1` first; publication refuses
 reuse without that clean production capability. Enable the same flag in both
 repositories after verification. Keep the existing per-run/total byte budgets,
@@ -98,8 +106,9 @@ most 8,000 bytes a revision: past that, the folders that save least are stored w
 
 Set the variable only after an app release that advertises `nativeMediaFiles: 1` is in
 production. Until then the publisher refuses to write. Turning it off stops new version 2
-maps and leaves published ones. The stage simulator step never sets it, because the
-simulator's own map reader (`tools/arkpedia/media-delivery.mjs` there) takes version 1 only.
+maps and leaves published ones. The simulator has [file map support](https://github.com/arkpedia/arkpedia-stage-simulator/pull/62).
+Its optional publisher uses the same two switches as the main mirror. SD and
+L2D models always stay in complete bundles on version 1 maps.
 The app's `docs/development/unified-asset-storage.md` has the full description.
 
 ## Event media before a site Preview
@@ -127,9 +136,20 @@ verification. Normal content releases continue using the repository flag.
 
 The stage simulator (`arkpedia/arkpedia-stage-simulator`) loads its own commit-pinned
 art and lists every revision in `data/arkpedia-asset-pins.json` on its `master`
-branch. After a release's own media, the Content release copies those revisions with
-the same unified publisher, lease and budgets (`simulator-pins.mjs`, batches of 10).
-The step is best effort: it cannot fail the release or hold the live pointer back.
-Published revisions are skipped later, and no batch starts after 20 minutes, so a
-large first backlog is finished over several releases. Only `image`, `skin`, `sd`
-and `l2d` art repositories are accepted from that list.
+branch. After the live pointer advances, the optional `simulator_art` job runs
+`simulator-pins.mjs` with a directory, batch size 10 and explicit `--apply`.
+Without `--apply` the command only writes pin files. Only `image`, `skin`,
+`sd` and `l2d` repositories are accepted. When both media reuse switches
+are enabled, batches with image or skin pins go first. Group membership stays
+unchanged so complete batches can still bypass inventory.
+
+Each batch invokes the same unified publisher and uses the normal lease when
+needed. The optional job shares one `NATIVE_NEW_BYTES` upload allowance across
+all batches. It keeps another `NATIVE_NEW_BYTES` available under
+`NATIVE_TOTAL_BYTES` for the next primary release. A batch that would use
+that reserve or exceed the remaining allowance is deferred before writes.
+The job logs a notice and stops. No batch starts after 20 minutes.
+
+Invalid receipts, lost leases and violations of the ordinary hard budgets still
+fail the simulator job. Inspect its step result separately from the overall
+release status. Published batches can be verified again on the next release.
