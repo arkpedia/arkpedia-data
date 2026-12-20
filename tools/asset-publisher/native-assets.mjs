@@ -44,7 +44,7 @@ const size = value => Number.isSafeInteger(value) && value >= 0;
 const same = (a, b) => a.bytes === b.bytes && a.md5 === b.md5;
 
 /** Both adapters are bucket-scoped. Reads are bounded, writes are create-only. */
-export function nativeStore(client, bucket) {
+export function nativeStore(client, bucket, operations) {
   assert([SOURCE_BUCKET, NATIVE_BUCKET].includes(bucket), 'Unexpected asset bucket');
   const source = bucket === SOURCE_BUCKET;
   const allowed = key => source ? key.startsWith(`${PREFIX}/`) : publicKey(key);
@@ -55,6 +55,7 @@ export function nativeStore(client, bucket) {
       const tokens = new Set();
       let token;
       do {
+        if (operations) operations.inventoryListRequests++;
         const result = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
         for (const item of result.Contents || []) {
           const etag = item.ETag?.replaceAll('"', '');
@@ -70,6 +71,8 @@ export function nativeStore(client, bucket) {
     },
     async get(key, limit) {
       assert(allowed(key), 'Unexpected asset read');
+      const receipt = !source && (key.startsWith('__ready/') || key.startsWith(`${PREFIX}/ready/`));
+      if (receipt && operations) operations.receiptReads++;
       const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
       try {
         assert(size(result.ContentLength) && result.ContentLength <= limit, 'Oversized asset read');
@@ -81,7 +84,9 @@ export function nativeStore(client, bucket) {
           chunks.push(Buffer.from(chunk));
         }
         assert(bytes === result.ContentLength, 'Truncated asset read');
-        return Buffer.concat(chunks);
+        const body = Buffer.concat(chunks);
+        if (receipt) assert(result.ETag?.replaceAll('"', '') === md5(body), 'Native receipt checksum mismatch');
+        return body;
       } finally { result.Body?.destroy?.(); }
     },
     async head(key) {
@@ -109,8 +114,8 @@ export function nativeStore(client, bucket) {
 }
 
 /** Cross-repository exclusion. GitHub concurrency groups only span one repository. */
-export async function acquireNativeLease(client, { now = Date.now } = {}) {
-  const store = nativeStore(client, NATIVE_BUCKET);
+export async function acquireNativeLease(client, { now = Date.now, operations } = {}) {
+  const store = nativeStore(client, NATIVE_BUCKET, operations);
   let previous;
   try {
     const response = await client.send(new GetObjectCommand({ Bucket: NATIVE_BUCKET, Key: LEASE_KEY }));

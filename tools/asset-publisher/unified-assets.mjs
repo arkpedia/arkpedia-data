@@ -4,36 +4,42 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { COMMIT, REPOSITORIES, assetReferences, descriptor, maxFileBytes, objectKey, publicFile, readyKey } from './contract.mjs';
+import { assetReferences, descriptor, maxFileBytes, objectKey, publicFile, readyKey } from './contract.mjs';
 import { boundedMap, mirrorRevision, revisionMetadata, source, verifyGitBlob } from './mirror-github-assets.mjs';
 import { planMediaReuse } from './media-reuse.mjs';
+import { MAX_READY_BYTES, MAX_READY_PINS, readyIdentity as pin, validateReadiness } from './mediaReadiness.mjs';
+import { verifyReceiptGraph } from './readiness-graph.mjs';
 import { mediaRevision, validateMediaDelivery } from './mediaDelivery.mjs';
 import { NATIVE_BUCKET, acquireNativeLease, dedupDataKey, nativeContentType, nativeKey, nativePublisherClient, nativeStore } from './native-assets.mjs';
 
 const md5 = bytes => createHash('md5').update(bytes).digest('hex');
 const readyPath = (repository, revision) => repository === 'arkpedia-data' ? readyKey(repository, revision) : `__ready/${repository}/${revision}`;
 const validSize = value => Number.isSafeInteger(value) && value >= 0;
-function pin(value) {
-  assert.ok(value && REPOSITORIES.has(value.repository) && COMMIT.test(value.revision), 'Expected approved immutable public source');
-  return `${value.repository}/${value.revision}`;
-}
 function receipt(bytes, repository, revision) {
-  const saved = JSON.parse(bytes);
-  assert.ok(saved.version === 1 && saved.repository === repository && saved.revision === revision
-    && Number.isSafeInteger(saved.files) && saved.files > 0 && validSize(saved.bytes) && saved.shards
-    && Object.entries(saved.shards).every(([key, value]) => /^[a-f0-9]{64}$/.test(key) && /^[a-f0-9]{64}$/.test(value)), 'Invalid unified readiness receipt');
-  for (const ref of saved.references || []) { pin(ref); assert.notEqual(ref.repository, 'arkpedia-data'); }
-  return saved;
+  assert.ok(bytes.length <= MAX_READY_BYTES, 'Oversized unified readiness receipt');
+  return validateReadiness(JSON.parse(bytes), repository, revision);
+}
+
+/** A missing or unreadable receipt requires the leased inventory path. Malformed
+ * immutable records fail closed, even if all their dependencies are present. */
+export async function verifyReadyPins(pins, destination) {
+  return verifyReceiptGraph(pins, async ({ repository, revision }) => {
+    let body;
+    try { body = await destination.get(readyPath(repository, revision), MAX_READY_BYTES); }
+    catch { return null; }
+    return body == null ? null : receipt(body, repository, revision);
+  });
 }
 
 export async function planUnifiedAssets(pins, destination, resolveSource, { reuseMedia = false, reuseFiles = false } = {}) {
-  assert.ok(Array.isArray(pins) && pins.length && pins.length <= 10_000, 'An immutable source plan is required');
+  assert.ok(Array.isArray(pins) && pins.length && pins.length <= MAX_READY_PINS, 'An immutable source plan is required');
   const existing = await destination.list('');
   const receipts = new Map();
   async function readReceipt(repository, revision, key) {
     const identity = pin({ repository, revision });
     if (receipts.has(identity)) return receipts.get(identity);
-    const body = await destination.get(key, 1_000_000);
+    assert.ok(existing.has(key), `Missing physical readiness receipt: ${identity}`);
+    const body = await destination.get(key, MAX_READY_BYTES);
     assert.ok(existing.get(key).bytes === body.length && existing.get(key).md5 === md5(body), 'Unified receipt changed during inventory');
     const saved = receipt(body, repository, revision);
     receipts.set(identity, saved);
@@ -50,23 +56,24 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
     });
     reuseReceiptsLoaded = true;
   }
-  const queue = [...pins], visited = new Set(), media = [], data = [], desired = new Map(), identities = [];
+  const queue = new Map(), media = [], data = [], desired = new Map(), identities = [];
+  const enqueue = ref => {
+    queue.set(pin(ref), ref);
+    assert.ok(queue.size <= MAX_READY_PINS, 'Too many referenced public revisions');
+  };
+  pins.forEach(enqueue);
   const add = (key, item) => {
     if (desired.has(key)) assert.deepEqual(desired.get(key), item, 'Conflicting unified object descriptors');
     desired.set(key, item);
     const saved = existing.get(key);
     if (saved) assert.ok(saved.bytes === item.bytes && (!item.md5 || saved.md5 === item.md5), `Immutable unified conflict: ${key}`);
   };
-  for (const current of queue) {
-    const identity = pin(current);
-    if (visited.has(identity)) continue;
-    assert.ok(visited.size < 10_000, 'Too many referenced public revisions');
-    visited.add(identity);
+  for (const [identity, current] of queue) {
     const { repository, revision } = current;
     const key = readyPath(repository, revision);
     if (existing.has(key)) {
       const saved = await readReceipt(repository, revision, key);
-      queue.push(...(saved.references || []));
+      saved.references?.forEach(enqueue);
       identities.push({ repository, revision, reused: true });
       continue;
     }
@@ -81,7 +88,7 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
         const ref = { repository, revision }; references.set(pin(ref), ref);
       }
     });
-    queue.push(...references.values());
+    references.forEach(enqueue);
     const metadata = await revisionMetadata({ repository, revision, files: input.files, references: [...references.values()] });
     if (reuseMedia && repository !== 'arkpedia-data') await loadReuseReceipts();
     const legacyHashes = new Map();
@@ -122,7 +129,7 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
       });
     }
     receipts.set(identity, { ...metadata.receipt, ...(native ? { native } : {}) });
-    assert.ok(entry.body.length <= 1_000_000, 'Native readiness exceeds reader limit');
+    assert.ok(entry.body.length <= MAX_READY_BYTES, 'Native readiness exceeds reader limit');
     if (repository !== 'arkpedia-data') add(key, { bytes: entry.body.length, md5: md5(entry.body) });
     identities.push({ repository, revision, reused: false });
   }
@@ -138,24 +145,29 @@ export async function planUnifiedAssets(pins, destination, resolveSource, { reus
     }
     validateMediaDelivery(mediaDelivery);
     entry.body = Object.keys(mediaDelivery).length ? Buffer.from(JSON.stringify({ ...entry.metadata.receipt, media: mediaDelivery })) : entry.metadata.body;
-    assert.ok(entry.body.length <= 1_000_000, 'Data readiness exceeds reader limit');
+    assert.ok(entry.body.length <= MAX_READY_BYTES, 'Data readiness exceeds reader limit');
+    receipts.set(pin(entry), receipt(entry.body, entry.repository, entry.revision));
     add(readyPath(entry.repository, entry.revision), { bytes: entry.body.length, md5: md5(entry.body) });
   }
+  // A partial miss must never let an invalid completed dependency pass through
+  // the slow path. Only read additional storage targets named by this plan.
+  const checked = await verifyReceiptGraph(pins, ({ repository, revision }) => readReceipt(repository, revision, readyPath(repository, revision)));
+  assert.ok(checked, 'Incomplete unified receipt graph');
   let existingBytes = 0, newBytes = 0, newObjects = 0;
   for (const item of existing.values()) { assert.ok(validSize(item.bytes), 'Invalid unified inventory size'); existingBytes += item.bytes; }
   for (const [key, item] of desired) if (!existing.has(key)) { newBytes += item.bytes; newObjects++; }
   assert.ok(validSize(existingBytes + newBytes), 'Unified inventory exceeds safe integer range');
-  const mediaDelivery = {};
-  for (const identity of identities) {
-    const saved = receipts.get(`${identity.repository}/${identity.revision}`);
-    if (saved?.native) { mediaDelivery[identity.repository] ??= {}; mediaDelivery[identity.repository][identity.revision] = saved.native; }
-  }
+  const { mediaDelivery, verifiedReceipts } = checked;
   return { existing, media, data, desired, summary: { existingBytes, newBytes, newObjects, totalBytes: existingBytes + newBytes, identities,
-    source: 'immutable GitHub repositories', destination: NATIVE_BUCKET, oldBucketRequired: false, mediaDelivery } };
+    source: 'immutable GitHub repositories', destination: NATIVE_BUCKET, oldBucketRequired: false, mediaDelivery, verifiedReceipts } };
+}
+
+function checkBudgets({ maxNewBytes, maxTotalBytes }) {
+  assert.ok(validSize(maxNewBytes) && validSize(maxTotalBytes) && maxTotalBytes > 0, 'Explicit integer byte budgets are required');
 }
 
 export async function publishUnifiedAssets(plan, destination, { maxNewBytes, maxTotalBytes, log = console.log }) {
-  assert.ok(validSize(maxNewBytes) && validSize(maxTotalBytes) && maxTotalBytes > 0, 'Explicit integer byte budgets are required');
+  checkBudgets({ maxNewBytes, maxTotalBytes });
   assert.ok(plan.summary.newBytes <= maxNewBytes && plan.summary.totalBytes <= maxTotalBytes, 'Unified storage budget exceeded; no asset writes performed');
   // Complete every media dependency before publishing any newly referenced JSON.
   for (const entry of plan.media) {
@@ -198,7 +210,7 @@ export async function publishUnifiedAssets(plan, destination, { maxNewBytes, max
   } } });
 }
 
-export async function main(args = process.argv.slice(2)) {
+export async function main(args = process.argv.slice(2), { createClient = nativePublisherClient, log = console.log } = {}) {
   const options = {};
   for (const arg of args) {
     const [key, ...value] = arg.split('=');
@@ -207,19 +219,33 @@ export async function main(args = process.argv.slice(2)) {
     options[key] = value.join('=');
   }
   assert.ok(options['--pins'], 'Explicit immutable source pins are required');
-  const client = nativePublisherClient();
+  const pins = JSON.parse(await readFile(options['--pins'], 'utf8'));
+  const budgets = { maxNewBytes: Number(options['--max-new-bytes']), maxTotalBytes: Number(options['--max-total-bytes']) };
+  if ('--apply' in options) checkBudgets(budgets);
+  const operations = { inventoryListRequests: 0, receiptReads: 0 };
+  const client = createClient();
   let lease, heartbeat;
   try {
     if ('--apply' in options) {
-      lease = await acquireNativeLease(client);
+      const ready = await verifyReadyPins(pins, nativeStore(client, NATIVE_BUCKET, operations));
+      if (ready) {
+        const summary = { existingBytes: null, newBytes: 0, newObjects: 0, totalBytes: null, skippedInventory: true,
+          source: 'immutable GitHub repositories', destination: NATIVE_BUCKET, oldBucketRequired: false,
+          remainingBytes: null, ...operations, ...ready };
+        log(JSON.stringify(summary, null, 2));
+        if (options['--report']) await writeFile(options['--report'], JSON.stringify({ observedAt: new Date().toISOString(), applied: true, ...summary }, null, 2));
+        return;
+      }
+      lease = await acquireNativeLease(client, { operations });
       heartbeat = setInterval(() => { lease.renew().catch(() => {}); }, 60_000); heartbeat.unref();
     }
-    const destination = lease?.destination || nativeStore(client, NATIVE_BUCKET);
-    const pins = JSON.parse(await readFile(options['--pins'], 'utf8'));
+    const destination = lease?.destination || nativeStore(client, NATIVE_BUCKET, operations);
     const cache = resolve(options['--cache'] || '.cache/github-unified');
     const reuseFiles = process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true' && process.env.ARKPEDIA_NATIVE_MEDIA_FILE_REUSE === 'true';
     const plan = await planUnifiedAssets(pins, destination, (repository, revision) => source(repository, revision, cache), { reuseMedia: process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true', reuseFiles });
-    console.log(JSON.stringify(plan.summary, null, 2));
+    Object.assign(plan.summary, operations, { skippedInventory: false,
+      remainingBytes: lease ? budgets.maxTotalBytes - plan.summary.totalBytes : null });
+    log(JSON.stringify(plan.summary, null, 2));
     if (lease) {
       if (process.env.ARKPEDIA_NATIVE_MEDIA_REUSE === 'true') {
         const response = await fetch('https://www.arkpedia.net/build-info.json', { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
@@ -228,7 +254,7 @@ export async function main(args = process.argv.slice(2)) {
         assert.ok(!reuseFiles || info.nativeMediaFiles === 1, 'Production must support single-file media reuse before publication');
       }
       lease.assertValid();
-      await publishUnifiedAssets(plan, destination, { maxNewBytes: Number(options['--max-new-bytes']), maxTotalBytes: Number(options['--max-total-bytes']) });
+      await publishUnifiedAssets(plan, destination, { ...budgets, log });
       lease.assertValid();
     }
     if (options['--report']) await writeFile(options['--report'], JSON.stringify({ observedAt: new Date().toISOString(), applied: !!lease, ...plan.summary }, null, 2));
