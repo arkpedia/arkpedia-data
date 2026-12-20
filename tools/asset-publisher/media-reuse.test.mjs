@@ -69,7 +69,7 @@ test('new data preserves referenced media mappings without reading unrelated his
     assert.equal(repository, 'arkpedia-data', 'completed media must not load Git sources');
     return { files: [json], read: async value => value.body };
   }, { reuseMedia: true });
-  assert.deepEqual(f.gets, [`__ready/${image}/${b}`]);
+  assert.deepEqual(f.gets, [`__ready/${image}/${b}`, `__ready/${image}/${a}`], 'verify the mapped storage pin, leaving unrelated history untouched');
   assert.equal(plan.media.length, 0);
   assert.deepEqual(JSON.parse(plan.data[0].body).media[image][b], native);
   await publishUnifiedAssets(plan, f.store, { maxNewBytes: 1_000_000, maxTotalBytes: 2_000_000, log: () => {} });

@@ -9,8 +9,9 @@ matching Arkpedia commit `a91e58c7a4dd52ec65ab40aafa2925cc964c31c9`, adapted onl
 Keep its source synchronized with `scripts/content/native-assets.mjs`; keep the
 contract and original mirror synchronized too. It uses the existing dependency.
 
-Production native delivery is **not activated**. An isolated sample canary passed
-in the application change. When `ARKPEDIA_NATIVE_ASSETS_MIRROR=true`, the mirror job also creates immutable, URL-shaped media copies in
+The legacy migration path used an isolated sample canary. When
+`ARKPEDIA_NATIVE_ASSETS_MIRROR=true` and unified publication is disabled,
+the mirror job also creates immutable, URL-shaped media copies in
 `arkpedia-public-assets-direct` before the live-pointer publisher can run. Failure,
 including either storage budget being exceeded, blocks the pointer update.
 `ARKPEDIA_ASSETS_DELIVERY=native` with mirroring disabled fails explicitly.
@@ -45,7 +46,29 @@ Interrupted runs verify and reuse existing native paths before resuming.
 Existing completed revisions do not need a Git fetch or old-bucket reads. Activate both publishers only after
 the historical media/JSON migrations and new-bucket reader checks pass.
 
-Unified publication and the shared Git metadata/source helpers match the same application commit. The public copy changes only relative imports; keep all three publisher modules and their tests synchronized.
+Keep unified publication, the shared Git source helpers, `mediaReadiness.mjs`,
+`readiness-graph.mjs` and their tests synchronized with the application. The
+public copy uses local imports.
+
+### Completed revisions
+
+An apply run first reads the requested receipts and follows each referenced
+revision once, including the physical targets of native folder and file maps.
+The publisher checks length, ETag, identity, counts, directory digests and
+map structure. Data receipts must agree with each referenced media map.
+A fully verified batch uses no lease, inventory, Git fetch or writes.
+
+Missing or unreadable receipts require a new inventory under the renewable
+lease. The publisher checks inventory MD5 and sizes before trusting receipts,
+enforces both storage budgets before asset writes, and stops on corrupt
+records or missing physical dependencies. Keep historical files and receipts.
+Reverting the publisher changes only how it verifies existing pins.
+
+Each batch reports `receiptReads`, `verifiedReceipts`, `inventoryListRequests`
+(LIST pages), and `skippedInventory`. The storage totals and `remainingBytes`
+are null on a skipped inventory. A planning run gives current storage usage.
+The workflow's `unified-assets.test.mjs` imports `receipt-reuse.cases.mjs` to
+exercise full batches, corrupt receipts and fallback under the lease.
 
 ### Native reuse compatibility
 

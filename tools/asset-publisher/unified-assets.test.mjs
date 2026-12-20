@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { nativeKey } from './native-assets.mjs';
 import { planUnifiedAssets, publishUnifiedAssets } from './unified-assets.mjs';
 import { MAX_BYTES, MAX_MEDIA_BYTES, objectKey, readyKey } from './contract.mjs';
+import './receipt-reuse.cases.mjs';
 
 const hash = (type, bytes) => createHash(type).update(bytes).digest('hex');
 const mediaRepo = 'arkpedia-image-assets', mediaRev = 'a'.repeat(40), dataRev = 'b'.repeat(40), oldRev = 'c'.repeat(40);
