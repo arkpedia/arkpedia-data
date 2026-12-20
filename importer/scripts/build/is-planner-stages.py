@@ -45,6 +45,10 @@ def clean(text):
 
 
 def difficulties(season, topic):
+    if season not in STRENGTH:
+        raise ValueError(f'IS{season} is new in the Global tables. Add its per-floor enemy strength to STRENGTH, '
+                         f'review placement() for its floors and bosses, then add its entry to '
+                         f'source/data/is-planner/themes.json so the planner offers it')
     result = []
     for row in topic['difficulties']:
         if row['modeDifficulty'] not in ('NORMAL', 'EASY'):

@@ -141,3 +141,21 @@ test('season effects keep their dependencies and unresolved rules', () => {
   assert.ok(!item(6, 'tongbao', 'Bal-Cold').effects, 'tile buffs must never affect the whole squad');
   assert.equal(run(6).artifacts.find(x => x.name === 'Golden Chalice').aspdPerFiveIngots, 7);
 });
+
+test('the planner theme list names exactly the seasons with stage and run records', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { themes } = data('is-planner/themes.json');
+  const ids = themes.map(theme => theme.id);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b), 'themes are in order');
+  assert.equal(new Set(ids).size, ids.length, 'one entry per theme');
+  const folder = new URL('../../../source/data/is-planner/', import.meta.url);
+  const seasons = readdirSync(folder).map(name => /^stages-(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+  assert.deepEqual(ids, seasons, 'add a theme entry with each new stages file, and records with each new entry');
+  for (const theme of themes) {
+    assert.equal(data(`is-planner/stages-${theme.id}.json`).season, theme.id);
+    assert.equal(run(theme.id).season, theme.id);
+    assert.match(theme.art, /^\/content-art\/[\w./-]+\.webp$/);
+    assert.match(theme.focus, /^\d{1,3}%$/);
+    assert.ok(theme.name.trim() && theme.short.trim());
+  }
+});
