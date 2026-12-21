@@ -306,6 +306,36 @@ index as the list of stages that get a page. `check-completeness.mjs` fails a re
 in which a listed stage fields an enemy with no record or no `enemies-index.json` row.
 
 
+## Stronghold Protocol seasons
+
+`scripts/build/build-stronghold-season.mjs` builds the Stronghold Protocol records (alliances,
+operators, items, strategies, decisions, enemy groups, bosses, tier prices, modes and
+`season.json`) from a client's `activity_table`. It reads both shapes the game has used, through
+`scripts/lib/stronghold-season.mjs`: the seasonal `activity.AUTOCHESS_SEASON.<act>` block of
+Global up to "Alliance", and the versioned `activity.AUTOCHESS.<act>.<version>` blocks CN moved
+to with "Regulation" (`act3autochess`, V3_1 then the V3_1_1 expansion), dated by
+`autoChessData.versionInfoDict`.
+
+- **CN, nightly** (stage `stronghold-next`): `--client cn` writes CN's newest season to
+  `data/gamemodes/stronghold-next/`, beside Global's, so the site is ready before Global gets it.
+  Readers do not see it. Names come by game id from the EN tables (operators by charId, then
+  `game-account-map.json` for CN-only ones; alliances by bond id; enemies by handbook id). CN
+  lines become English through `importer/config/stronghold-provisional-en.json`: its `official`
+  map is Global's own wording for the same CN line in a season both clients played (regenerate it
+  with `scripts/build/stronghold-official-lines.mjs`, never edit it), and its `names` and `lines`
+  are provisional translations. A row built from those says `provisional: true`; a CN line the
+  table lacks stays CN, marks the row `untranslated: true` and is reported, so a CN update shows
+  up as new lines to translate.
+- **Global, by hand for now**: with no `--client`, it writes the season that has started on
+  Global to `data/gamemodes/stronghold/`. It never takes a season the client announces before
+  its start. It is not a nightly stage yet: Global renamed four items since the records were
+  last built (Tough Launcher is Resilient Launcher), and the app checks its Stronghold guides
+  against those names, so the app must read the guides by season before Global's records are
+  rebuilt every night.
+
+`official-stronghold-text` reads the same two shapes and, when the records carry `season.json`,
+the season they name.
+
 ## Simplified Chinese operator text
 
 The record and story stages pair Global operators against the English tables. They count

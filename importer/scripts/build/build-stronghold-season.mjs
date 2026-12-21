@@ -45,16 +45,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newestSeason, seasonLabel, startedSeason } from '../lib/stronghold-season.mjs';
+import { cnTableUrl, rawUrl } from '../content/pin-upstream.mjs';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 export const GLOBAL_DIR = 'data/gamemodes/stronghold';
 export const NEXT_DIR = 'data/gamemodes/stronghold-next';
 export const PROVISIONAL = 'config/stronghold-provisional-en.json';
 
-const RAW = {
-  en: 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/master/en/gamedata',
-  cn: 'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata',
-};
+/** A table or level the run's checkout lacks, at the run's pinned commit: CN from the mirror
+ *  upstream-cn settled on, Global from its pinned mirror. */
+const rawFile = (client, rel) => (client === 'cn'
+  ? cnTableUrl(rel)
+  : rawUrl(process.cwd(), 'ArknightsAssets/ArknightsGamedata', `en/gamedata/${rel}`));
 
 /** Where a client's tables are: the run's own checkout first, so a full refresh and this agree. */
 const tableRoot = client => (client === 'cn'
@@ -66,11 +68,11 @@ function gamedata(client, rel) {
   if (existsSync(cached)) return cached;
   // The pipeline's sparse checkout is far bigger than the few tables this wants, and a level
   // it did not take is fetched alone.
-  const loose = path.join('.cache/stronghold', client, rel);
+  const loose = path.join('.cache/upstream/stronghold-tables', client, rel);
   if (!existsSync(loose)) {
     console.log(`  fetching ${client} ${rel}`);
     mkdirSync(path.dirname(loose), { recursive: true });
-    execFileSync('curl', ['-sSL', '--fail', '-A', 'ArkpediaBot/1.0', '-o', loose, `${RAW[client]}/${rel}`]);
+    execFileSync('curl', ['-sSL', '--fail', '-A', 'ArkpediaBot/1.0', '-o', loose, rawFile(client, rel)]);
   }
   return loose;
 }

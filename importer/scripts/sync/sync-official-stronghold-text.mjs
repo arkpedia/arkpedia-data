@@ -32,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { strongholdSeasons } from '../lib/stronghold-season.mjs';
 
 export const OUTPUT = 'data/official-stronghold-text.json';
 const LANGUAGES = ['ja', 'ko', 'zh-CN'];
@@ -48,18 +49,22 @@ export const plain = value => lines(text(value).replace(/<[@$][^>]*>|<\/>/g, '')
 const same = (client, record) => plain(client) === lines(record);
 const sorted = object => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-/** A season's data: the activity entry itself, or the part of it that holds the alliances. */
-const seasonPart = value => (value?.bondInfoDict ? value : Object.values(value ?? {}).find(part => part?.bondInfoDict));
-
-/** The EN client's Stronghold season the records describe: its activity id and data. */
-export function strongholdSeason(english, alliances) {
-  const seasons = Object.entries(english?.activity?.AUTOCHESS_SEASON ?? {})
-    .map(([id, value]) => ({ id, data: seasonPart(value) }))
-    .filter(season => season.data);
+/**
+ * The EN client's Stronghold season the records describe: its activity id, version and data.
+ * Both table shapes are read (scripts/lib/stronghold-season.mjs): the seasonal one, and the
+ * versioned one CN moved to with "Regulation". The records' own season.json, when there is
+ * one, names the block; otherwise the season naming most of the site's alliances, the newest
+ * of equals.
+ */
+export function strongholdSeason(english, alliances, recorded = null) {
+  const seasons = strongholdSeasons(english);
+  const own = recorded && seasons.find(season => season.id === recorded.id && (season.version ?? null) === (recorded.version ?? null));
+  if (own) return own;
   const named = season => alliances.filter(alliance => Object.values(season.data.bondInfoDict).some(bond => text(bond.name) === alliance.alliance)).length;
-  const best = seasons.sort((a, b) => named(b) - named(a))[0];
-  if (!best || named(best) < alliances.length * FEWEST_SHARE) throw new Error('en: no Stronghold season names the site\'s alliances');
-  return best;
+  const best = seasons.map((season, order) => ({ season, order, count: named(season) }))
+    .sort((a, b) => b.count - a.count || b.order - a.order)[0];
+  if (!best || best.count < alliances.length * FEWEST_SHARE) throw new Error('en: no Stronghold season names the site\'s alliances');
+  return best.season;
 }
 
 /** A client's data for the season, and whether it is that very season. A client that has
@@ -67,13 +72,11 @@ export function strongholdSeason(english, alliances) {
  *  for alliance names only: a bond id names the alliance itself (yanShip), while an effect id
  *  is a slot a later season fills with another effect (aceffect_band_31 is Snowfield's Gift in
  *  EN's season and 重点监护 in CN's, 2026-12-11). */
-function seasonData(table, id, label) {
-  const seasons = Object.entries(table?.activity ?? {}).filter(([type]) => type.startsWith('AUTOCHESS'))
-    .flatMap(([, entries]) => Object.entries(entries ?? {}).map(([key, value]) => ({ key, data: seasonPart(value) })))
-    .filter(season => season.data);
-  const exact = seasons.find(season => season.key === id);
+function seasonData(table, season, label) {
+  const seasons = strongholdSeasons(table);
+  const exact = seasons.find(entry => entry.id === season.id && (entry.version ?? null) === (season.version ?? null));
   if (exact) return { data: exact.data, exact: true };
-  const latest = seasons.sort((a, b) => b.key.localeCompare(a.key, 'en', { numeric: true }))[0];
+  const latest = seasons.at(-1);
   if (!latest) throw new Error(`${label}: activity_table has no Stronghold season`);
   return { data: latest.data, exact: false };
 }
@@ -142,10 +145,11 @@ export function syncOfficialStrongholdText(root, tables) {
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
   const record = name => read(path.join(root, RECORDS, `${name}.json`));
   const records = { alliances: record('alliances'), tactical: record('tactical_decisions'), bounty: record('bounty_decisions'), strategies: record('strategies'), items: record('items') };
-  const season = strongholdSeason(read(tables.en), records.alliances);
+  const recordedFile = path.join(root, RECORDS, 'season.json');
+  const season = strongholdSeason(read(tables.en), records.alliances, fs.existsSync(recordedFile) ? read(recordedFile) : null);
   const ids = strongholdIds(records, season.data);
-  const text = Object.fromEntries(LANGUAGES.map(lang => [lang, officialStrongholdText(ids, seasonData(read(tables[lang]), season.id, lang), lang, records.alliances.length)]));
-  fs.writeFileSync(path.join(root, OUTPUT), `${JSON.stringify({ version: 1, season: season.id, text })}\n`);
+  const text = Object.fromEntries(LANGUAGES.map(lang => [lang, officialStrongholdText(ids, seasonData(read(tables[lang]), season, lang), lang, records.alliances.length)]));
+  fs.writeFileSync(path.join(root, OUTPUT), `${JSON.stringify({ version: 1, season: season.id, ...(season.version ? { seasonVersion: season.version } : {}), text })}\n`);
   return text;
 }
 

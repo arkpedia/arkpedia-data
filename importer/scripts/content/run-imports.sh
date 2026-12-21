@@ -122,6 +122,13 @@ stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 --
 # record's English; a client on another season gives alliance names only. After official-names,
 # whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
 stage official-stronghold-text --needs upstream-cn,upstream-en,official-names -- node scripts/sync/sync-official-stronghold-text.mjs
+# The Stronghold Protocol season CN plays now (data/gamemodes/stronghold-next/), beside the one
+# Global plays, so the site is ready before Global gets it. Readers do not see it. Names come by
+# game id from the EN tables; CN lines become English through
+# config/stronghold-provisional-en.json, and a line it lacks stays CN and is reported. When
+# Global opens that season, the Global build writes the client's own text into
+# data/gamemodes/stronghold/ (scripts/build/build-stronghold-season.mjs).
+stage stronghold-next --needs upstream-cn,upstream-en -- node scripts/build/build-stronghold-season.mjs --client cn
 # The game's own words for the furniture event pages list (a theme's name and description, each
 # piece's name and how it is had) in the same three languages (data/official-furniture-text.json),
 # joined on the theme and furniture ids event-rewards.json gives them. A description or "how it is
