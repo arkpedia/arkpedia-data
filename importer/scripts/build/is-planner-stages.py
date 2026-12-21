@@ -57,7 +57,16 @@ def load(path):
 
 
 def clean(text):
-    return re.sub(r'<(?:[@$][^>]*|/)>', '', text or '').strip()
+    # The CN table writes a line break as a backslash and an n; the EN table writes the newline.
+    return re.sub(r'<(?:[@$][^>]*|/)>', '', (text or '').replace('\\n', '\n')).strip()
+
+
+def enemy_rows(database):
+    """enemy id -> rows. Kengxxiao's CN mirror, which the import reads, writes enemy_database as
+    {enemies: [{Key, Value}]}; the other mirrors write {id: rows}."""
+    if isinstance(database.get('enemies'), list):
+        return {entry['Key']: entry['Value'] for entry in database['enemies'] if entry.get('Key')}
+    return database
 
 
 def difficulties(season, topic):
@@ -403,7 +412,7 @@ def main():
     cn_table = load(CN / 'gamedata/excel/roguelike_topic_table.json')
     # Per enemy and level, Global wins; a level only CN has (a form new in the theme) is kept.
     cn_database = {}
-    for eid, rows in load(CN / 'gamedata/levels/enemydata/enemy_database.json').items():
+    for eid, rows in enemy_rows(load(CN / 'gamedata/levels/enemydata/enemy_database.json')).items():
         known = {row['level'] for row in database.get(eid, [])}
         cn_database[eid] = sorted([*database.get(eid, []), *(row for row in rows if row['level'] not in known)],
                                   key=lambda row: row['level'])
@@ -414,7 +423,9 @@ def main():
             continue
         book = compile_book(int(key.split('_')[1]) + 1, topic, levels, nodes, cn_database, catalogue, CN)
         books.append(book)
-        included += [v['slug'] for s in book['stages'] for v in s['variants'] if v['slug'] in set(levels.values())]
+        # Distinct: IS7 plays four Hunt layouts (c-5, c-6, c-7, c-9) as Encounter special
+        # operations too, so a level can be two of its planner stages.
+        included += sorted({v['slug'] for s in book['stages'] for v in s['variants'] if v['slug'] in set(levels.values())})
     if Counter(included) != Counter(levels.values()):
         raise ValueError('Expected every level, including replacements, exactly once')
     for book in books:

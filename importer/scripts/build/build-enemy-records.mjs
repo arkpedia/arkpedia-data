@@ -54,8 +54,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { excel, levelsDir } from '../stage-pipeline/lib/gamedata.mjs';
-import { asList, enemySlugs, plain } from '../stage-pipeline/lib/level.mjs';
+import { cnEnemyDatabase, cnExcel, excel, levelsDir } from '../stage-pipeline/lib/gamedata.mjs';
+import { asList, cnOnlyEnemies, enemyCatalogue, enemySlugs, plain } from '../stage-pipeline/lib/level.mjs';
+import { cnTopicsAhead } from '../stage-pipeline/lib/levelfiles.mjs';
 import { text } from '../stage-pipeline/lib/text.mjs';
 import { beginStage } from '../lib/quarantine.mjs';
 import { handbookAbilities, handbookDescription } from './enemy-handbook-text.mjs';
@@ -331,13 +332,31 @@ function main() {
   }
   const alerts = beginStage(ROOT, 'enemies');
   const handbookTable = excel('enemy_handbook_table');
-  const handbook = handbookTable.enemyData || {};
+  const handbook = { ...(handbookTable.enemyData || {}) };
   const bands = asList(handbookTable.levelInfoList);
-  const races = handbookTable.raceData || {};
+  const races = { ...(handbookTable.raceData || {}) };
   const databaseFile = path.join(levelsDir, 'enemydata', 'enemy_database.json');
   if (!fs.existsSync(databaseFile)) throw new Error(`missing ${databaseFile}`);
   const database = readJson(databaseFile);
   const slugOf = enemySlugs(handbook);
+  // While an Integrated Strategies theme only CN has is in the stage dataset, the enemies
+  // only CN has that its stages field (stage-pipeline/lib/level.mjs, cnOnlyEnemies): their
+  // CN handbook row and database rows, under the id slug the stage records give them. An
+  // id Global has is never one of these, so its record is built from the EN tables as
+  // before, and once Global has the enemy its EN rows take over, name and slug both.
+  const cnOnly = new Set();
+  if (cnTopicsAhead().length) {
+    const cnHandbook = cnExcel('enemy_handbook_table') || {};
+    const cnDatabase = cnEnemyDatabase() || {};
+    for (const [id, entry] of cnOnlyEnemies(enemyCatalogue())) {
+      if (!entry.slug || !cnHandbook.enemyData?.[id] || !cnDatabase[id]) continue;
+      handbook[id] = cnHandbook.enemyData[id];
+      database[id] = cnDatabase[id];
+      slugOf.set(id, entry.slug);
+      cnOnly.add(id);
+    }
+    for (const [tag, race] of Object.entries(cnHandbook.raceData || {})) races[tag] ??= race;
+  }
   const idBySlug = new Map([...slugOf].map(([id, slug]) => [slug, id]));
 
   // The existing partition: which bundle each enemy lives in, where in it, and its icon.
@@ -346,18 +365,30 @@ function main() {
   const position = new Map();         // enemy id -> its place in that bundle
   const iconOf = new Map();           // enemy id -> icon as recorded
   const recorded = new Map();         // enemy id -> the record as filed, kept if its entries vanish
+  const registryNow = readJson(CONTENTS);
+  const fileEnemy = (enemy, contentId) => {
+    if (filedIn.has(enemy.id)) throw new Error(`${enemy.id} is filed in two bundles`);
+    filedIn.set(enemy.id, contentId);
+    position.set(enemy.id, position.size);
+    iconOf.set(enemy.id, enemy.icon ?? null);
+    recorded.set(enemy.id, enemy);
+  };
   for (const file of fs.readdirSync(BUNDLES).sort()) {
     if (!file.endsWith('.json')) continue;
     const bundle = readJson(path.join(BUNDLES, file));
     if (bundles.has(bundle.content.id)) throw new Error(`two bundles for content ${bundle.content.id}`);
-    bundles.set(bundle.content.id, { file, content: bundle.content, ids: [] });
-    for (const enemy of bundle.enemies || []) {
-      if (filedIn.has(enemy.id)) throw new Error(`${enemy.id} is filed in two bundles`);
-      filedIn.set(enemy.id, bundle.content.id);
-      position.set(enemy.id, position.size);
-      iconOf.set(enemy.id, enemy.icon ?? null);
-      recorded.set(enemy.id, enemy);
+    if (bundle.content.kind === 'integrated_strategies' && registryNow[bundle.content.id]) {
+      // An IS theme's bundle is named as the stage dataset names the theme: a theme only CN
+      // has goes by its CN name until Global ships it, and then by the English one, file and
+      // all. The other kinds keep the content block they were filed under (see the re-key below).
+      const content = registryNow[bundle.content.id];
+      const named = bundleFile(content);
+      bundles.set(content.id, { file: named, content, ids: [], renamedFrom: named === file ? null : file });
+      for (const enemy of bundle.enemies || []) fileEnemy(enemy, content.id);
+      continue;
     }
+    bundles.set(bundle.content.id, { file, content: bundle.content, ids: [] });
+    for (const enemy of bundle.enemies || []) fileEnemy(enemy, bundle.content.id);
   }
 
   // Which listed stages field which enemies, per content.
@@ -392,8 +423,27 @@ function main() {
   // Facing several, it is left where it is and reported: which rerun it became is a
   // question for a person. Facing none is normal -- Defense Protocols, Design of Strife
   // and the first RA season were minted from mode tables no stage names.
-  const registry = readJson(CONTENTS);
+  const registry = registryNow;
   const rows = new Map(readJson(APPEARANCES).map((row) => [row.id, row]));
+  // An IS theme's row is named as the stage dataset names the theme, as its bundle is above.
+  for (const [id, row] of rows) {
+    const content = registry[id];
+    if (row.kind !== 'integrated_strategies' || !content) continue;
+    if (row.name !== content.name || (row.label ?? null) !== (content.label ?? null)) {
+      rows.set(id, { ...row, label: content.label ?? null, name: content.name });
+    }
+  }
+  // An enemy whose slug has changed -- a CN-only enemy Global has now named -- takes its rows
+  // with it, so no row lists a slug no record has.
+  for (const [id, enemy] of recorded) {
+    const now = slugOf.get(id);
+    if (!now || now === enemy.slug) continue;
+    for (const [contentId, row] of rows) {
+      if (!row.enemies.includes(enemy.slug)) continue;
+      const enemies = [...new Set(row.enemies.map((s) => (s === enemy.slug ? now : s)))].sort(byCodePoint);
+      rows.set(contentId, { ...row, enemy_count: enemies.length, enemies });
+    }
+  }
   const same = (a, b) => a.kind === b.kind && a.name === b.name && (a.label ?? null) === (b.label ?? null);
   const rekeyed = [];
   for (const [oldId, bundle] of [...bundles]) {
@@ -458,7 +508,9 @@ function main() {
   for (const id of [...added].sort((a, b) => handbook[a].sortId - handbook[b].sortId || byCodePoint(a, b))) {
     const name = plain(handbook[id].name);
     const index = text(handbook[id].enemyIndex);
-    let icon = iconPath(name);
+    // A CN-only enemy's picture is named after its id: its name is Chinese until Global
+    // names it, and the path stays when it does (a recorded icon is kept).
+    let icon = iconPath(cnOnly.has(id) ? id : name);
     if (claimed.has(icon)) icon = iconPath(`${name} (${index && index !== '-' ? index : id})`);
     if (claimed.has(icon)) icon = iconPath(`${name} (${id})`);
     claimed.add(icon);
@@ -491,6 +543,7 @@ function main() {
       .sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity)
         || a.sort - b.sort || byCodePoint(a.slug, b.slug));
     const body = { schema_version: SCHEMA_VERSION, content: bundle.content, enemies };
+    if (bundle.renamedFrom) fs.rmSync(path.join(BUNDLES, bundle.renamedFrom));
     if (writeIfChanged(path.join(BUNDLES, bundle.file), body)) written += 1;
   }
 

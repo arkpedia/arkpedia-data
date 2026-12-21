@@ -54,7 +54,7 @@ Only a stage the EN tables already name reads a CN level. `levelIds()` lists the
 folder alone, because a level file there becomes a stage record even without a
 stage_table row (`synthetic.mjs`), and CN-only stages never arrive by design.
 
-There are two declared exceptions, both in `levelfiles.mjs`. The first is `cnSeasonLevels()`: the operations
+There are three declared exceptions, all in `levelfiles.mjs`. The first is `cnSeasonLevels()`: the operations
 of a Contingency Contract Battleplan season the CN season table lists and the EN one does
 not yet (CCB #5 in 2026-11). CN runs a season about half a year ahead on maps readers
 prepare for, and its contracts are already published from CN snapshots. A level is
@@ -91,6 +91,27 @@ enemy appearances) skip it; every enemy in the eight records already has an enem
 There is no render: the CN art's `map/` has none for these levels, and
 `import-stage-renders.mjs` plans renders for stage_table rows only, so no fallback is asked
 for a mode level. `scripts/tests/test-matrix-levels.ts` holds the rule to that width.
+
+The third is `cnTopicLevels()`: an Integrated Strategies theme the CN
+`roguelike_topic_table` lists and the EN one does not (IS7, `rogue_6`, in 2026-12; the IS
+planner already offers it from the CN tables). A level is admitted only because that theme's
+CN stage rows name it (`levelId` and `levelReplaceIds`) and a mirror carries it, EN first;
+a file merely sitting under `obt/roguelike/` is not, nor is a level another content already
+registered. The theme is filed like any other (`IS7`, `contents.mjs`), under the CN client's
+name and with no Global release date, and its stages are slugged as every IS stage is
+(`isw-no_level_obt_roguelike_ro6_level_rogue6_1-1`). Unlike the other two families, its
+records keep the CN client's text until Global ships the theme, as the planner does:
+`tableLevelMetadata()` reads the theme's CN names and descriptions (and only those; the CN
+table writes a line break as a backslash and an n, which becomes a newline), `forGlobal()`
+keeps a stage-local enemy's Chinese name where Global has no English one, and the enemies
+only CN has (`cnOnlyEnemies()`, `level.mjs`) are named in Chinese and slugged by id, on
+this theme's stages and maps alone. `build-enemy-records.mjs` files those enemies under the
+theme with id-named icons. When the EN table lists the theme, every EN table and level file
+takes over on the next refresh: the records and their maps keep their slugs, the names turn
+English, the enemy bundle is renamed with its theme, and an enemy whose slug changes takes
+its appearance rows along. `scripts/tests/test-cn-is-topic-levels.ts` holds the rule to that
+width. On the pins of 2026-12-21 (EN `fe3f9e8`, CN Kengxxiao `c9e0261`): 113 records and maps, 36 of them a variation of another, and
+31 enemy records; no other stage record, map or enemy record changed.
 
 Rehearsed on the 2026-09-25 pins: 186 more maps, 321 stage records gaining a map, and
 mapless contents down from 15 to 1 (Operational Intelligence, which no mirror carries).

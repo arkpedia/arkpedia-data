@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { convertBuff } from '../sync/is-planner-runs.mjs';
 
 const data = path => JSON.parse(readFileSync(new URL('../../../source/data/' + path, import.meta.url)));
@@ -174,8 +174,19 @@ test('IS7 comes from the CN tables with its own floors, rules and endings until 
   assert.equal(bosses.ro6_b_7, 'What the Blind See');
   const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
   assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
-  assert.ok(book.stages.flatMap(stage => stage.variants).every(variant => variant.noRecord), 'IS7 has no stage records yet');
-  for (const season of [2, 3, 4, 5, 6]) assert.ok(data(`is-planner/stages-${season}.json`).stages.flatMap(stage => stage.variants).every(variant => !variant.noRecord));
+  // Every layout has a stage record from the CN tables (stage-pipeline/lib/levelfiles.mjs, cnTopicLevels),
+  // so a map, playback and a Stage details page, under the slug the planner links to.
+  for (const season of [2, 3, 4, 5, 6, 7]) {
+    for (const variant of data(`is-planner/stages-${season}.json`).stages.flatMap(stage => stage.variants)) {
+      assert.ok(!variant.noRecord, `${variant.slug} has a stage record`);
+      assert.ok(existsSync(new URL(`../../../source/data/stages/${variant.slug}.json`, import.meta.url)), `${variant.slug} has a stage record`);
+    }
+  }
+  const record = data('stages/isw-no_level_obt_roguelike_ro6_level_rogue6_1-1.json');
+  assert.deepEqual([record.name, record.content.label, record.content.name], ['猎犬病原', 'IS7', '沉沦者的黑流树海']);
+  assert.ok(!record.description.includes('\\n'), 'the CN table\'s written line breaks are newlines');
+  // Enemies only CN has get records too, which the planner links to.
+  assert.ok(enemies.some(enemy => enemy.slug === 'enemy_2145_cadejo' && enemy.icon), 'CN-only enemies link to their records');
   assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
   const runs = run(7);
   assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);

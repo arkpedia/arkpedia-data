@@ -699,6 +699,13 @@ Floor names and the difficulty name are unofficial translations in
 `CN_TERMS`. Add the theme to `source/data/is-planner/themes.json` with
 `"cnOnly": true`. Once Global's table has the theme, the EN tables win on the
 next refresh: drop `cnOnly` and replace `CN_TERMS` with the official names.
-Its stage maps need stage records, which the stage pipeline does not yet make
-for a CN-only theme; until then the planner links each variant to the slug the
-pipeline will use and is marked `noRecord`, which hides its Stage details link.
+Its stages get records, maps and enemy records from the nightly stage refresh
+(`importer/scripts/stage-pipeline/README.md`, the third declared CN-only family):
+names and descriptions stay Chinese, and enemies only CN has are filed under the
+theme with a Chinese name, an id slug (`enemy_2145_cadejo`) and an id-named icon,
+which the image sync fetches from CN `enemy/`. Their map renders are staged by
+`is-nodes` and appear in `is-nodes.json` once the release publishes them; rerun
+`is-planner-stages.py` then to give the planner its thumbnails. A variant whose
+level has no stage record yet is still marked `noRecord`. When Global ships the
+theme, the next refresh renames the records, the enemy bundle (file and all) and
+the enemies' slugs, with no hand step; the planner files need their usual rerun.

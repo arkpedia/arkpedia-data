@@ -176,12 +176,11 @@ export function matrixLevels({ batches = matrixBatches(), find = levelFile } = {
  * longer here and the EN tables, names and level files take over on the next refresh, with
  * nothing to remove. Empty when the CN tables are not on disk.
  */
-export function cnTopicsAhead({
-  en = excel('roguelike_topic_table'),
-  cn = cnExcel('roguelike_topic_table'),
-} = {}) {
-  const global = new Set(Object.keys(en?.topics || {}));
+export function cnTopicsAhead({ cn = cnExcel('roguelike_topic_table'), en } = {}) {
   const out = [];
+  // CN first: without the CN tables there is nothing to compare, and the EN table is not read.
+  if (!cn?.topics) return out;
+  const global = new Set(Object.keys((en ?? excel('roguelike_topic_table'))?.topics || {}));
   for (const id of Object.keys(cn?.topics || {}).sort()) {
     if (global.has(id) || !cn.details?.[id]) continue;
     out.push({ id, topic: cn.topics[id], detail: cn.details[id] });
