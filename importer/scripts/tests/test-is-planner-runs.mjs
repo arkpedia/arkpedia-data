@@ -159,3 +159,24 @@ test('the planner theme list names exactly the seasons with stage and run record
     assert.ok(theme.name.trim() && theme.short.trim());
   }
 });
+
+test('IS7 comes from the CN tables with its own floors, rules and endings until Global has it', () => {
+  const theme = data('is-planner/themes.json').themes.find(row => row.id === 7);
+  assert.equal(theme.cnOnly, true);
+  const book = data('is-planner/stages-7.json');
+  assert.deepEqual(book.lateFloors, ['Source Confluence', 'What the Blind See']);
+  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', ...book.lateFloors]) assert.ok(book.floors.includes(floor), floor);
+  assert.ok(!book.floors.includes('6'), 'IS7 has five regular floors');
+  assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, 25]);
+  const bosses = Object.fromEntries(book.stages.filter(stage => stage.kind === 'Dreadful Foe').map(stage => [stage.id, stage.floors[0]]));
+  assert.equal(bosses.ro6_b_6, 'Source Confluence');
+  assert.equal(bosses.ro6_b_7, 'What the Blind See');
+  const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
+  assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
+  assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
+  const runs = run(7);
+  assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);
+  assert.ok(runs.endings.every(row => row.source.startsWith('https://prts.wiki/')));
+  assert.ok(runs.artifacts.every(row => row.icon), 'every IS7 relic has its picture');
+  assert.equal(runs.mechanics.find(row => row.id === 'development').name, 'Game of Life');
+});

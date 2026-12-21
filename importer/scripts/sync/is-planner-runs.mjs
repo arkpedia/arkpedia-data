@@ -268,7 +268,7 @@ function mechanics(season, details, modules, development, item, races) {
       return [option(node.buffId, node.buffName + ' · #' + node.buffId.split('_').at(-1), node.rawDesc[0],
         [friendly({ [stat]: info.displayNum / 100 })])];
     });
-    add('development', season === 6 ? 'Ageless Erudition' : 'Historical Reconstruction',
+    add('development', { 6: 'Ageless Erudition', 7: 'Game of Life' }[season] ?? 'Historical Reconstruction',
       'Select only permanent stat nodes already unlocked in this theme.', nodes, true);
   }
   return controls;
@@ -345,9 +345,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   fs.mkdirSync(folder, { recursive: true });
   console.log(fileURLToPath(folder), ref, createHash('sha256').update(raw).digest('hex'));
   const races = raceSelectors();
-  for (const season of [2, 3, 4, 5, 6]) {
-    const run = buildRuns(table, season, files, races);
+  const write = (from, season) => {
+    const run = buildRuns(from, season, files, races);
     console.log(season, run.artifacts.length, run.artifacts.filter(row => row.effects).length, run.endings.length);
     fs.writeFileSync(new URL('runs-' + season + '.json', folder), JSON.stringify(run) + '\n');
-  }
+  };
+  for (const season of [2, 3, 4, 5, 6]) write(table, season);
+  // A theme only CN has comes from the CN table of the same mirror commit (argv[3], or the
+  // cn/ sibling of the EN table given). Global wins wherever both have the theme.
+  const cnFile = process.argv[3] ?? (process.argv[2] && process.argv[2].replace(/\/en\/gamedata\//, '/cn/gamedata/'));
+  if (!cnFile || cnFile === process.argv[2] || !fs.existsSync(cnFile)) throw new Error('Give the CN roguelike_topic_table as the second argument');
+  const cn = JSON.parse(fs.readFileSync(cnFile));
+  for (const key of Object.keys(cn.details).filter(key => !table.details[key])) write(cn, Number(key.split('_')[1]) + 1);
 }

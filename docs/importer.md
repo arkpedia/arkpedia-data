@@ -687,3 +687,17 @@ then run `python3 scripts/build/is-planner-stages.py` and
 Refresh stages first because the run builder reads enemy tags from them. Review
 floor rules and ending guide steps before publishing. The file numbers use the
 Global convention, from Phantom at IS2 through Sui at IS6.
+
+A theme only CN has (IS7, *The Black Flow of the Drowning Seekers*, in Dec 2026)
+comes from the `cn/` tables and levels of the same pinned mirror commit
+(`ARKPEDIA_CN_GAMEDATA`, default the `cn` sibling of `ARKPEDIA_EN`; for the runs,
+the CN table as a second argument or the `cn/` sibling of the EN table). Its
+enemies use the CN enemy database only where Global has no entry, and keep the
+site's English name where one exists; stage, relic and rule text stays Chinese.
+Floor names and the difficulty name are unofficial translations in
+`CN_TERMS`. Add the theme to `source/data/is-planner/themes.json` with
+`"cnOnly": true`. Once Global's table has the theme, the EN tables win on the
+next refresh: drop `cnOnly` and replace `CN_TERMS` with the official names.
+Its stage maps need stage records, which the stage pipeline does not yet make
+for a CN-only theme; until then the planner links each variant to the slug the
+pipeline will use.

@@ -17,6 +17,9 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[3] / 'source/data'
 EN = Path(os.environ.get('ARKPEDIA_EN', '.cache/upstream/en-gamedata/en')).resolve()
+# A theme CN has run and Global has not comes from the CN tables of the same pinned mirror.
+# Global wins wherever both have something: only themes missing from the EN table read CN.
+CN = Path(os.environ.get('ARKPEDIA_CN_GAMEDATA', EN.parent / 'cn')).resolve()
 
 # Enemy strength columns in https://arknights.wiki.gg/wiki/IS{2..6}#Difficulty_levels
 # and the "敌人难度" tables in prts.wiki's five corresponding theme pages (Dec 2026).
@@ -27,6 +30,13 @@ STRENGTH = {
     4: [0] * 5 + [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16],
     5: [0] * 5 + [1, 2, 3, 5, 6, 7, 8, 10, 13, 16, 20, 21, 22, 22],
     6: [0] * 4 + [1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 15, 18, 21, 25],
+    # IS7 from prts.wiki 沉沦者的黑流树海 (游戏难度 table, 敌人难度 column, Dec 2026).
+    7: [0] * 5 + [1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, 25],
+}
+# English for the structural words of a CN-only theme: unofficial until Global names them.
+# Stage, relic and rule text stays in the game's Chinese.
+CN_TERMS = {
+    7: {'difficulty': {'保密等级': 'Classified'}, 'confluence': 'Source Confluence', 'blind': 'What the Blind See'},
 }
 ATTR = {'hp': 'maxHp', 'atk': 'atk', 'def': 'def', 'res': 'magicResistance',
         'attack_interval': 'baseAttackTime', 'move_speed': 'moveSpeed', 'aspd': 'attackSpeed',
@@ -56,7 +66,8 @@ def difficulties(season, topic):
         grade = -1 if row['modeDifficulty'] == 'EASY' else row['grade']
         rate = STRENGTH[season][max(0, grade)]
         rules = row['ruleDescReplacements'] or [row]
-        result.append(dict(level=grade, name=row['name'] + (f' {grade}' if grade > 0 else ''),
+        name = CN_TERMS.get(season, {}).get('difficulty', {}).get(row['name'], row['name'])
+        result.append(dict(level=grade, name=name + (f' {grade}' if grade > 0 else ''),
                            effects=[clean(rules[-1]['ruleDesc'])], hpPerFloor=rate,
                            atkPerFloor=20 if season == 3 and grade > 16 else rate))
     if [r['level'] for r in result if r['level'] >= 0] != list(range(len(STRENGTH[season]))):
@@ -69,6 +80,8 @@ def placement(season, stage):
     Special pools follow the Floors and Nodes sections of the five English theme pages.
     """
     _, group, index, *_ = stage['id'].split('_')
+    if season == 7:
+        return placement_7(group, index, stage)
     if group == 'n':
         # Zones 6 and 7 of IS5/6 are alternate sixth floors.
         floor = str(min(int(index), 6))
@@ -112,7 +125,27 @@ def placement(season, stage):
     raise ValueError(stage['id'])
 
 
-def resolve_enemy(key, refs, database, catalogue):
+def placement_7(group, index, stage):
+    """IS7 from prts.wiki 关卡一览/活动关卡 (沉沦者的黑流树海): five floors, two alternate sixth
+    floors (O: 源流交汇处 with 畸症, i: 盲目者所见 with 熄日) and the Hunt (追猎) battles."""
+    terms = CN_TERMS[7]
+    if group == 'n':
+        number = int(index)
+        return 'Operation', [str(number) if number <= 5 else terms['confluence'] if number == 6 else terms['blind']]
+    if group == 'b':
+        boss = int(index)
+        floor = '3' if boss <= 3 else '5' if boss <= 5 else terms['confluence'] if boss == 6 else terms['blind']
+        return 'Dreadful Foe', [floor]
+    if group == 'c':
+        return 'Hunt', ['Hunt']
+    if group == 'duel':
+        return 'Face-Off', ['Face-Off']
+    if group in ('t', 's'):
+        return 'Special operation', ['Encounter']
+    raise ValueError(stage['id'])
+
+
+def resolve_enemy(key, refs, database, catalogue, english_first=False):
     ref = refs.get(key, {})
     eid = key.split('#')[0]
     number = ref.get('level', 0)
@@ -142,7 +175,9 @@ def resolve_enemy(key, refs, database, catalogue):
     if base['aspd'] and base['attack_interval'] is not None:
         base['attack_interval'] *= 100 / base['aspd']
     base.update(physicalTaken=100, artsTaken=100)
-    enemy = dict(id=key, name=attr('name') or profile.get('name') or key, rank=rank, base=base, level=number,
+    # A CN-only theme's database names enemies in Chinese: keep the site's English name where it has one.
+    names = [profile.get('name'), attr('name')] if english_first else [attr('name'), profile.get('name')]
+    enemy = dict(id=key, name=next((n for n in names if n), key), rank=rank, base=base, level=number,
                  tags=attr('enemyTags') or [])
     for field in ('icon', 'slug'):
         if profile.get(field):
@@ -212,14 +247,14 @@ def options(level, groups, replacements):
     return result
 
 
-def roster(level, modes, database, catalogue):
+def roster(level, modes, database, catalogue, english_first=False):
     refs = {r['id']: r for r in level['enemyDbRefs']}
     normal = options(level, *modes['normal'])
     hard = options(level, *modes['emergency']) if 'emergency' in modes else normal
     result = []
     for token in dict.fromkeys([*normal, *hard]):
         key, gate, condition = token
-        enemy = resolve_enemy(key, refs, database, catalogue)
+        enemy = resolve_enemy(key, refs, database, catalogue, english_first)
         if condition:
             enemy['condition'] = condition
         if gate:
@@ -238,7 +273,13 @@ def stat_runes(level):
     for rune in level['runes'] or []:
         if rune['key'] not in ('enemy_attribute_mul', 'ebuff_attribute', 'enemy_attribute_add', 'enemy_weight_add'):
             continue
-        mode = {'FOUR_STAR': 'emergency', 'ALL': 'all', 'NORMAL': 'normal'}[rune['difficultyMask']]
+        mode = {'FOUR_STAR': 'emergency', 'ALL': 'all', 'NORMAL': 'normal'}.get(rune['difficultyMask'])
+        if mode is None:
+            # IS7's SIX_STAR (one Hunt map, level_rogue6_c-7) is a form no stage of the table
+            # opens, so the planner cannot show it. Leave its modifiers out rather than guess.
+            if rune['difficultyMask'] != 'SIX_STAR':
+                raise ValueError(f"Unknown difficulty mask {rune['difficultyMask']}")
+            continue
         stats = {'value': 'weight'} if rune['key'] == 'enemy_weight_add' else RUNE_STATS
         values = {stats[b['key']]: b['value'] for b in rune['blackboard'] if b['key'] in stats}
         if not values:
@@ -254,7 +295,16 @@ def level_paths(stage):
     return [path.lower() for path in [stage['levelId'], *(stage['levelReplaceIds'] or [])]]
 
 
-def compile_book(season, topic, levels, nodes, database, catalogue):
+def level_slug(stage, path):
+    """The stage pipeline's file stem for an IS level: every IS code is shared, so the stem is
+    the code plus the level id (names.mjs, stageSlugs). Used where no stage record exists yet."""
+    code = re.sub(r'[^0-9A-Za-z-]+', '_', stage['code']).strip('_-').lower()
+    return code + '_' + re.sub(r'[^0-9A-Za-z-]+', '_', 'level_' + path).strip('_-').lower()
+
+
+def compile_book(season, topic, levels, nodes, database, catalogue, source=None):
+    source = source or EN
+    cn_only = source != EN
     # The EN stage link determines eligibility. Some special operations share
     # normal artwork, and a FOUR_STAR rune alone doesn't make a stage playable.
     emergencies = {(stage['linkedStageId'], path): stage for stage in topic['stages'].values()
@@ -263,7 +313,7 @@ def compile_book(season, topic, levels, nodes, database, catalogue):
     # missing from the enemy handbook. Keep only the IDs in the compiled book.
     sarkaz = {}
     grouped = {}
-    tabs = [str(i) for i in range(1, 7)] + ['Encounter']
+    tabs = [str(i) for i in range(1, 6 if season == 7 else 7)] + ['Encounter']
     for stage in topic['stages'].values():
         if stage['difficulty'] != 'NORMAL':
             continue
@@ -275,9 +325,10 @@ def compile_book(season, topic, levels, nodes, database, catalogue):
         record = grouped.setdefault((name, kind, tuple(floors)), dict(id=stage['id'], name=name,
                                                                          kind=kind, floors=floors, variants=[]))
         for path in level_paths(stage):
-            slug = levels[path]
-            node = nodes[slug]
-            level = load(EN / 'gamedata/levels' / (path + '.json'))
+            # A CN-only theme may come before its stage records and map renders.
+            slug = levels[path] if not cn_only else levels.get(path) or level_slug(stage, path)
+            node = nodes[slug] if not cn_only else nodes.get(slug, {})
+            level = load(source / 'gamedata/levels' / (path + '.json'))
             special = emergencies.pop((stage['id'], path), None)
             modes = {'normal': spawn_rules(level, False)}
             if special:
@@ -285,7 +336,7 @@ def compile_book(season, topic, levels, nodes, database, catalogue):
             number = len(record['variants']) + 1
             variant = dict(slug=slug, label='Original' if number == 1 else f'Variant {number}',
                            description=clean(stage['description']),
-                           enemies=roster(level, modes, database, catalogue))
+                           enemies=roster(level, modes, database, catalogue, cn_only))
             for enemy in variant['enemies']:
                 tagged = 'sarkaz' in enemy.pop('tags')
                 eid = enemy['id'].split('#')[0]
@@ -311,6 +362,9 @@ def compile_book(season, topic, levels, nodes, database, catalogue):
     if emergencies:
         raise ValueError(f'IS{season} emergency levels without a matching normal stage: {list(emergencies)}')
     book = dict(season=season, floors=tabs, difficulties=difficulties(season, topic), stages=list(grouped.values()))
+    if season == 7:
+        # Planner depth for floors without a number: the alternate sixth floors.
+        book['lateFloors'] = [CN_TERMS[7]['confluence'], CN_TERMS[7]['blind']]
     if season == 5:
         book['enemyTagIds'] = {'sarkaz': sorted(eid for eid, tagged in sarkaz.items() if tagged)}
     return book
@@ -332,6 +386,15 @@ def main():
     books = [compile_book(int(k.split('_')[1]) + 1, v, levels, nodes, database, catalogue)
              for k, v in table['details'].items()]
     included = [v['slug'] for book in books for s in book['stages'] for v in s['variants']]
+    # Themes only CN has: compiled from CN levels, with the CN enemy database for enemies Global lacks.
+    cn_table = load(CN / 'gamedata/excel/roguelike_topic_table.json')
+    cn_database = {**load(CN / 'gamedata/levels/enemydata/enemy_database.json'), **database}
+    for key, topic in cn_table['details'].items():
+        if key in table['details']:
+            continue
+        book = compile_book(int(key.split('_')[1]) + 1, topic, levels, nodes, cn_database, catalogue, CN)
+        books.append(book)
+        included += [v['slug'] for s in book['stages'] for v in s['variants'] if v['slug'] in set(levels.values())]
     if Counter(included) != Counter(levels.values()):
         raise ValueError('Expected every level, including replacements, exactly once')
     for book in books:
