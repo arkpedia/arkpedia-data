@@ -168,6 +168,7 @@ test('IS7 comes from the CN tables with its own floors, rules and endings until 
   for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', ...book.lateFloors]) assert.ok(book.floors.includes(floor), floor);
   assert.ok(!book.floors.includes('6'), 'IS7 has five regular floors');
   assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, 25]);
+  assert.deepEqual(book.difficulties.slice(0, 4).map(row => [row.hpScale, row.atkScale]), [[0.6, 0.7], [0.8, 0.8], [undefined, undefined], [0.9, 0.9]]);
   const bosses = Object.fromEntries(book.stages.filter(stage => stage.kind === 'Dreadful Foe').map(stage => [stage.id, stage.floors[0]]));
   assert.equal(bosses.ro6_b_6, 'Source Confluence');
   assert.equal(bosses.ro6_b_7, 'What the Blind See');

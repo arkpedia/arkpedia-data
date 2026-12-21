@@ -38,6 +38,11 @@ STRENGTH = {
 CN_TERMS = {
     7: {'difficulty': {'保密等级': 'Classified'}, 'confluence': 'Source Confluence', 'blind': 'What the Blind See'},
 }
+# Unlisted enemy HP and ATK multipliers of single grades, from the prts.wiki difficulty table
+# notes ("仅限该难度"). The planner applies them on top of the per-floor strength.
+GRADE_SCALE = {
+    7: {0: (0.6, 0.7), 1: (0.8, 0.8), 3: (0.9, 0.9)},
+}
 ATTR = {'hp': 'maxHp', 'atk': 'atk', 'def': 'def', 'res': 'magicResistance',
         'attack_interval': 'baseAttackTime', 'move_speed': 'moveSpeed', 'aspd': 'attackSpeed',
         'weight': 'massLevel'}
@@ -67,9 +72,13 @@ def difficulties(season, topic):
         rate = STRENGTH[season][max(0, grade)]
         rules = row['ruleDescReplacements'] or [row]
         name = CN_TERMS.get(season, {}).get('difficulty', {}).get(row['name'], row['name'])
-        result.append(dict(level=grade, name=name + (f' {grade}' if grade > 0 else ''),
-                           effects=[clean(rules[-1]['ruleDesc'])], hpPerFloor=rate,
-                           atkPerFloor=20 if season == 3 and grade > 16 else rate))
+        row_out = dict(level=grade, name=name + (f' {grade}' if grade > 0 else ''),
+                       effects=[clean(rules[-1]['ruleDesc'])], hpPerFloor=rate,
+                       atkPerFloor=20 if season == 3 and grade > 16 else rate)
+        scale = GRADE_SCALE.get(season, {}).get(grade)
+        if scale:
+            row_out.update(hpScale=scale[0], atkScale=scale[1])
+        result.append(row_out)
     if [r['level'] for r in result if r['level'] >= 0] != list(range(len(STRENGTH[season]))):
         raise ValueError(f'Review the difficulty scale for IS{season}')
     return result
