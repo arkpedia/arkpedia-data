@@ -336,11 +336,15 @@ to with "Regulation" (`act3autochess`, V3_1 then the V3_1_1 expansion), dated by
 `official-stronghold-text` reads the same two shapes and, when the records carry `season.json`,
 the season they name.
 
-The hand-written `stronghold-opening.json` and `stronghold-playbook.json` should name the season they
-were written for (`"season": "act2autochess"`, an editorial change). The app checks and shows such a
-guide only with records of that season; records of another season get no guide rather than a failed
-build, until someone writes one. A guide without `season` is checked against whatever season the
-records hold, so it must be tagged before Global's records move on.
+The hand-written `stronghold-opening.json` and `stronghold-playbook.json` may name the season they
+were written for (`"season"`); without one the app takes them to be the Alliance season's
+(`act2autochess`). It checks and shows a guide only with records of that season: records of another
+season get no guide, and none of the companion's own advice, rather than a failed export, until a
+guide for that season is written.
+
+**Release day (until the Global stage is nightly):** when Global opens a new season, run
+`node scripts/build/build-stronghold-season.mjs` from `importer/` against the refreshed EN tables
+and push the result through `editorial`.
 
 ## Simplified Chinese operator text
 
