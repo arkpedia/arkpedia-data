@@ -174,6 +174,8 @@ test('IS7 comes from the CN tables with its own floors, rules and endings until 
   assert.equal(bosses.ro6_b_7, 'What the Blind See');
   const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
   assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
+  assert.ok(book.stages.flatMap(stage => stage.variants).every(variant => variant.noRecord), 'IS7 has no stage records yet');
+  for (const season of [2, 3, 4, 5, 6]) assert.ok(data(`is-planner/stages-${season}.json`).stages.flatMap(stage => stage.variants).every(variant => !variant.noRecord));
   assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
   const runs = run(7);
   assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);

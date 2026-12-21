@@ -689,9 +689,10 @@ floor rules and ending guide steps before publishing. The file numbers use the
 Global convention, from Phantom at IS2 through Sui at IS6.
 
 A theme only CN has (IS7, *The Black Flow of the Drowning Seekers*, in Dec 2026)
-comes from the `cn/` tables and levels of the same pinned mirror commit
-(`ARKPEDIA_CN_GAMEDATA`, default the `cn` sibling of `ARKPEDIA_EN`; for the runs,
-the CN table as a second argument or the `cn/` sibling of the EN table). Its
+comes from the CN tables and levels the rest of the import uses (`ARKPEDIA_CN`,
+default `.cache/upstream/cn-resource`, the folder holding `gamedata/`; the runs
+also take the CN table as a second argument, and with neither fetch the pinned
+mirror's `cn/` copy). Its
 enemies use the CN enemy database only where Global has no entry, and keep the
 site's English name where one exists; stage, relic and rule text stays Chinese.
 Floor names and the difficulty name are unofficial translations in
@@ -700,4 +701,4 @@ Floor names and the difficulty name are unofficial translations in
 next refresh: drop `cnOnly` and replace `CN_TERMS` with the official names.
 Its stage maps need stage records, which the stage pipeline does not yet make
 for a CN-only theme; until then the planner links each variant to the slug the
-pipeline will use.
+pipeline will use and is marked `noRecord`, which hides its Stage details link.

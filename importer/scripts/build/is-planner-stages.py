@@ -17,9 +17,10 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[3] / 'source/data'
 EN = Path(os.environ.get('ARKPEDIA_EN', '.cache/upstream/en-gamedata/en')).resolve()
-# A theme CN has run and Global has not comes from the CN tables of the same pinned mirror.
+# A theme CN has run and Global has not comes from the CN tables the rest of the import uses
+# (ARKPEDIA_CN, the folder holding gamedata/, as scripts/content/cn-tables.mjs settles it).
 # Global wins wherever both have something: only themes missing from the EN table read CN.
-CN = Path(os.environ.get('ARKPEDIA_CN_GAMEDATA', EN.parent / 'cn')).resolve()
+CN = Path(os.environ.get('ARKPEDIA_CN', '.cache/upstream/cn-resource')).resolve()
 
 # Enemy strength columns in https://arknights.wiki.gg/wiki/IS{2..6}#Difficulty_levels
 # and the "敌人难度" tables in prts.wiki's five corresponding theme pages (Dec 2026).
@@ -357,6 +358,9 @@ def compile_book(season, topic, levels, nodes, database, catalogue, source=None)
                 enabled = sorted(group for group, active in groups.items() if active)
                 if enabled:
                     variant.setdefault('enabledGroups', {})[mode] = enabled
+            if slug not in levels.values():
+                # No stage record yet (a CN-only theme): no map, playback or Stage details page.
+                variant['noRecord'] = True
             if node.get('render'):
                 variant['render'] = '/stages-images/' + node['render']
             if special:
@@ -397,7 +401,14 @@ def main():
     included = [v['slug'] for book in books for s in book['stages'] for v in s['variants']]
     # Themes only CN has: compiled from CN levels, with the CN enemy database for enemies Global lacks.
     cn_table = load(CN / 'gamedata/excel/roguelike_topic_table.json')
-    cn_database = {**load(CN / 'gamedata/levels/enemydata/enemy_database.json'), **database}
+    # Per enemy and level, Global wins; a level only CN has (a form new in the theme) is kept.
+    cn_database = {}
+    for eid, rows in load(CN / 'gamedata/levels/enemydata/enemy_database.json').items():
+        known = {row['level'] for row in database.get(eid, [])}
+        cn_database[eid] = sorted([*database.get(eid, []), *(row for row in rows if row['level'] not in known)],
+                                  key=lambda row: row['level'])
+    for eid, rows in database.items():
+        cn_database.setdefault(eid, rows)
     for key, topic in cn_table['details'].items():
         if key in table['details']:
             continue
