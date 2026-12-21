@@ -4,7 +4,7 @@
 // of, and it is where the joins are least obvious -- see the notes per kind.
 import { cnExcel, excel, levelKey } from './gamedata.mjs';
 import { list } from './text.mjs';
-import { MATRIX_KIND, MATRIX_NAME, matrixLevels } from './levelfiles.mjs';
+import { MATRIX_KIND, MATRIX_NAME, cnTopicLevels, cnTopicsAhead, matrixLevels } from './levelfiles.mjs';
 
 // A THIRD markup regex, and deliberately not the record one: this excludes < and
 // > from a tag body where build_stages' allows them. They are not interchangeable.
@@ -53,6 +53,7 @@ export const IS_LABEL = {
   rogue_3: 'IS4',   // Expeditioner's Jǫklumarkar
   rogue_4: 'IS5',   // Sarkaz's Furnaceside Fables
   rogue_5: 'IS6',   // Sui's Garden of Grotesqueries
+  rogue_6: 'IS7',   // The Black Flow of the Drowning Seekers (CN only in 2026-12)
 };
 
 export function isLabel(topicId) {
@@ -195,7 +196,22 @@ function addStageTable(reg, activity) {
   }
 }
 
-function addIntegratedStrategies(reg) {
+/** One theme's stage rows, each node with its alternate layouts. `admit` filters levels. */
+function addTopicStages(entry, detail, admit = () => true) {
+  const stages = detail?.stages || {};
+  for (const stageId of sortedKeys(stages)) {
+    const stage = stages[stageId];
+    const code = clean(stage.code);
+    if (admit(stage.levelId)) entry.add(stage.levelId, code);
+    // A node can be re-cut: levelReplaceIds are alternate layouts of the same
+    // node, and they field enemies the base layout does not.
+    for (const replacement of [...list(stage.levelReplaceIds)].sort()) {
+      if (admit(replacement)) entry.add(replacement, code);
+    }
+  }
+}
+
+function addIntegratedStrategies(reg, cnTopics = cnTopicsAhead(), cnLevels = cnTopicLevels({ topics: cnTopics })) {
   const table = excel('roguelike_topic_table');
   const topics = table.topics || {};
   const details = table.details || {};
@@ -204,15 +220,22 @@ function addIntegratedStrategies(reg) {
     if (!name) continue;
     const entry = reg.entry('integrated_strategies', topicId, name,
       isLabel(topicId), topics[topicId].sort || 0);
-    const stages = details[topicId]?.stages || {};
-    for (const stageId of sortedKeys(stages)) {
-      const stage = stages[stageId];
-      const code = clean(stage.code);
-      entry.add(stage.levelId, code);
-      // A node can be re-cut: levelReplaceIds are alternate layouts of the same
-      // node, and they field enemies the base layout does not.
-      for (const replacement of [...list(stage.levelReplaceIds)].sort()) entry.add(replacement, code);
-    }
+    addTopicStages(entry, details[topicId]);
+  }
+  // A theme only the CN table has (levelfiles.mjs, cnTopicsAhead): filed like any other,
+  // under the CN client's name until Global names it, with no Global release date
+  // (dates.mjs reads the EN table). Only the levels cnTopicLevels admitted, and never one
+  // another content already registered: that stage stays where it is.
+  const claimed = new Set();
+  for (const entry of reg.all()) for (const key of entry.levels.keys()) claimed.add(key);
+  for (const { id, topic, detail } of cnTopics) {
+    const name = clean(topic.name);
+    if (!name) continue;
+    const entry = reg.entry('integrated_strategies', id, name, isLabel(id), topic.sort || 0);
+    addTopicStages(entry, detail, (level) => {
+      const key = levelKey(level);
+      return cnLevels.get(key) === id && !claimed.has(key);
+    });
   }
 }
 
@@ -346,11 +369,12 @@ function addMinigameLevels(reg, activityInfo, levelIds, activityTable) {
 }
 
 /** Every content entry, resolved. `levelIds` is what is on disk. */
-export function collect(levelIds, matrix = matrixLevels()) {
+export function collect(levelIds, matrix = matrixLevels(), cnTopics = cnTopicsAhead(),
+  cnLevels = cnTopicLevels({ topics: cnTopics })) {
   const activity = excel('activity_table');
   const reg = new Registry();
   addStageTable(reg, activity);
-  addIntegratedStrategies(reg);
+  addIntegratedStrategies(reg, cnTopics, cnLevels);
   addReclamation(reg);
   addContingencyContract(reg, levelIds);
   addMatrix(reg, matrix);

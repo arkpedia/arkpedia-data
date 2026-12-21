@@ -3,7 +3,7 @@
 // reading of the same file and cannot drift apart.
 import fs from 'node:fs';
 import path from 'node:path';
-import { excel, levelsDir, levelKey, levelFile, forGlobal } from './gamedata.mjs';
+import { cnEnemyDatabase, cnExcel, excel, levelsDir, levelKey, levelFile, forGlobal } from './gamedata.mjs';
 import { text } from './text.mjs';
 import { SlugSet, slug } from './names.mjs';
 
@@ -220,6 +220,43 @@ export function enemyCatalogue() {
 }
 
 /**
+ * The enemies only CN's tables have, as catalogue entries: enemy id -> {name, index, rank,
+ * slug}, the name in the CN client's Chinese. Only for the stages of an Integrated
+ * Strategies theme only CN has (levelfiles.mjs, cnTopicLevels), which keep the CN client's
+ * text: every other stage is read against the EN catalogue alone, as before.
+ *
+ * `known` is the EN catalogue; an id in it is never here, so Global's name wins wherever it
+ * has one. A handbook enemy's slug is its id (enemy_2145_cadejo), not its name: a Chinese
+ * name slugs to nothing, and the id cannot take an EN enemy's slug, which are names.
+ * When Global ships the enemy its EN handbook row takes over, name and slug both
+ * (build-enemy-records.mjs follows the slug). A database-only variant gets a name and no
+ * slug, as the EN ones do.
+ */
+export function cnOnlyEnemies(known, {
+  handbook = cnExcel('enemy_handbook_table')?.enemyData,
+  database = cnEnemyDatabase(),
+} = {}) {
+  const out = new Map();
+  const taken = new Set([...known.values()].map((entry) => entry.slug).filter(Boolean));
+  for (const [id, entry] of Object.entries(handbook || {})) {
+    if (known.has(id)) continue;
+    const name = plain(entry?.name);
+    if (!name) continue;
+    const enemySlug = slug(id);
+    if (taken.has(enemySlug)) throw new Error(`CN-only enemy ${id} would take the slug of an EN enemy: ${enemySlug}`);
+    taken.add(enemySlug);
+    const index = text(entry.enemyIndex);
+    out.set(id, { name, index: index === '-' ? null : index, rank: ENEMY_RANK[entry.enemyLevel] ?? null, slug: enemySlug });
+  }
+  for (const [id, variants] of Object.entries(database || {})) {
+    if (known.has(id) || out.has(id) || !Array.isArray(variants) || !variants.length) continue;
+    const name = plain(defined(((variants[0] || {}).enemyData || {}).name));
+    if (name) out.set(id, { name, index: null, rank: null, slug: null });
+  }
+  return out;
+}
+
+/**
  * A spawn tally as {total, by_rank, [unranked]}, names rather than ids. `total`
  * is every spawn including unrankable ones, so it is never smaller than the three
  * groups added up.
@@ -335,8 +372,15 @@ export function buildOptions(level) {
  * gated to FOUR_STAR switches a group on for the Challenge Mode row only.
  */
 export class Levels {
-  constructor(catalogue) {
+  /**
+   * `cnText`: level keys that keep the CN client's text (levelfiles.mjs, cnTopicLevels): their
+   * CN enemy names stay (gamedata.mjs, forGlobal keepCnNames) and they are read against
+   * `cnCatalogue`, the catalogue with the CN-only enemies added (cnOnlyEnemies).
+   */
+  constructor(catalogue, { cnText = new Set(), cnCatalogue = catalogue } = {}) {
     this._catalogue = catalogue;
+    this._cnText = cnText;
+    this._cnCatalogue = cnCatalogue;
     this._cache = new Map();
     this.missing = new Set();
     this.unreadable = new Set();
@@ -355,7 +399,7 @@ export class Levels {
     if (found) {
       try { level = JSON.parse(fs.readFileSync(found.file, 'utf8')); } catch { level = null; }
       // Outside the try, as in build.mjs: an unreadable enum fails, it is not a missing file.
-      if (level) level = forGlobal(level, found.source, found.file);
+      if (level) level = forGlobal(level, found.source, found.file, { keepCnNames: this._cnText.has(key) });
     } else {
       this.missing.add(key);
     }
@@ -368,6 +412,7 @@ export class Levels {
     const options = buildOptions(level);
     const { plain: plainCount, conditional } = countSpawns(level, difficulty);
     const inline = localNames(level);
+    const catalogue = this._cnText.has(key) ? this._cnCatalogue : this._catalogue;
     const record = {
       battle: {
         max_life: options.max_life,
@@ -383,11 +428,11 @@ export class Levels {
         dp_recovery_interval_seconds: options.dp_recovery_interval_seconds,
       },
       enemies: {
-        ...groupByRank(plainCount, this._catalogue, inline),
+        ...groupByRank(plainCount, catalogue, inline),
         // Kept apart from the totals above and always present once the file has
         // been read: a stage with nothing conditional really does have none,
         // which is a fact rather than an absence.
-        conditional: groupByRank(conditional, this._catalogue, inline),
+        conditional: groupByRank(conditional, catalogue, inline),
       },
     };
     this._cache.set(cacheKey, record);
