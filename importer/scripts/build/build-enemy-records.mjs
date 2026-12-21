@@ -56,7 +56,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cnEnemyDatabase, cnExcel, excel, levelsDir } from '../stage-pipeline/lib/gamedata.mjs';
 import { asList, cnOnlyEnemies, enemyCatalogue, enemySlugs, plain } from '../stage-pipeline/lib/level.mjs';
-import { cnTopicsAhead } from '../stage-pipeline/lib/levelfiles.mjs';
 import { text } from '../stage-pipeline/lib/text.mjs';
 import { beginStage } from '../lib/quarantine.mjs';
 import { handbookAbilities, handbookDescription } from './enemy-handbook-text.mjs';
@@ -339,15 +338,16 @@ function main() {
   if (!fs.existsSync(databaseFile)) throw new Error(`missing ${databaseFile}`);
   const database = readJson(databaseFile);
   const slugOf = enemySlugs(handbook);
-  // While an Integrated Strategies theme only CN has is in the stage dataset, the enemies
-  // only CN has that its stages field (stage-pipeline/lib/level.mjs, cnOnlyEnemies): their
-  // CN handbook row and database rows, under the id slug the stage records give them. An
-  // id Global has is never one of these, so its record is built from the EN tables as
-  // before, and once Global has the enemy its EN rows take over, name and slug both.
+  // The enemies only CN has (stage-pipeline/lib/level.mjs, cnOnlyEnemies): their CN handbook
+  // row and database rows, under the id slug the stage records give them. Only the stages of
+  // an Integrated Strategies theme only CN has name them, so only those are filed below (an
+  // enemy is filed for being fielded by a listed stage); the rest are never written. An id
+  // Global has is never one of these, so its record is built from the EN tables as before,
+  // and once Global has the enemy its EN rows take over, name and slug both.
   const cnOnly = new Set();
-  if (cnTopicsAhead().length) {
-    const cnHandbook = cnExcel('enemy_handbook_table') || {};
-    const cnDatabase = cnEnemyDatabase() || {};
+  const cnHandbook = cnExcel('enemy_handbook_table');
+  const cnDatabase = cnEnemyDatabase();
+  if (cnHandbook && cnDatabase) {
     for (const [id, entry] of cnOnlyEnemies(enemyCatalogue())) {
       if (!entry.slug || !cnHandbook.enemyData?.[id] || !cnDatabase[id]) continue;
       handbook[id] = cnHandbook.enemyData[id];
