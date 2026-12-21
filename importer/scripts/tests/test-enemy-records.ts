@@ -66,3 +66,59 @@ test('an enemy the tables stopped describing keeps its record, one with no datab
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('an IS theme only CN has files its CN-only enemies under the CN name, and Global shipping it renames them with no hand step', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-enemies-cn-'));
+  const write = (file: string, value: unknown) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), `${JSON.stringify(value, null, 2)}\n`);
+  };
+  const read = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const row = (hp: number) => [{ level: 0, enemyData: { attributes: { maxHp: { m_defined: true, m_value: hp } }, skills: [], talentBlackboard: [] } }];
+  const alpha = handbook.enemy_1001_alpha;
+  const cadejo = { name: '卡德霍，黑流之源', enemyIndex: 'CDJ', enemyLevel: 'BOSS', sortId: 9, hideInHandbook: false, description: '-', damageType: ['PHYSIC'], abilityList: [] };
+  const theme = (name: string, release: string | null) => ({ kind: 'integrated_strategies', id: 'rogue_6', label: 'IS7', name, release_date: release });
+  const run = () => spawnSync(process.execPath, [path.resolve('scripts/build/build-enemy-records.mjs')], { cwd: root, encoding: 'utf8',
+    env: { ...process.env, ARKPEDIA_ROOT: root, ARKPEDIA_EN: path.join(root, 'en'), ARKPEDIA_CN: path.join(root, 'cn'), ARKPEDIA_NOW: '2026-12-21T20:00:00Z' } });
+  const stage = (content: object, enemySlug: string) => {
+    write('data/stages-content.json', { rogue_6: content });
+    write('data/stages/s7.json', { slug: 's7', content, enemies: { by_rank: { Normal: [{ slug: slugs.get('enemy_1001_alpha') }], Boss: [{ slug: enemySlug }] } } });
+  };
+  try {
+    // CN has run the theme, Global has not: Cadejo is in the CN tables only (Kengxxiao's database shape).
+    write('en/excel/enemy_handbook_table.json', { enemyData: { enemy_1001_alpha: alpha }, levelInfoList: [], raceData: {} });
+    write('en/levels/enemydata/enemy_database.json', { enemy_1001_alpha: row(1200) });
+    write('cn/gamedata/excel/enemy_handbook_table.json', { enemyData: { enemy_1001_alpha: { ...alpha, name: '阿尔法' }, enemy_2145_cadejo: cadejo }, levelInfoList: [], raceData: {} });
+    write('cn/gamedata/levels/enemydata/enemy_database.json', { enemies: [{ Key: 'enemy_2145_cadejo', Value: row(150000) }] });
+    fs.mkdirSync(path.join(root, 'data/enemies'), { recursive: true });
+    write('data/enemy_appearances.json', []);
+    write('public/stages-index.json', [{ slug: 's7' }]);
+    stage(theme('沉沦者的黑流树海', null), 'enemy_2145_cadejo');
+    let result = run();
+    assert.equal(result.status, 0, result.stderr);
+    let bundle = read('data/enemies/沉沦者的黑流树海.json');
+    assert.deepEqual(bundle.enemies.map((e: { slug: string; name: string; icon: string }) => [e.slug, e.name, e.icon]), [
+      [slugs.get('enemy_1001_alpha'), 'Alpha', '/enemies-icons/Alpha.webp'],
+      ['enemy_2145_cadejo', '卡德霍，黑流之源', '/enemies-icons/enemy_2145_cadejo.webp'],
+    ]);
+    assert.equal(bundle.enemies[1].levels[0].stats.hp, 150000);
+    assert.deepEqual(read('data/enemy_appearances.json')[0].enemies, [slugs.get('enemy_1001_alpha'), 'enemy_2145_cadejo']);
+
+    // Global ships the theme: the EN tables have Cadejo, and the stage dataset names the theme in English.
+    write('en/excel/enemy_handbook_table.json', { enemyData: { enemy_1001_alpha: alpha, enemy_2145_cadejo: { ...cadejo, name: 'Cadejo' } }, levelInfoList: [], raceData: {} });
+    write('en/levels/enemydata/enemy_database.json', { enemy_1001_alpha: row(1200), enemy_2145_cadejo: row(150000) });
+    stage(theme('The Black Flow', '2027-06-01'), 'cadejo');
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!fs.existsSync(path.join(root, 'data/enemies/沉沦者的黑流树海.json')), 'the CN-named bundle is renamed');
+    bundle = read('data/enemies/The Black Flow.json');
+    assert.deepEqual(bundle.content, theme('The Black Flow', '2027-06-01'));
+    // The slug and name are Global's now; the icon path stays, as every recorded icon does.
+    assert.deepEqual(bundle.enemies.map((e: { slug: string; name: string; icon: string }) => [e.slug, e.name, e.icon]).at(-1),
+      ['cadejo', 'Cadejo', '/enemies-icons/enemy_2145_cadejo.webp']);
+    const [appearance] = read('data/enemy_appearances.json');
+    assert.deepEqual([appearance.name, appearance.enemies], ['The Black Flow', [slugs.get('enemy_1001_alpha'), 'cadejo'].sort()]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
