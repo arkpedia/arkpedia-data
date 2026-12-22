@@ -128,7 +128,7 @@ def main():
             stage = json.load(fh)
         # This wiki lookup is specific to Tales Within the Sand. V3 sublevels
         # share parent names and render from their own client tile grids.
-        if (stage.get('content') or {}).get('id') != 'sandbox_1':
+        if (stage.get('content') or {}).get('kind') != 'reclamation' or stage.get('reclamationSublevel'):
             continue
         records[stage['slug']] = (path, stage)
 

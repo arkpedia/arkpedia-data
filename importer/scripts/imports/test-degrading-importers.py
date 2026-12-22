@@ -447,6 +447,8 @@ class WikiImportersDegrade(unittest.TestCase):
         # check:assets refuses any image under public/, so a map written there made every
         # SUCCESSFUL download a blocked release.
         with tempfile.TemporaryDirectory() as root, FakeWiki(['File:Nowhere Sands map.png'], png((64, 48), (10, 20, 30, 255))) as base:
+            write(root, 'data/stages/v3-map.json', {'slug': 'v3-map', 'name': 'Starting Point',
+                'reclamationSublevel': 's2_tr01', 'preview': None, 'content': {'kind': 'reclamation'}})
             write(root, 'data/stages/ra-new-season-1.json', {'slug': 'ra-new-season-1', 'name': 'Nowhere Sands', 'preview': None, 'content': {'kind': 'reclamation'}})
             run('import_ra_maps.py', root, ARKPEDIA_WIKI_BASE=base)
             self.assertFalse((Path(root)/'public').exists())
