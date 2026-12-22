@@ -122,6 +122,30 @@ const routes = {
     'Inspect the instrument at Wander into Wonderland. Clear Recorded Memory for Little Moji.',
     'At Laiqu Point choose Shuo’s form in Strategizing for Defining the World or follow the shadow for a variant of Stasis. Win the final battle.',
   ],
+  // IS7 from prts.wiki 沉沦者的黑流树海 (区域 and 结局, Dec 2026). CN-only: item, node and stage
+  // names stay in the game's Chinese until Global names them.
+  ro6_ending_1: [
+    'Carry neither 【怦然信标】 nor 【祭日之契】 through 5F.',
+    'Win 【永无安宁】 on 5F, or its Hunt version 【痛苦将息】.',
+  ],
+  ro6_ending_2: [
+    'First finish 【强制重启】.',
+    'Get a 【沙盘】: α from the informant event on 2F–4F (deployment cost +2), or β from a 2F–3F shop for 1 Ingot (deployment cost +3). With both, the right node on 5F is marked.',
+    'On 5F find 【窥视箱中】 among the three Fate nodes and choose 【保护证据，查缴那些机器！】. The node becomes the boss and cannot be left, so prepare first.',
+    'Without 【怦然信标】 or 【祭日之契】, win 【混沌源阶理论】.',
+  ],
+  ro6_ending_3: [
+    'First finish 【强制重启】.',
+    'On 2F–4F at 【先行一步】 choose 【尝试探索树的源头】 and send an operator. They return with 2 Hope and 【怦然信标】 (operator HP −40%, enemy HP +20%).',
+    'Optional • Before the last floor, collect 【击坠“神明”】, 【焚毁“文明”】 and 【湮没“光明”】 at the marked nodes, then submit them at the Fate node beside the start of Source Confluence to weaken the boss.',
+    'Clear 5F, then win 【畸症】 on Source Confluence.',
+  ],
+  ro6_ending_4: [
+    'Finish a run after Expansion I.',
+    'On 1F or 2F at 【险路尽头】 choose 【帮助倒下的探险家同伴】 and pay 10 Ingots for 【谒日之祈】.',
+    'From 3F reach the separate 【熄日余径】 area with a crafted item. Keep the Explorer alive, then press the red button at its Fate node and protect them for 4 minutes in 【灰坑】 for 【祭日之契】.',
+    'Clear 5F, then win 【熄日】 on What the Blind See.',
+  ],
 };
 
 export function endingGuide(season, details) {
@@ -132,6 +156,8 @@ export function endingGuide(season, details) {
       source: 'https://arknights.wiki.gg/wiki/Expeditioner%27s_Joklumarkar/Deep_Investigation',
     };
     if (!routes[id]) throw new Error('Missing IS ending guide for ' + id);
-    return { id, name, steps: routes[id], source: 'https://arknights.wiki.gg/wiki/IS' + season + '#Endings' };
+    // A theme only CN has is documented on prts.wiki first.
+    const source = season === 7 ? 'https://prts.wiki/w/沉沦者的黑流树海#结局' : 'https://arknights.wiki.gg/wiki/IS' + season + '#Endings';
+    return { id, name, steps: routes[id], source };
   }).sort((a, b) => a.id.localeCompare(b.id));
 }

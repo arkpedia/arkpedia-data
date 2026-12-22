@@ -2,6 +2,7 @@
 // Run is-planner-stages.py first for stage-specific enemy tags.
 // Deliberately reviewed alongside route notes. Never consume a floating upstream branch.
 import fs from 'node:fs';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { endingGuide } from './is-planner-endings.mjs';
@@ -268,7 +269,7 @@ function mechanics(season, details, modules, development, item, races) {
       return [option(node.buffId, node.buffName + ' · #' + node.buffId.split('_').at(-1), node.rawDesc[0],
         [friendly({ [stat]: info.displayNum / 100 })])];
     });
-    add('development', season === 6 ? 'Ageless Erudition' : 'Historical Reconstruction',
+    add('development', { 6: 'Ageless Erudition', 7: 'Game of Life' }[season] ?? 'Historical Reconstruction',
       'Select only permanent stat nodes already unlocked in this theme.', nodes, true);
   }
   return controls;
@@ -345,9 +346,20 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   fs.mkdirSync(folder, { recursive: true });
   console.log(fileURLToPath(folder), ref, createHash('sha256').update(raw).digest('hex'));
   const races = raceSelectors();
-  for (const season of [2, 3, 4, 5, 6]) {
-    const run = buildRuns(table, season, files, races);
+  const write = (from, season) => {
+    const run = buildRuns(from, season, files, races);
     console.log(season, run.artifacts.length, run.artifacts.filter(row => row.effects).length, run.endings.length);
     fs.writeFileSync(new URL('runs-' + season + '.json', folder), JSON.stringify(run) + '\n');
-  }
+  };
+  for (const season of [2, 3, 4, 5, 6]) write(table, season);
+  // A theme only CN has comes from the CN table: argv[3], else the CN tables the rest of the
+  // import uses (ARKPEDIA_CN), else the same pinned mirror's cn/ copy. Global wins wherever
+  // both have the theme.
+  const cnFile = process.argv[3] ?? path.join(process.env.ARKPEDIA_CN || '.cache/upstream/cn-resource', 'gamedata/excel/roguelike_topic_table.json');
+  const cnUrl = url.replace('/en/gamedata/', '/cn/gamedata/');
+  const cn = JSON.parse(fs.existsSync(cnFile) ? fs.readFileSync(cnFile) : await fetch(cnUrl).then(async response => {
+    if (!response.ok) throw new Error(cnUrl + ' HTTP ' + response.status);
+    return Buffer.from(await response.arrayBuffer());
+  }));
+  for (const key of Object.keys(cn.details).filter(key => !table.details[key])) write(cn, Number(key.split('_')[1]) + 1);
 }

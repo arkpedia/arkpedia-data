@@ -12,9 +12,10 @@
 // wherever both have the file. Only a stage the EN tables already name ever reads a
 // CN level: levelIds() (levelfiles.mjs) lists the EN folder alone, because a level
 // only CN has is a stage Global has not got, and CN stages never arrive by design.
-// Two exceptions are declared in levelfiles.mjs: cnSeasonLevels(), the operations of a
-// Contingency Contract Battleplan season CN has run and Global has not, and matrixLevels(),
-// the Holographic Combat Matrix levels its own table lists.
+// Three exceptions are declared in levelfiles.mjs: cnSeasonLevels(), the operations of a
+// Contingency Contract Battleplan season CN has run and Global has not, matrixLevels(),
+// the Holographic Combat Matrix levels its own table lists, and cnTopicLevels(), the
+// levels of an Integrated Strategies theme CN has run and Global has not.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -41,15 +42,30 @@ export const levelsDir = path.join(EN, 'levels');
 
 const CN = process.env.ARKPEDIA_CN || path.join(REPO, '.cache/upstream/cn-resource');
 /**
- * A CN table, or null when the CN tables are not on disk. Read for two things only, both
+ * A CN table, or null when the CN tables are not on disk. Read for three things only, all
  * in levelfiles.mjs: which Battleplan seasons CN has that Global has not (cnSeasonLevels),
- * and the Holographic Combat Matrix batches the EN table does not list (matrixBatches).
- * Every other table the stage build reads is the EN one.
+ * the Holographic Combat Matrix batches the EN table does not list (matrixBatches), and
+ * the Integrated Strategies themes the EN table does not list (cnTopicsAhead). Every other
+ * table the stage build reads is the EN one.
  */
 export function cnExcel(name) {
   const file = path.join(CN, 'gamedata', 'excel', `${name}.json`);
   if (!fs.existsSync(file)) return null;
   return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/**
+ * enemy id -> its rows, from the CN mirror's enemy_database, or null when it is not on disk.
+ * Kengxxiao writes the file as {enemies: [{Key, Value}]}, the other mirrors as {id: rows}.
+ * Read only for the enemies of an Integrated Strategies theme only CN has (level.mjs,
+ * cnOnlyEnemies).
+ */
+export function cnEnemyDatabase() {
+  const file = path.join(CN, 'gamedata', 'levels', 'enemydata', 'enemy_database.json');
+  if (!fs.existsSync(file)) return null;
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(raw?.enemies)) return raw;
+  return Object.fromEntries(raw.enemies.filter((entry) => entry?.Key).map((entry) => [entry.Key, entry.Value]));
 }
 
 /** The CN level files: the tables upstream-cn settled on (ARKPEDIA_CN points elsewhere). */
@@ -204,8 +220,13 @@ export function decodeNumericEnums(level, file = 'a level file') {
  * in English or not at all, never in Chinese. Its numbered enums, where it has them,
  * are named (decodeNumericEnums). Everything else the build reads from a level is keys,
  * numbers and grids, which the two servers share.
+ *
+ * `keepCnNames` is for a level of an Integrated Strategies theme only CN has
+ * (levelfiles.mjs, cnTopicLevels), whose stages keep the CN client's text until Global
+ * ships the theme: the English name still wins where there is one, and an enemy Global
+ * has no name for keeps its Chinese one rather than losing it.
  */
-export function forGlobal(level, source, file) {
+export function forGlobal(level, source, file, { keepCnNames = false } = {}) {
   if (source !== 'cn' || !level || typeof level !== 'object') return level;
   decodeNumericEnums(level, file);
   const refs = Array.isArray(level.enemyDbRefs) ? level.enemyDbRefs : [];
@@ -214,7 +235,7 @@ export function forGlobal(level, source, file) {
     if (!data || typeof data !== 'object' || !('name' in data)) continue;
     const english = baseEnemyName(ref.id);
     if (english) data.name = { m_defined: true, m_value: english };
-    else delete data.name;
+    else if (!keepCnNames) delete data.name;
   }
   return level;
 }

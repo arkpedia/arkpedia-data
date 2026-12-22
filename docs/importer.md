@@ -687,3 +687,25 @@ then run `python3 scripts/build/is-planner-stages.py` and
 Refresh stages first because the run builder reads enemy tags from them. Review
 floor rules and ending guide steps before publishing. The file numbers use the
 Global convention, from Phantom at IS2 through Sui at IS6.
+
+A theme only CN has (IS7, *The Black Flow of the Drowning Seekers*, in Dec 2026)
+comes from the CN tables and levels the rest of the import uses (`ARKPEDIA_CN`,
+default `.cache/upstream/cn-resource`, the folder holding `gamedata/`; the runs
+also take the CN table as a second argument, and with neither fetch the pinned
+mirror's `cn/` copy). Its
+enemies use the CN enemy database only where Global has no entry, and keep the
+site's English name where one exists; stage, relic and rule text stays Chinese.
+Floor names and the difficulty name are unofficial translations in
+`CN_TERMS`. Add the theme to `source/data/is-planner/themes.json` with
+`"cnOnly": true`. Once Global's table has the theme, the EN tables win on the
+next refresh: drop `cnOnly` and replace `CN_TERMS` with the official names.
+Its stages get records, maps and enemy records from the nightly stage refresh
+(`importer/scripts/stage-pipeline/README.md`, the third declared CN-only family):
+names and descriptions stay Chinese, and enemies only CN has are filed under the
+theme with a Chinese name, an id slug (`enemy_2145_cadejo`) and an id-named icon,
+which the image sync fetches from CN `enemy/`. Their map renders are staged by
+`is-nodes` and appear in `is-nodes.json` once the release publishes them; rerun
+`is-planner-stages.py` then to give the planner its thumbnails. A variant whose
+level has no stage record yet is still marked `noRecord`. When Global ships the
+theme, the next refresh renames the records, the enemy bundle (file and all) and
+the enemies' slugs, with no hand step; the planner files need their usual rerun.

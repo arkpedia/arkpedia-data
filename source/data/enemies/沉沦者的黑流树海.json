@@ -1,0 +1,3216 @@
+{
+  "schema_version": 3,
+  "content": {
+    "kind": "integrated_strategies",
+    "id": "rogue_6",
+    "label": "IS7",
+    "name": "沉沦者的黑流树海",
+    "release_date": null
+  },
+  "enemies": [
+    {
+      "slug": "enemy_10221_agporc_2",
+      "id": "enemy_10221_agporc_2",
+      "name": "入戏太深的孩童",
+      "index": "TO02",
+      "rank": "Normal",
+      "sort": 1206,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10221_agporc_2.webp",
+      "flavour_text": "戴着自制的狂欢节面具，已经和叙拉古电影角色融为一体的孩子，把胡萝卜冰淇淋免费派送这事抛到脑后，正在大玩特玩。\r\n“面具掉啦！哎，你们不是隔壁家的吗？黑帮老大小胡萝卜丁？正义大法官小胡萝卜芽？？”",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "受到浮空及失衡效果后防御力大幅降低",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 2000,
+            "atk": 320,
+            "def": 0,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": null,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "D",
+            "atk": "C",
+            "def": "E",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "DoMaskBreak",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DefUp",
+              "parameters": {
+                "def": 600
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_10224_agmess_2",
+      "id": "enemy_10224_agmess_2",
+      "name": "“大披风”",
+      "index": "TO08",
+      "rank": "Normal",
+      "sort": 1212,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10224_agmess_2.webp",
+      "flavour_text": "闻着冰淇淋的味道就来了的有袋鼷兽。虽然眼睛闭着，但周围人仍能感受到它对冰淇淋渴望的目光。\r\n“叽叽叽——嘶咔嘶咔！”这次推测的翻译结果是：“我闭着眼睛也能把你们的东西都偷走！”",
+      "race": null,
+      "movement": "Flying",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "飞行单位",
+          "format": "normal"
+        },
+        {
+          "text": "进入保护目标后，不扣除目标生命值",
+          "format": "normal"
+        },
+        {
+          "text": "自身未携带<浮空信件>时，会夺取攻击范围内的<浮空信件>",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 9600,
+            "atk": 240,
+            "def": 0,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.2,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "D",
+            "def": "E",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "TryPickAgpack",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "BornSwitch",
+              "parameters": {
+                "born_carry_package": 0
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_10225_agpbus_2",
+      "id": "enemy_10225_agpbus_2",
+      "name": "庆典校车",
+      "index": "TO10",
+      "rank": "Elite",
+      "sort": 1214,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10225_agpbus_2.webp",
+      "flavour_text": "听闻这里在举办活动，于是将早早放学的学生都送来参加的校车。为了配合气氛，还挂上了几条小彩旗。\r\n司机似乎已经不在意乘客有谁了，只要是能让气氛热闹起来的人，他全都愿意拉来。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "近地悬浮",
+          "format": "normal"
+        },
+        {
+          "text": "周围有领袖以外的非机械敌人时会将其装载为乘客（最多2个），自身被击败时释放出乘客",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 24000,
+            "atk": 400,
+            "def": 160,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 2.8,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "C",
+            "def": "D",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "C"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "Bus",
+              "parameters": {
+                "max_cnt": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_10228_agball_2",
+      "id": "enemy_10228_agball_2",
+      "name": "“美食的奴隶”",
+      "index": "TO15",
+      "rank": "Elite",
+      "sort": 1219,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10228_agball_2.webp",
+      "flavour_text": "靠胡萝卜吸引上方小兽奔跑获取动力的单轮车，驾驶员戴的护目镜什么的只是用来耍帅的。\r\n在小兽成功吃到胡萝卜跑得无影无踪后竟然蹬不动车的驾驶员将会获得外号——“豆芽菜”。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "受到浮空及失衡效果后会大摔一跤并瘫痪，同时对周围其他敌方单位造成真实伤害",
+          "format": "normal"
+        },
+        {
+          "text": "瘫痪后自身防御力、法术抗性及移动速度会永久降低",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 13000,
+            "atk": 900,
+            "def": 400,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": null,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B+",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DefUp",
+              "parameters": {
+                "def": 1200,
+                "magic_resistance": 40,
+                "move_speed": 2
+              }
+            },
+            {
+              "key": "FallDownDamage",
+              "parameters": {
+                "confused_duration": 5,
+                "pure_value": 1000,
+                "range_radius": 1.75
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_10229_agactr_2",
+      "id": "enemy_10229_agactr_2",
+      "name": "炫目刀技厨师",
+      "index": "TO17",
+      "rank": "Elite",
+      "sort": 1221,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10229_agactr_2.webp",
+      "flavour_text": "和蔼可亲的女士，带着妈妈的妈妈传给她的装备而来，想为这次的庆典再增添一些温情。\r\n曾经的切胡萝卜大赛全国冠军。看着她炫目的刀法，大家不敢不多分一个冰淇淋给她。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "使自身周围一定范围内地面敌人的攻击速度和法术抗性提升",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 18000,
+            "atk": 600,
+            "def": 500,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B",
+            "def": "B",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "AuraAttributeUp",
+              "parameters": {
+                "attack_speed": 50,
+                "def": 0,
+                "magic_resistance": 25,
+                "range_radius": 2.5
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_10230_agkiro_2",
+      "id": "enemy_10230_agkiro_2",
+      "name": "热心肠老板",
+      "index": "TO19",
+      "rank": "Elite",
+      "sort": 1223,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_10230_agkiro_2.webp",
+      "flavour_text": "隔壁镇子披萨店的老板，据说他在叙拉古披萨制作技术的基础上还加入了自己的巧思，想在这次的活动中大展风采。\r\n“快把那老头弄下来！今天真有叙拉古人来！！！”",
+      "race": null,
+      "movement": "Flying",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "飞行单位",
+          "format": "normal"
+        },
+        {
+          "text": "会持续轰炸自身所在位置的地面和高台，造成范围物理伤害",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 30000,
+            "atk": 1200,
+            "def": 600,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 1.2,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "A",
+            "def": "B",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "C"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "ThrowBomb",
+              "parameters": {
+                "anim_duration": 2,
+                "atk_scale": 1,
+                "interval": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Sleep",
+            "Frozen"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2133_shdopl",
+      "id": "enemy_2133_shdopl",
+      "name": "空值体",
+      "index": "BF0",
+      "rank": "Normal",
+      "sort": 1354,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2133_shdopl.webp",
+      "flavour_text": "它们还没有准备好成为“居民”。它们渴望拥抱一种特定的生命形态，这似乎是因为它们曾经被赋予某种缺陷。矛盾的是，它们越是渴望就越会意识到，那些形态本不属于它们，而缺陷才真正属于它们。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "初始伪装成一个单位，受到伤害后现身",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 5000,
+            "atk": 320,
+            "def": 100,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.4,
+            "attack_speed": 100,
+            "move_speed": 1.5,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "B",
+            "atk": "C",
+            "def": "D",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "S"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "summon",
+              "parameters": {
+                "enemy_key": "enemy_1000_gopro_3"
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2134_shrshep",
+      "id": "enemy_2134_shrshep",
+      "name": "颂水贤者",
+      "index": "BF1",
+      "rank": "Normal",
+      "sort": 1355,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2134_shrshep.webp",
+      "flavour_text": "生活在黑流树海中的虔诚“居民”。他们总是乐于为所有他们见到的人“施洗”，这似乎是因为他们的村落曾被异族截断上游河流而陷入长久的干旱，直到他们在某个神明的启示下学会了这种法术。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "攻击额外造成狂躁损伤",
+          "format": "normal"
+        },
+        {
+          "text": "受到攻击时向后传送一段距离",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 8000,
+            "atk": 400,
+            "def": 200,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.8,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "C",
+            "def": "C",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 10,
+              "initial_cooldown": 2,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 10,
+                "dist": 2
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "epAttack",
+              "parameters": {
+                "ep_damage_ratio": 0.25
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2135_shkrbt",
+      "id": "enemy_2135_shkrbt",
+      "name": "聆风猎手",
+      "index": "BF2",
+      "rank": "Elite",
+      "sort": 1356,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2135_shkrbt.webp",
+      "flavour_text": "生活在黑流树海中的活跃“居民”。他们狂热地练习着一种追踪敌人的狩猎技巧，这似乎是因为他们的村落曾被侵略者用漫天的炮火犁成一片片废墟，直到他们中有一名刺客大师领悟了这门技艺。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "受到攻击时传送到攻击者身边",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 15000,
+            "atk": 600,
+            "def": 300,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": 1.1,
+            "weight": 2,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 30
+              }
+            }
+          ],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2136_shcolo",
+      "id": "enemy_2136_shcolo",
+      "name": "撼地遗众",
+      "index": "BF3",
+      "rank": "Elite",
+      "sort": 1357,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2136_shcolo.webp",
+      "flavour_text": "生活在黑流树海中的坚忍“居民”。他们执拗地想要踏破这片树海以寻求自己的死地，这似乎是因为他们曾被宗主征召，制作成兵器。如今宗主已然覆灭，他们却一生都无法自行卸下这身带来无尽折磨的战甲。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "占用4阻挡数",
+          "format": "normal"
+        },
+        {
+          "text": "每受到一定次数的伤害，获得持续的生命流失效果",
+          "format": "normal"
+        },
+        {
+          "text": "每进入一个新地块，对周围造成物理伤害",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 120000,
+            "atk": 2000,
+            "def": 2000,
+            "res": 70,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 7,
+            "attack_speed": 100,
+            "move_speed": 0.4,
+            "range": 1.5,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "S",
+            "def": "S",
+            "res": "S",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "E",
+            "move_speed": "D"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "HpReduce",
+              "parameters": {
+                "attack_time": 10,
+                "damage": 300,
+                "effect_1": 0,
+                "effect_2": 1,
+                "effect_3": 5,
+                "effect_max": 8,
+                "interval": 1,
+                "max_stack_cnt": 10
+              }
+            },
+            {
+              "key": "TileDamage",
+              "parameters": {
+                "attack_scale": 0.5,
+                "range_radius": 1.7
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2137_shsdgo",
+      "id": "enemy_2137_shsdgo",
+      "name": "猎犬proto",
+      "index": "BF4",
+      "rank": "Elite",
+      "sort": 1358,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2137_shsdgo.webp",
+      "flavour_text": "它们自母体诞生之后，被设备扭曲了身形，被术法扭曲了意志，被源石扭曲了灵魂。而后它们拖着病态的身躯，挟着万灵的气息又回归母体。自此，那些扭曲的诅咒便在它们降生时就要伴着它们，然后洒向整片大地。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "攻击额外造成狂躁损伤",
+          "format": "normal"
+        },
+        {
+          "text": "周期性附着于一个单位上持续撕咬攻击，并使目标的物理和法术攻击命中率大幅降低",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 18000,
+            "atk": 280,
+            "def": 300,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.8,
+            "attack_speed": 100,
+            "move_speed": 1.3,
+            "range": 2,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "D",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "A+"
+          },
+          "skills": [
+            {
+              "key": "Jump",
+              "sp_cost": 0,
+              "cooldown": 40,
+              "initial_cooldown": 15,
+              "priority": 0,
+              "parameters": {
+                "damage_hitrate_magical": -0.8,
+                "damage_hitrate_physical": -0.8,
+                "duration": 10,
+                "ep_damage_ratio": 0.3,
+                "hit_interval": 1.5
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "epAttack",
+              "parameters": {
+                "ep_damage_ratio": 0.3
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2142_shsggd",
+      "id": "enemy_2142_shsggd",
+      "name": "赤金条",
+      "index": "GB",
+      "rank": "Normal",
+      "sort": 1359,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2142_shsggd.webp",
+      "flavour_text": "试想一下，值得我们用尽一生追寻的生命意义，除了去弄到一些闪闪发光永不褪色的贵金属条，还能是什么？我是说，在我们发现另一些闪闪发光的、凝聚着庞大能源的结晶之前。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "进入保护目标后，战斗结束额外获得自然物<光彩松露>",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 100,
+            "def": 0,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 0.5,
+            "weight": 1,
+            "taunt": -2,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "E",
+            "def": "E",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "A"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm",
+            "Fear",
+            "Paralysis",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2149_shorsm",
+      "id": "enemy_2149_shorsm",
+      "name": "源阶粒素",
+      "index": "OPT",
+      "rank": "Normal",
+      "sort": 1360,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2149_shorsm.webp",
+      "flavour_text": "开启源阶方后释放的第三相态碎片，会对周围的事物造成无差别信息污染与篡改。撕碎，扭曲，重构，一切都将改变。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "死亡后爆炸造成真实伤害",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 2500,
+            "atk": 300,
+            "def": 50,
+            "res": 80,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "D",
+            "atk": "C",
+            "def": "E",
+            "res": "S+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "boom",
+              "parameters": {
+                "atk_scale": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2152_shezlc",
+      "id": "enemy_2152_shezlc",
+      "name": "恶笼草",
+      "index": "SWP",
+      "rank": "Elite",
+      "sort": 1361,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2152_shezlc.webp",
+      "flavour_text": "黑流树海中发现的奇特食肉动物，常常被误认为植物。狩猎囊中的特殊芳香物质所散发的气味会令猎物联想到自己喜爱的事物，已知包括但不限于热狗、蛋糕、纸币油墨、源石锭抛光剂等。有收藏家愿意出高价收购此物质。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "进入保护目标后偷取一定源石锭",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 10000,
+            "atk": 600,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        },
+        {
+          "level": 1,
+          "stats": {
+            "hp": 15000,
+            "atk": 900,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        },
+        {
+          "level": 2,
+          "stats": {
+            "hp": 25000,
+            "atk": 1200,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "A",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2154_shdfb",
+      "id": "enemy_2154_shdfb",
+      "name": "“火种”",
+      "index": null,
+      "rank": "Normal",
+      "sort": 1362,
+      "hidden": true,
+      "icon": "/enemies-icons/enemy_2154_shdfb.webp",
+      "flavour_text": "“文明”往往以使用它作为开始，以被它毁灭作为结束。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "碰撞时爆炸，造成法术伤害和凋亡损伤",
+          "format": "normal"
+        },
+        {
+          "text": "爆炸范围和威力随时间减小或增大",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 1000,
+            "atk": 100,
+            "def": 0,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 2.5,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "D",
+            "atk": "E",
+            "def": "E",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "SS"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "circle": 2,
+                "cnt": 0,
+                "duration": 10,
+                "ep_value": 200,
+                "interval": 1,
+                "range_radius": 0.25,
+                "value": 1000
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "duration": 10
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2158_sheagl",
+      "id": "enemy_2158_sheagl",
+      "name": "灼目神使",
+      "index": "BZM",
+      "rank": "Elite",
+      "sort": 1363,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2158_sheagl.webp",
+      "flavour_text": "它们受命于君王，在天空中不知疲倦地起舞，把黑夜改作白昼。",
+      "race": null,
+      "movement": "Flying",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "普通攻击对目标及其周围4格造成法术伤害",
+          "format": "normal"
+        },
+        {
+          "text": "移动时受到的物理和法术伤害大幅降低",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 60000,
+            "atk": 1000,
+            "def": 300,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 1.5,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "A",
+            "def": "C",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "C"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "move",
+              "parameters": {
+                "damage_resistance": 0.9
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2159_shjagr",
+      "id": "enemy_2159_shjagr",
+      "name": "黯锋助祭",
+      "index": "BDA",
+      "rank": "Elite",
+      "sort": 1364,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2159_shjagr.webp",
+      "flavour_text": "它们受命于祭司，在大地上不知疲倦地狩猎，将鲜血汇成潮水。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "被阻挡时，自身逐渐损失生命",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 160000,
+            "atk": 2050,
+            "def": 1000,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.3,
+            "attack_speed": 100,
+            "move_speed": 1.2,
+            "range": null,
+            "weight": 2,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "S",
+            "def": "A",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "A+"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "block",
+              "parameters": {
+                "hp_ratio": 0.05,
+                "interval": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2138_shdbjg",
+      "id": "enemy_2138_shdbjg",
+      "name": "汉科",
+      "index": "JC",
+      "rank": "Boss",
+      "sort": 1638,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2138_shdbjg.webp",
+      "flavour_text": "他的暴力与他的统治不容置疑，他就是玻利瓦尔。他容许所有异见者站到他的面前，然后告诉他们这一事实。如今，人们不再记得曾有这样一名短暂地击败一切并团结一切的将军，只有黑流树海记得。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "出场时，在数个地块释放烟雾，烟雾中的全体单位获得隐匿，自身攻击无视隐匿或迷彩",
+          "format": "normal"
+        },
+        {
+          "text": "周期性发射照明弹造成群体物理伤害，照明弹会暂时驱散所在烟雾，并使其中所有单位的隐匿和迷彩失效",
+          "format": "normal"
+        },
+        {
+          "text": "被阻挡时可以快速移动至其身后",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 60000,
+            "atk": 550,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.8,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 30,
+              "priority": 1,
+              "parameters": {
+                "dist": 1.5
+              }
+            },
+            {
+              "key": "Shining",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "projectile_delay_time": 15,
+                "projectile_range": "x-4"
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Appear",
+              "parameters": {
+                "mark": 1
+              }
+            },
+            {
+              "key": "CombatSet",
+              "parameters": {
+                "atk_scale_combat": 2,
+                "times": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2139_shdbj2",
+      "id": "enemy_2139_shdbj2",
+      "name": "“大总统”汉科",
+      "index": "CDL",
+      "rank": "Boss",
+      "sort": 1639,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2139_shdbj2.webp",
+      "flavour_text": "他的荣耀与他的妥协皆是为了玻利瓦尔，在他的意志中没有一丝虚假与谎言。而他也终将遭受背叛，又或许他自己正是那名最可耻的背叛者。谁才有资格来裁定这件事？",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "出场时，在数个地块释放烟雾，烟雾中的全体单位获得隐匿，自身攻击无视隐匿或迷彩",
+          "format": "normal"
+        },
+        {
+          "text": "周期性发射照明弹造成群体物理伤害，照明弹会暂时驱散所在烟雾，并使其中所有单位的隐匿和迷彩失效",
+          "format": "normal"
+        },
+        {
+          "text": "被阻挡时可以快速移动至其身后，冷却时间更短",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 550,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 2.5,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 2,
+              "priority": 1,
+              "parameters": {
+                "dist": 1.5
+              }
+            },
+            {
+              "key": "Shining",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "projectile_delay_time": 15,
+                "projectile_range": "x-4"
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Appear",
+              "parameters": {
+                "mark": 1
+              }
+            },
+            {
+              "key": "CombatSet",
+              "parameters": {
+                "atk_scale_combat": 2,
+                "times": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2140_shsgzd",
+      "id": "enemy_2140_shsgzd",
+      "name": "德莱昂",
+      "index": "DLN",
+      "rank": "Boss",
+      "sort": 1640,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2140_shsgzd.webp",
+      "flavour_text": "“发现”玻利瓦尔之人。他给这片土地带来了许多稀奇的商品，却只是运走了“一些”对这里的人们无用的赤金和蔗糖，开创了富庶的黄金时代。遗憾的是，玻利瓦尔人并不会永远记得他的功绩，只有黑流树海记得。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "受到伤害时飞行一段时间，移动速度提升",
+          "format": "normal"
+        },
+        {
+          "text": "处于近地悬浮时，会持续轰炸造成群体物理伤害",
+          "format": "normal"
+        },
+        {
+          "text": "接触赤金条时将其夺取，自身离场",
+          "format": "normal"
+        },
+        {
+          "text": "赤金条不在场时，自身免疫晕眩、冻结、恐惧，攻击力提升，能够更频繁地起飞",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 60000,
+            "atk": 500,
+            "def": 250,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "C",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            },
+            {
+              "key": "DownAnim",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 25,
+                "cooldown_fix": 0.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 2
+              }
+            },
+            {
+              "key": "Exit",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Advance",
+              "parameters": {
+                "atk": 0.5
+              }
+            },
+            {
+              "key": "Down",
+              "parameters": {
+                "duration": 10,
+                "move_speed": 1
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2141_shsgz2",
+      "id": "enemy_2141_shsgz2",
+      "name": "“征服者”德莱昂",
+      "index": "RCS",
+      "rank": "Boss",
+      "sort": 1641,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2141_shsgz2.webp",
+      "flavour_text": "我们都知道他与萨尔贡的贝亚德帕夏一同开创了一条铺满黄金的商路，让伊比利亚与萨尔贡变得越发熠熠生辉。只是我们未尝知晓，他在这片沃土上究竟“征服”了怎样的困难艰险。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "受到伤害时飞行一段时间，移动速度大幅提升",
+          "format": "normal"
+        },
+        {
+          "text": "处于近地悬浮时，会持续轰炸造成群体物理伤害",
+          "format": "normal"
+        },
+        {
+          "text": "接触赤金条时将其夺取，自身离场",
+          "format": "normal"
+        },
+        {
+          "text": "赤金条不在场时，自身免疫晕眩、冻结、恐惧，攻击力提升，能够更频繁地起飞",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 150000,
+            "atk": 500,
+            "def": 250,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "C",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {
+                "move_speed": 2
+              }
+            },
+            {
+              "key": "DownAnim",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 25,
+                "cooldown_fix": 0.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 2
+              }
+            },
+            {
+              "key": "Exit",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Advance",
+              "parameters": {
+                "atk": 0.5
+              }
+            },
+            {
+              "key": "Down",
+              "parameters": {
+                "duration": 10,
+                "move_speed": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2143_shwksc",
+      "id": "enemy_2143_shwksc",
+      "name": "埃尔伯特",
+      "index": "ABT",
+      "rank": "Boss",
+      "sort": 1642,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2143_shwksc.webp",
+      "flavour_text": "面相凶恶、性格古怪的莱塔尼亚教授。他将对源石技艺和学术的狂热与才华全都献给了赫尔昏佐伦，换来的却只是不屑一顾。莱塔尼亚的学术名流纷纷与他划清界限，他的成就已经被人遗忘，只有黑流树海记得。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "持续释放沿地面移动的<“火种”>，遇到我方近战单位后爆炸，对周围造成法术伤害和凋亡损伤，其伤害随移动距离减小",
+          "format": "normal"
+        },
+        {
+          "text": "周期性朝目标点传送一定距离",
+          "format": "normal"
+        },
+        {
+          "text": "退场后留下法杖，增加场上敌人的攻击速度和移动速度",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 800,
+            "def": 500,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 10,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B+",
+            "def": "B",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "duration": 10,
+                "sp": 0
+              }
+            },
+            {
+              "key": "Die",
+              "parameters": {
+                "attack_speed": 50,
+                "move_speed": 1.5,
+                "projectile_range": 20
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "sp": 0
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2144_shwks2",
+      "id": "enemy_2144_shwks2",
+      "name": "“异端”埃尔伯特",
+      "index": "HRS",
+      "rank": "Boss",
+      "sort": 1643,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2144_shwks2.webp",
+      "flavour_text": "面相凶恶但性格温和的莱塔尼亚教授。他流亡至辛嘉斯王朝，尝试以一场大型实验证明他的学说，却酿成大祸而被指为异端，再次流亡至哥伦比亚。所幸，他得到了几名好学生，他们或许将会继承他的学识与疯狂。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "持续释放沿地面移动的<“火种”>，遇到我方近战单位后爆炸，对周围造成法术伤害和凋亡损伤，其伤害随移动距离增大",
+          "format": "normal"
+        },
+        {
+          "text": "周期性朝目标点传送一定距离",
+          "format": "normal"
+        },
+        {
+          "text": "退场后留下法杖，增加场上敌人的攻击速度和移动速度",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 1200,
+            "def": 600,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 10,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "A",
+            "def": "B",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 75,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "duration": 6,
+                "sp": 1
+              }
+            },
+            {
+              "key": "Die",
+              "parameters": {
+                "attack_speed": 50,
+                "move_speed": 1.5,
+                "projectile_range": 20
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "sp": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2145_cadejo",
+      "id": "enemy_2145_cadejo",
+      "name": "卡德霍，黑流之源",
+      "index": "CDJ",
+      "rank": "Boss",
+      "sort": 1644,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2145_cadejo.webp",
+      "flavour_text": "犬之主，其身躯即是黑流树海本身。祂的血液滋养了玻利瓦尔的土地，以及在此繁衍生息的一代代生命。而一场邪恶的图谋将其洞穿，空虚的痛楚唤起永恒的饥渴——索取这片大地的生命，去填补那已变成黑色孔洞的太阳。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "优先攻击阻挡数最高的目标",
+          "format": "normal"
+        },
+        {
+          "text": "【痛吼】对攻击范围内所有单位造成一次物理伤害，该伤害由攻击范围内所有单位平均分担；如果攻击范围内没有目标则改为晕眩全场我方单位，并造成物理伤害",
+          "format": "normal"
+        },
+        {
+          "text": "【行于荒原】传送到下个位置，对路径上所有单位造成法术伤害，并使其在20秒内攻击速度大幅降低",
+          "format": "normal"
+        },
+        {
+          "text": "【湮灭】战斗经过较长时间后，离场并扣除30点目标生命",
+          "format": "normal"
+        },
+        {
+          "text": "被击倒后召唤大量<猎犬proto>，全部击倒后依次召唤3个<痛楚化身>",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 150000,
+            "atk": 900,
+            "def": 1000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 2,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B+",
+            "def": "A",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Multi",
+              "sp_cost": 0,
+              "cooldown": 20,
+              "initial_cooldown": 20,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 0.8,
+                "atk_scale_range": 3.5,
+                "stun": 8
+              }
+            },
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 40,
+              "initial_cooldown": 20,
+              "priority": 1,
+              "parameters": {
+                "atk_scale": 0.8,
+                "attack_speed": -70,
+                "duration": 10,
+                "projectile_range": 1.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 450,
+              "initial_cooldown": 450,
+              "priority": 2,
+              "parameters": {
+                "value": -30
+              }
+            },
+            {
+              "key": "ReviveEnd",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2146_cadesd",
+      "id": "enemy_2146_cadesd",
+      "name": "痛楚化身",
+      "index": "AVP",
+      "rank": "Boss",
+      "sort": 1645,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2146_cadesd.webp",
+      "flavour_text": "分担痛楚，那样就会好受一些。再把那些痛楚洒向所有生命，直到忘记痛楚为止。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "优先攻击阻挡数最高的目标",
+          "format": "normal"
+        },
+        {
+          "text": "【痛吼】对攻击范围内所有单位造成一次物理伤害，该伤害由攻击范围内所有单位平均分担；如果攻击范围内没有目标则改为晕眩全场我方单位，并造成物理伤害",
+          "format": "normal"
+        },
+        {
+          "text": "【感官共生】任一<痛楚化身>离场后，剩余的<痛楚化身>攻击力提升，恢复一定生命值，并发动一次【行于荒原】",
+          "format": "normal"
+        },
+        {
+          "text": "【湮灭】战斗经过较长时间后离场，每个<痛楚化身>扣除10点目标生命",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 650,
+            "def": 700,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 2,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 10
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Multi",
+              "sp_cost": 0,
+              "cooldown": 25,
+              "initial_cooldown": 10,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 0.8,
+                "atk_scale_range": 3.5,
+                "stun": 5
+              }
+            },
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 22,
+              "initial_cooldown": 5,
+              "priority": 1,
+              "parameters": {
+                "atk_scale": 0.8,
+                "attack_speed": -70,
+                "duration": 10,
+                "hp_recovery_per_sec_by_max_hp_ratio": 0.05,
+                "projectile_range": 1.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 450,
+              "initial_cooldown": 450,
+              "priority": 2,
+              "parameters": {
+                "value": -10
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Killed",
+              "parameters": {
+                "atk": 0.3,
+                "branch_id": "killed_branch_1",
+                "duration": 3
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2147_shophm",
+      "id": "enemy_2147_shophm",
+      "name": "洛伦茨，扰动之谬",
+      "index": "TL",
+      "rank": "Boss",
+      "sort": 1646,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2147_shophm.webp",
+      "flavour_text": "哥伦比亚“源阶方”项目的首席科学家，前项目负责人罗伯特的女儿——托妮·洛伦茨。仇恨、悔意与爱化作流散的数据，又如流沙聚合，她已经在过去的时间里见到了太多。现在，通向唯一结果的路在她面前展开，而她将亲手按下终结一切的按钮。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "试图向<源阶方>移动，到达终点时摧毁<源阶方>，扣除30点目标生命，并使全场单位持续受到真实伤害",
+          "format": "normal"
+        },
+        {
+          "text": "【象限封锁】封锁附近的地面，使其永久无法部署我方单位",
+          "format": "normal"
+        },
+        {
+          "text": "被击倒时，使<源阶方>解除无敌并开始行动",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 550,
+            "def": 700,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.4,
+            "range": 1.8,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "B",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "IceShield",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 30,
+              "priority": 0,
+              "parameters": {
+                "max_cnt": 3
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "exit",
+              "parameters": {
+                "interval": 0.5,
+                "projectile_range": 99,
+                "value": -30,
+                "value_damage": 200
+              }
+            },
+            {
+              "key": "reborn",
+              "parameters": {
+                "duration": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2148_shorbb",
+      "id": "enemy_2148_shorbb",
+      "name": "源阶方",
+      "index": "OFT",
+      "rank": "Boss",
+      "sort": 1647,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2148_shorbb.webp",
+      "flavour_text": "两代洛伦茨研究的最终成果，启动后将会把源石蕴含的能量转化成第三相态，造成不可估量的信息污染与篡改。没有人知道这种规模的源石能量全部被激活的后果，也没有人想知道。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "初始无敌，<洛伦茨，扰动之谬>被击杀后解除无敌并开始行动，召唤数个<源阶方模块>",
+          "format": "normal"
+        },
+        {
+          "text": "受到的物理和法术伤害减少，如果伤害来自左右两侧则进一步减少",
+          "format": "normal"
+        },
+        {
+          "text": "【失链裂变】对全场我方单位造成法术伤害，自身生命值小于一半时冷却时间降低",
+          "format": "normal"
+        },
+        {
+          "text": "召唤源阶粒素，自身生命值小于一半时，召唤更多源阶粒素",
+          "format": "normal"
+        },
+        {
+          "text": "<源阶方模块>全部消失后，自身重新进入无敌，<洛伦茨，扰动之谬>返回战场",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 750000,
+            "atk": 1500,
+            "def": 1500,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": null,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "SS",
+            "atk": "A+",
+            "def": "A+",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Summon",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 10,
+              "priority": 0,
+              "parameters": {
+                "branch_id": "boss_summon"
+              }
+            },
+            {
+              "key": "Revive",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 1,
+              "parameters": {
+                "branch_id": "boss_trap",
+                "duration": 5
+              }
+            },
+            {
+              "key": "Aoe",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 15,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 1,
+                "cooldown": 8,
+                "cooldown_advance": 4
+              }
+            },
+            {
+              "key": "Branch",
+              "sp_cost": 0,
+              "cooldown": 5,
+              "initial_cooldown": 1,
+              "priority": 1,
+              "parameters": {
+                "branch_id": "boss_summon_2",
+                "branch_id_advance": "boss_summon_2_advance"
+              }
+            },
+            {
+              "key": "Suiside",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            },
+            {
+              "key": "Return",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Angry",
+              "parameters": {
+                "hp_ratio": 0.5
+              }
+            },
+            {
+              "key": "Aura",
+              "parameters": {
+                "interval": 1,
+                "value_damage": 0
+              }
+            },
+            {
+              "key": "AuraSpeed",
+              "parameters": {
+                "move_speed": 1
+              }
+            },
+            {
+              "key": "DamageScale",
+              "parameters": {
+                "atk": 0,
+                "cooldown": 0,
+                "damage_scale": 0.3,
+                "damage_scale_in_range": 0.7
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "mark": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Paralysis",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2150_shchmr",
+      "id": "enemy_2150_shchmr",
+      "name": "玻利瓦尔，症结之核",
+      "index": "CBV",
+      "rank": "Boss",
+      "sort": 1648,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2150_shchmr.webp",
+      "flavour_text": "我们终究会和自己最丑陋的部分相伴一生，并始终尝试战胜它们，或者被它们吞噬。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee and Ranged",
+      "damage_type": [
+        "Physical",
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "第一形态",
+          "format": "title"
+        },
+        {
+          "text": "攻击会降低目标的防御力",
+          "format": "normal"
+        },
+        {
+          "text": "【灾厄之口】生命值降为0时释放：暂时离场，立刻摧毁场上的“危朽”或“崩解”，长时间封锁待部署区单位；\r\n选中全场生命值最高的干员，持续对其周围造成高额真实伤害，并对全场其余目标造成较少法术伤害；\r\n被选中目标离场会延长【灾厄之口】的持续时间；技能结束后进入下一形态",
+          "format": "normal"
+        },
+        {
+          "text": "第二形态",
+          "format": "title"
+        },
+        {
+          "text": "【未熄之地】对一名目标发射火球造成法术伤害，在目标周围留下造成持续法术伤害的火焰，优先选取未处于火中的目标",
+          "format": "normal"
+        },
+        {
+          "text": "生命值降为0时，再次释放【灾厄之口】，技能结束后返回场上并转为下一形态",
+          "format": "normal"
+        },
+        {
+          "text": "第三形态",
+          "format": "title"
+        },
+        {
+          "text": "周期性起飞一段时间，起飞时不进行普通攻击但会频繁释放【未熄之地】",
+          "format": "normal"
+        },
+        {
+          "text": "经过较长时间后，再次释放【灾厄之口】",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 300000,
+            "atk": 1600,
+            "def": 4000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2.5,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 0.85,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A+",
+            "def": "S+",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "Fire",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_magic": 0.15,
+                "atk_scale_pure": 0.4,
+                "duration": 20,
+                "duration_extend": 10,
+                "first_trigger_interval": 2,
+                "interval": 0.5
+              }
+            },
+            {
+              "key": "Fireball",
+              "sp_cost": 0,
+              "cooldown": 12,
+              "initial_cooldown": 6,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_dot": 0.15,
+                "atk_scale_main": 1.2,
+                "interval": 1,
+                "projectile_delay_time": 25,
+                "range_radius": 20
+              }
+            },
+            {
+              "key": "RebornLike",
+              "sp_cost": 0,
+              "cooldown": 60,
+              "initial_cooldown": 60,
+              "priority": 0,
+              "parameters": {
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90
+              }
+            },
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 5,
+              "priority": 0,
+              "parameters": {
+                "duration": 15
+              }
+            },
+            {
+              "key": "Fireball_Fly",
+              "sp_cost": 0,
+              "cooldown": 4,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_dot": 0.15,
+                "atk_scale_main": 1.2,
+                "interval": 1,
+                "projectile_delay_time": 25,
+                "range_radius": 20
+              }
+            },
+            {
+              "key": "Return",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DefReduce",
+              "parameters": {
+                "def": -100
+              }
+            },
+            {
+              "key": "reborn_1",
+              "parameters": {
+                "atk": 0.2,
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90,
+                "max_hp": 0.5
+              }
+            },
+            {
+              "key": "reborn_2",
+              "parameters": {
+                "atk": 0.3,
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90,
+                "max_hp": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2151_shwolf",
+      "id": "enemy_2151_shwolf",
+      "name": "未名的荒原",
+      "index": "UNP",
+      "rank": "Boss",
+      "sort": 1649,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2151_shwolf.webp",
+      "flavour_text": "在它的敌人被驯服之前，它们还未共享玻利瓦尔这个名字。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "攻击会降低目标的防御力",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 800,
+            "def": 600,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.6,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 0.85,
+            "weight": 6,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "C"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DefReduce",
+              "parameters": {
+                "def": -50
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2153_shcan",
+      "id": "enemy_2153_shcan",
+      "name": "坎诺特",
+      "index": "KNT",
+      "rank": "Boss",
+      "sort": 1650,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2153_shcan.webp",
+      "flavour_text": "行走于荒野的神秘商人，只要文明里存在的，他就贩卖。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "无法被阻挡，被攻击时使自身移动速度大幅提升一段时间",
+          "format": "normal"
+        },
+        {
+          "text": "附近存在<坎诺特保险柜>时，使其消失，并使自身受到的物理和法术伤害降低（最多叠加5次）",
+          "format": "normal"
+        },
+        {
+          "text": "被击倒时，根据已回收保险柜的数量和等级，将商店中部分栏位的购买价格变为0",
+          "format": "normal"
+        },
+        {
+          "text": "进入保护目标时偷取99源石锭",
+          "format": "normal"
+        },
+        {
+          "text": "战斗结束后，商店中购买价格未变为0的商品将消失",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 500,
+            "def": 1000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 0.5,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "A",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Skill",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cnt_max": 5,
+                "damage_scale": 0.1
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "SpeedUp",
+              "parameters": {
+                "duration": 8,
+                "move_speed": 0.9
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "enemy_2157_shadvr",
+      "id": "enemy_2157_shadvr",
+      "name": "沉沦之人",
+      "index": "TDS",
+      "rank": "Boss",
+      "sort": 1651,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2157_shadvr.webp",
+      "flavour_text": "他似乎在树海中找到了他梦寐以求的东西，却因此丢失了自己。曾经缔造了乌托邦的信物必定再度将其缔造。",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "日照与日蚀信仰随时间增长。受到法术伤害会增长日照信仰，满溢时转变为艾穆拉伊，祝日降临；受到物理伤害会增长日蚀信仰，满溢时转变为托斯卡特尔，末日敕令；两种形态下若对应信仰再次满溢会进入强化形态，持续一段时间",
+          "format": "normal"
+        },
+        {
+          "text": "受到可抵抗的异常状态时间减少，一段时间内受到相同异常状态的时间进一步减少（至多减至0）",
+          "format": "normal"
+        },
+        {
+          "text": "信仰满溢后，对两个目标所在位置召唤陨石，陨石对目标及其周围造成高额物理伤害，并在目标周围生成一个<祭台>（至多存在5个）；若转变为强化形态，则额外锁定两个目标",
+          "format": "normal"
+        },
+        {
+          "text": "【乌托邦的崛起】生命值首次降为0时，依据最后切换的形态，转变为对应强化形态且之后不再转变；移除场上其他敌人，改变战场区域的地形",
+          "format": "normal"
+        },
+        {
+          "text": "沉沦之人",
+          "format": "title"
+        },
+        {
+          "text": "无法被阻挡",
+          "format": "normal"
+        },
+        {
+          "text": "艾穆拉伊，祝日降临",
+          "format": "title"
+        },
+        {
+          "text": "受到的法术伤害大幅降低，日蚀信仰的增长速度降低；攻击造成灼燃损伤，同时攻击两个目标",
+          "format": "normal"
+        },
+        {
+          "text": "【耀日的恩宠】蓄力后朝一个目标释放，并额外链接至多2个单位，对链上的单位持续造成法术伤害",
+          "format": "normal"
+        },
+        {
+          "text": "强化形态下不可阻挡，免疫束缚、停顿，属性大幅提升，攻击范围扩大，【耀日的恩宠】额外链接2个目标，且对链上的单位造成灼燃损伤",
+          "format": "normal"
+        },
+        {
+          "text": "托斯卡特尔，末日敕令",
+          "format": "title"
+        },
+        {
+          "text": "受到的物理伤害大幅降低，日照信仰的增长速度降低；普通攻击为3连击，且会同时攻击自身周围的目标",
+          "format": "normal"
+        },
+        {
+          "text": "我方干员撤退或被击倒时自身回复一定比例生命值",
+          "format": "normal"
+        },
+        {
+          "text": "【熄日的祭仪】与我方单位处于同一直线时蓄力砍出剑气，对剑气碰到的首个目标及其周围造成高额物理伤害",
+          "format": "normal"
+        },
+        {
+          "text": "强化形态下不可阻挡，免疫束缚、停顿，属性大幅提升，普通攻击变为5连击",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 800000,
+            "atk": 1800,
+            "def": 1000,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": null,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "SS",
+            "atk": "A+",
+            "def": "A",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "change2magic",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {
+                "duration_state": 0.5
+              }
+            },
+            {
+              "key": "change2physics",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {
+                "duration_state": 0.5
+              }
+            },
+            {
+              "key": "Fire",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 2,
+              "parameters": {
+                "atk_scale": 3.5,
+                "cnt": 1,
+                "cnt_limit": 5,
+                "damage_resistance": 0.99,
+                "duration": 2,
+                "max_target": 2
+              }
+            },
+            {
+              "key": "change2physicsAdv",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {
+                "duration_state": 0.5
+              }
+            },
+            {
+              "key": "change2magicAdv",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {
+                "duration_state": 0.5
+              }
+            },
+            {
+              "key": "chainAttack",
+              "sp_cost": 0,
+              "cooldown": 12,
+              "initial_cooldown": 6,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_chain": 0.35,
+                "chain.max_target": 3,
+                "duration": 8,
+                "interval": 1,
+                "projectile_delay_time": 5,
+                "projectile_range": 1.8,
+                "range_radius": 2.5
+              }
+            },
+            {
+              "key": "change2normal",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {}
+            },
+            {
+              "key": "chainAttackAdvance",
+              "sp_cost": 0,
+              "cooldown": 10,
+              "initial_cooldown": 8,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_chain": 0.35,
+                "chain.max_target": 5,
+                "duration": 8,
+                "ep_damage_ratio": 0.1,
+                "interval": 1,
+                "projectile_delay_time": 5,
+                "projectile_range": 1.8,
+                "range_radius": 2.5
+              }
+            },
+            {
+              "key": "crossAttack",
+              "sp_cost": 0,
+              "cooldown": 10,
+              "initial_cooldown": 3,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 3.5,
+                "dist": 0.5,
+                "range_radius": 1.1
+              }
+            },
+            {
+              "key": "crossAttackAdvance",
+              "sp_cost": 0,
+              "cooldown": 10,
+              "initial_cooldown": 5,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 3.5,
+                "dist": 0.5,
+                "range_radius": 1.1
+              }
+            },
+            {
+              "key": "FireAdvance",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 2,
+              "parameters": {
+                "atk_scale": 3.5,
+                "cnt": 1,
+                "cnt_limit": 5,
+                "damage_resistance": 0.99,
+                "duration": 2,
+                "max_target": 4
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "AttackSetPhysics",
+              "parameters": {
+                "hit_interval": 0.1,
+                "hp_ratio": 0.03,
+                "times": 3
+              }
+            },
+            {
+              "key": "AttackSetPhysicsAdv",
+              "parameters": {
+                "ability_range_radius": 1.1,
+                "hit_interval": 0.1,
+                "hp_ratio": 0.03,
+                "times": 5
+              }
+            },
+            {
+              "key": "EnemyAttri",
+              "parameters": {
+                "enemy_shadvr_attri_magic.atk": 0,
+                "enemy_shadvr_attri_magic.base_attack_time": 1,
+                "enemy_shadvr_attri_magic.def": 500,
+                "enemy_shadvr_attri_magic.magic_resistance": 40,
+                "enemy_shadvr_attri_magic.move_speed": 0,
+                "enemy_shadvr_attri_magic[adv].atk": 1000,
+                "enemy_shadvr_attri_magic[adv].base_attack_time": 1,
+                "enemy_shadvr_attri_magic[adv].def": 1500,
+                "enemy_shadvr_attri_magic[adv].magic_resistance": 60,
+                "enemy_shadvr_attri_magic[adv].move_speed": 0.2,
+                "enemy_shadvr_attri_normal[adv].atk": 0,
+                "enemy_shadvr_attri_normal[adv].def": 2000,
+                "enemy_shadvr_attri_normal[adv].magic_resistance": 40,
+                "enemy_shadvr_attri_normal[adv].move_speed": 0.6,
+                "enemy_shadvr_attri_phy.atk": 500,
+                "enemy_shadvr_attri_phy.base_attack_time": 0,
+                "enemy_shadvr_attri_phy.def": 2000,
+                "enemy_shadvr_attri_phy.magic_resistance": 0,
+                "enemy_shadvr_attri_phy.move_speed": 0.2,
+                "enemy_shadvr_attri_phy[adv].atk": 2000,
+                "enemy_shadvr_attri_phy[adv].base_attack_time": 0,
+                "enemy_shadvr_attri_phy[adv].def": 3000,
+                "enemy_shadvr_attri_phy[adv].magic_resistance": 20,
+                "enemy_shadvr_attri_phy[adv].move_speed": 0.4
+              }
+            },
+            {
+              "key": "addDef",
+              "parameters": {
+                "damage_resistance": 0.95,
+                "fire_duration": 0.1
+              }
+            },
+            {
+              "key": "addMagicRes",
+              "parameters": {
+                "damage_resistance": 0.95,
+                "fire_duration": 0.1
+              }
+            },
+            {
+              "key": "attackRnage",
+              "parameters": {
+                "ability_range_radius": 1.1
+              }
+            },
+            {
+              "key": "attackSetMagic",
+              "parameters": {
+                "ability_range_radius": 2.5,
+                "atk_scale": 1,
+                "ep_damage_ratio": 0.2,
+                "max_target": 2
+              }
+            },
+            {
+              "key": "branch",
+              "parameters": {
+                "interval": 28
+              }
+            },
+            {
+              "key": "magicAdv",
+              "parameters": {
+                "atk": 0
+              }
+            },
+            {
+              "key": "phyAdv",
+              "parameters": {
+                "atk": 0,
+                "move_speed": 0
+              }
+            },
+            {
+              "key": "reborn_normal",
+              "parameters": {
+                "damage_resistance": 0.9,
+                "duration": 10,
+                "first_trigger_interval": 3,
+                "hp_ratio": 1,
+                "interval": 20
+              }
+            },
+            {
+              "key": "state",
+              "parameters": {
+                "abnormal_resistance": 0.5,
+                "add_attack": 1,
+                "add_time": 0.25,
+                "advance_scale": 0.33,
+                "duration": 40,
+                "duration_advance": 40,
+                "interval": 0.1,
+                "max_stack_cnt": 2,
+                "max_value": 120,
+                "normal_scale": 2
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    }
+  ]
+}

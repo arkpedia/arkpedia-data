@@ -5,12 +5,14 @@
 // The EN folder only, deliberately. A level file here becomes a stage record even
 // without a stage_table row (synthetic.mjs), so listing the CN mirror too would mint
 // CN-only stages Global has not got. The CN fallback in gamedata.mjs (levelFile) is
-// for stages the EN tables already name. Two families are declared exceptions, both
-// below: cnSeasonLevels() (a Battleplan season CN has run and Global has not) and
-// matrixLevels() (the Holographic Combat Matrix, which a mode table lists level by level).
+// for stages the EN tables already name. Three families are declared exceptions, all
+// below: cnSeasonLevels() (a Battleplan season CN has run and Global has not),
+// matrixLevels() (the Holographic Combat Matrix, which a mode table lists level by level)
+// and cnTopicLevels() (an Integrated Strategies theme CN has run and Global has not).
 import fs from 'node:fs';
 import path from 'node:path';
 import { cnExcel, cnLevelsDir, excel, levelFile, levelKey, levelsDir } from './gamedata.mjs';
+import { list } from './text.mjs';
 
 export function levelIds(dir = levelsDir) {
   const out = new Set();
@@ -163,4 +165,50 @@ export function matrixLevels({ batches = matrixBatches(), find = levelFile } = {
     }
   }
   return out.sort((a, b) => (a.level < b.level ? -1 : a.level > b.level ? 1 : 0));
+}
+
+/**
+ * The Integrated Strategies themes the CN roguelike_topic_table has and the EN one does
+ * not: [{id, topic, detail}], each the CN table's own rows. IS7 (rogue_6) in 2026-12.
+ *
+ * CN runs a theme months before Global, and the IS planner already offers it from the CN
+ * tables. Global wins wherever both have the theme: once the EN table lists it, it is no
+ * longer here and the EN tables, names and level files take over on the next refresh, with
+ * nothing to remove. Empty when the CN tables are not on disk.
+ */
+export function cnTopicsAhead({ cn = cnExcel('roguelike_topic_table'), en } = {}) {
+  const out = [];
+  // CN first: without the CN tables there is nothing to compare, and the EN table is not read.
+  if (!cn?.topics) return out;
+  const global = new Set(Object.keys((en ?? excel('roguelike_topic_table'))?.topics || {}));
+  for (const id of Object.keys(cn?.topics || {}).sort()) {
+    if (global.has(id) || !cn.details?.[id]) continue;
+    out.push({ id, topic: cn.topics[id], detail: cn.details[id] });
+  }
+  return out;
+}
+
+/**
+ * The levels of such a theme that become stages: every level its CN stage rows name
+ * (levelId and levelReplaceIds) that a mirror carries, EN first and CN otherwise
+ * (levelFile). level key -> topic id.
+ *
+ * A declared family like cnSeasonLevels() and matrixLevels(), and as narrow: a level is
+ * admitted only because the CN topic table lists it under a theme the EN table lacks,
+ * never for sitting under obt/roguelike/, and a listed level no mirror carries gets no
+ * record. Its records keep the CN client's Chinese names and descriptions until Global
+ * ships the theme (synthetic.mjs, tableLevelMetadata); the swap to English is the EN
+ * table taking over.
+ */
+export function cnTopicLevels({ topics = cnTopicsAhead(), find = levelFile } = {}) {
+  const out = new Map();
+  for (const { id, detail } of topics) {
+    for (const stageId of Object.keys(detail.stages || {}).sort()) {
+      const stage = detail.stages[stageId];
+      for (const level of [stage.levelId, ...list(stage.levelReplaceIds)].map(levelKey)) {
+        if (level && !out.has(level) && find(level)) out.set(level, id);
+      }
+    }
+  }
+  return out;
 }
