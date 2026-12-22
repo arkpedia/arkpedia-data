@@ -39,6 +39,7 @@ export const MIRRORS = [
   { repository: 'Kengxxiao/ArknightsGameData', branch: 'master' },
   { repository: 'ArknightsAssets/ArknightsGamedata', branch: 'master' },
   { repository: 'yuanyan3060/ArknightsGameResource', branch: 'main' },
+  { repository: 'pfyy/OpenBachelorS', branch: 'master' },
   { repository: 'PuppiizSunniiz/ArknightsGameData_YoStar', branch: 'main' },
   // The Global client's art, for the Standard banners' name plates (banner-art-lineup.mjs).
   { repository: 'ArknightsAssets/ArknightsAssets2', branch: 'en' },
