@@ -502,6 +502,9 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
     .map(([bandId, band]) => {
       const used = {};
       const leader = leaderName(bandId, bands[bandId]?.bandName);
+      // Regulation reuses portraits across differently named strategies.
+      // Keep the strategy ID for joins even when its native icon differs.
+      const artId = bands[bandId]?.bandIconId?.replace(/^icon_/, 'band_');
       // The versioned seasons print a strategy's upgrade steps as red lines too; only the
       // seasonal ones end on a caveat, so only they split one off.
       const { effect, warning } = season.version ? { effect: strip(band.bandDesc), warning: null } : splitWarning(band.bandDesc);
@@ -509,6 +512,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
       const inactive = list(band.inactiveModeIdList);
       return {
         gameId: bandId,
+        ...(artId && artId !== bandId ? { artId } : {}),
         leader,
         initiator: keptInitiator.get(fold(leader)) ?? leader,
         life_points: band.totalHp ?? null,

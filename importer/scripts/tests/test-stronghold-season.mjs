@@ -103,7 +103,7 @@ function cnSeason() {
 
 test('a CN season builds with names by id, provisional English, modes and per-mode boss HP', () => {
   const tables = {
-    activity: { autoChessData: { bondInfoDict: { yanShip: { bondType: 'SEASON' }, ursusShip: { bondType: 'SEASON' } }, bandDataDict: { band_yan2: { bandName: '望' }, band_new: { bandName: '新人' } } } },
+    activity: { autoChessData: { bondInfoDict: { yanShip: { bondType: 'SEASON' }, ursusShip: { bondType: 'SEASON' } }, bandDataDict: { band_yan2: { bandName: '望', bandIconId: 'icon_wang' }, band_new: { bandName: '新人' } } } },
     characters: { char_1: { name: '某甲', profession: 'SNIPER', phases: [{ rangeId: 'r' }] }, char_cn_only: { name: '某乙', profession: 'MEDIC', phases: [] }, char_wang: { name: '望' } },
     ranges: { r: { grids: [{ col: 3 }] } },
     handbook: { boss: { name: '首领', enemyIndex: 'B1', enemyLevel: 'BOSS' } },
@@ -135,6 +135,7 @@ test('a CN season builds with names by id, provisional English, modes and per-mo
   assert.equal(records.items[0].gameId, 'acarm041');
   assert.equal(records.alliances.find(a => a.alliance === 'Yan').gameId, 'yanShip');
   assert.equal(records.strategies[0].gameId, 'band_yan2');
+  assert.equal(records.strategies[0].artId, 'band_wang');
   assert.equal(records.items[0].name, 'Yanese Dagger');
   assert.equal(records.items[0].icon, '/stronghold-items/acarm041.webp');
   const wang = records.strategies.find(s => s.leader === 'Wang');
