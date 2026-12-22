@@ -326,12 +326,10 @@ to with "Regulation" (`act3autochess`, V3_1 then the V3_1_1 expansion), dated by
   are provisional translations. A row built from those says `provisional: true`; a CN line the
   table lacks stays CN, marks the row `untranslated: true` and is reported, so a CN update shows
   up as new lines to translate.
-- **Global, by hand for now**: with no `--client`, it writes the season that has started on
-  Global to `data/gamemodes/stronghold/`. It never takes a season the client announces before
-  its start. It is not a nightly stage yet: Global renamed four items since the records were
-  last built (Tough Launcher is Resilient Launcher), and the app checks its Stronghold guides
-  against those names, so the app must read the guides by season before Global's records are
-  rebuilt every night.
+- **Global, nightly** (stage `stronghold-global`) rebuilds the latest season that has
+  started on Global before `official-stronghold-text` joins localized names and effects.
+  Stable game IDs select published badges and keep item descriptions attached across
+  renames. The app falls back to its earlier name-based badges for older releases.
 
 `official-stronghold-text` reads the same two shapes and, when the records carry `season.json`,
 the season they name.
@@ -720,32 +718,20 @@ its equality with the stage commands.
 
 ## Integrated Strategies planner
 
-Refresh these snapshots manually when the Global game tables change. From
-`importer/`, point `ARKPEDIA_EN` at the pinned English checkout's `en` directory,
-then run `python3 scripts/build/is-planner-stages.py` and
-`node scripts/sync/is-planner-runs.mjs "$ARKPEDIA_EN/gamedata/excel/roguelike_topic_table.json"`.
-Refresh stages first because the run builder reads enemy tags from them. Review
-floor rules and ending guide steps before publishing. The file numbers use the
-Global convention, from Phantom at IS2 through Sui at IS6.
+The nightly and patch imports run `is-planner` after staged artwork is published.
+This single stage rebuilds the stage books first (the runs need their enemy tags),
+then the runs and theme list. A failed build rolls back the set together. Replay it
+from `importer/` with the pinned checkouts used for this run.
 
-A theme only CN has (IS7, *The Black Flow of the Drowning Seekers*, in Dec 2026)
-comes from the CN tables and levels the rest of the import uses (`ARKPEDIA_CN`,
-default `.cache/upstream/cn-resource`, the folder holding `gamedata/`; the runs
-also take the CN table as a second argument, and with neither fetch the pinned
-mirror's `cn/` copy). Its
-enemies use the CN enemy database only where Global has no entry, and keep the
-site's English name where one exists; stage, relic and rule text stays Chinese.
-Floor names and the difficulty name are unofficial translations in
-`CN_TERMS`. Add the theme to `source/data/is-planner/themes.json` with
-`"cnOnly": true`. Once Global's table has the theme, the EN tables win on the
-next refresh: drop `cnOnly` and replace `CN_TERMS` with the official names.
-Its stages get records, maps and enemy records from the nightly stage refresh
-(`importer/scripts/stage-pipeline/README.md`, the third declared CN-only family):
-names and descriptions stay Chinese, and enemies only CN has are filed under the
-theme with a Chinese name, an id slug (`enemy_2145_cadejo`) and an id-named icon,
-which the image sync fetches from CN `enemy/`. Their map renders are staged by
-`is-nodes` and appear in `is-nodes.json` once the release publishes them; rerun
-`is-planner-stages.py` then to give the planner its thumbnails. A variant whose
-level has no stage record yet is still marked `noRecord`. When Global ships the
-theme, the next refresh renames the records, the enemy bundle (file and all) and
-the enemies' slugs, with no hand step; the planner files need their usual rerun.
+```sh
+node scripts/sync/is-planner-runs.mjs .cache/upstream/en-gamedata/en/gamedata/excel/roguelike_topic_table.json .cache/upstream/cn-resource/gamedata/excel/roguelike_topic_table.json --with-stages
+```
+
+The planner matches themes by topic ID. The English table takes over on Global
+opening day. Until then a CN theme keeps the CN stage and relic text, its reviewed
+title and its CN marker. New topics need published CG art. The builder keeps the
+reviewed image and crop if available. New grades without reviewed multipliers list
+the missing modeling. New themes group operations under Unassigned until their floor
+rules are reviewed. Keep manual ending advice keyed by ending ID. New endings carry
+their official names without invented route steps. Review structural translations,
+floor placements, grade effects and route advice when new mechanics arrive.

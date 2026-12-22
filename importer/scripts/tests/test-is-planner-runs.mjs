@@ -162,7 +162,7 @@ test('the planner theme list names exactly the seasons with stage and run record
 
 test('IS7 comes from the CN tables with its own floors, rules and endings until Global has it', () => {
   const theme = data('is-planner/themes.json').themes.find(row => row.id === 7);
-  assert.equal(theme.cnOnly, true);
+  assert.ok(theme, 'IS7 remains available through Global promotion');
   const book = data('is-planner/stages-7.json');
   assert.deepEqual(book.lateFloors, ['Source Confluence', 'What the Blind See']);
   for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', ...book.lateFloors]) assert.ok(book.floors.includes(floor), floor);
@@ -183,14 +183,34 @@ test('IS7 comes from the CN tables with its own floors, rules and endings until 
     }
   }
   const record = data('stages/isw-no_level_obt_roguelike_ro6_level_rogue6_1-1.json');
-  assert.deepEqual([record.name, record.content.label, record.content.name], ['猎犬病原', 'IS7', '沉沦者的黑流树海']);
+  if (theme.cnOnly) assert.deepEqual([record.name, record.content.label, record.content.name], ['猎犬病原', 'IS7', '沉沦者的黑流树海']);
   assert.ok(!record.description.includes('\\n'), 'the CN table\'s written line breaks are newlines');
   // Enemies only CN has get records too, which the planner links to.
-  assert.ok(enemies.some(enemy => enemy.slug === 'enemy_2145_cadejo' && enemy.icon), 'CN-only enemies link to their records');
+  if (theme.cnOnly) assert.ok(enemies.some(enemy => enemy.slug === 'enemy_2145_cadejo' && enemy.icon), 'CN-only enemies link to their records');
   assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
   const runs = run(7);
-  assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);
+  assert.deepEqual(runs.endings.slice(0, 4).map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);
   assert.ok(runs.endings.every(row => row.source.startsWith('https://prts.wiki/')));
   assert.ok(runs.artifacts.every(row => row.icon), 'every IS7 relic has its picture');
   assert.equal(runs.mechanics.find(row => row.id === 'development').name, 'Game of Life');
+});
+
+test('the same IS topic promotes on Global opening day while a new CN topic stays separate', async () => {
+  const { selectThemes } = await import('../sync/is-planner-themes.mjs');
+  const { endingGuide } = await import('../sync/is-planner-endings.mjs');
+  const art = 'content-art/integrated-strategies/cg/pic_rogue_';
+  const images = new Set([art + '6_48.webp', art + '7_32.webp']);
+  const previous = [{ id: 7, art: '/' + art + '6_48.webp', name: 'Reviewed', short: 'Review', cnOnly: true, focus: '72%' }];
+  const en = { topics: { rogue_6: { name: 'Global', startTime: 100 } }, details: { rogue_6: {} } };
+  const cn = { topics: { rogue_6: { name: '原文' }, rogue_7: { name: '新主题' } }, details: { rogue_6: {}, rogue_7: {} } };
+  const before = selectThemes(en, cn, previous, images, 99);
+  assert.deepEqual(before[0], previous[0]);
+  const after = selectThemes(en, cn, before, images, 100);
+  assert.deepEqual(after[0], { id: 7, name: 'Global', short: 'Global', focus: '72%', art: previous[0].art });
+  const lag = selectThemes(en, cn, previous, new Set([art + '6_48.webp']), 100);
+  assert.deepEqual(lag, [after[0]], 'an unreleased new image must not delay a different promotion');
+  assert.equal(after[1].cnOnly, true);
+  assert.equal(after[1].art, '/' + art + '7_32.webp');
+  assert.throws(() => selectThemes({ topics: {}, details: {} }, cn, after, images, 101), /Missing published Global/);
+  assert.deepEqual(endingGuide(8, { endings: { new: { id: 'new', name: 'New' } } })[0].steps, []);
 });

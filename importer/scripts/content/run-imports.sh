@@ -121,7 +121,8 @@ stage official-skin-text --needs upstream-cn,upstream-en --timeout-minutes 20 --
 # the EN client's own season table by id. An effect line only where the EN client prints the
 # record's English; a client on another season gives alliance names only. After official-names,
 # whose JP and KR checkout it reuses. A missing or short table fails it; yesterday's stays.
-stage official-stronghold-text --needs upstream-cn,upstream-en,official-names -- node scripts/sync/sync-official-stronghold-text.mjs
+stage stronghold-global --needs upstream-en,enemy-index -- node scripts/build/build-stronghold-season.mjs --client en
+stage official-stronghold-text --needs upstream-cn,upstream-en,official-names,stronghold-global -- node scripts/sync/sync-official-stronghold-text.mjs
 # The Stronghold Protocol season CN plays now (data/gamemodes/stronghold-next/), beside the one
 # Global plays, so the site is ready before Global gets it. Readers do not see it. Names come by
 # game id from the EN tables; CN lines become English through
@@ -218,6 +219,8 @@ stage lyrics -- npm run lyrics:refresh
 # so their records point at the files and their quarantine entries clear today.
 # After the last importer that stages art, before anything that reads the records.
 stage staged-art -- bash scripts/sync/publish-catalogue-assets.sh --staged
+# Rebuild stages, runs and the list together after staged-art has refreshed map paths.
+stage is-planner --needs upstream-en,upstream-cn,simulator-tables,is-nodes,enemy-records -- node scripts/sync/is-planner-runs.mjs .cache/upstream/en-gamedata/en/gamedata/excel/roguelike_topic_table.json .cache/upstream/cn-resource/gamedata/excel/roguelike_topic_table.json --with-stages
 # The palette game's five swatches for every Base and Elite 2 artwork, read from
 # arkpedia-skin-assets at the commit data/assets/revisions.json pins once staged-art,
 # the last stage that moves the pins (its assets:update re-pins every asset repository),

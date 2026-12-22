@@ -155,7 +155,8 @@ export function endingGuide(season, details) {
       steps: ['Finish a Deep Investigation mission. This result is separate from the four normal routes.'],
       source: 'https://arknights.wiki.gg/wiki/Expeditioner%27s_Joklumarkar/Deep_Investigation',
     };
-    if (!routes[id]) throw new Error('Missing IS ending guide for ' + id);
+    // The table names the ending, but does not describe how to reach it.
+    if (!routes[id]) return { id, name, steps: [], source: '' };
     // A theme only CN has is documented on prts.wiki first.
     const source = season === 7 ? 'https://prts.wiki/w/沉沦者的黑流树海#结局' : 'https://arknights.wiki.gg/wiki/IS' + season + '#Endings';
     return { id, name, steps: routes[id], source };

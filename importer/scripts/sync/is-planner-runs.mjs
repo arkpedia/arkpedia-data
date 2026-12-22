@@ -2,6 +2,8 @@
 // Run is-planner-stages.py first for stage-specific enemy tags.
 // Deliberately reviewed alongside route notes. Never consume a floating upstream branch.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { selectThemes } from './is-planner-themes.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -278,10 +280,10 @@ function mechanics(season, details, modules, development, item, races) {
 export function buildRuns(table, season, files, races) {
   const key = 'rogue_' + (season - 1);
   const details = table.details[key];
-  const development = table.customizeData[key]?.commonDevelopment;
+  const development = table.customizeData?.[key]?.commonDevelopment;
   const items = values(details.items);
   function item(row) {
-    const buffs = values(details.relics[row.id]?.buffs ?? {});
+    const buffs = values(details.relics?.[row.id]?.buffs ?? {});
     // Plucked Flower packs both block and cost in one rule. CCB represents
     // block separately. Keep every scope on both halves of this rule.
     const rules = buffs.flatMap(buff => {
@@ -327,7 +329,7 @@ export function buildRuns(table, season, files, races) {
   }
   return {
     season, squads, artifacts: items.filter(row => row.type === 'RELIC').map(item),
-    mechanics: mechanics(season, details, table.modules[key], development, item, races),
+    mechanics: mechanics(season, details, table.modules?.[key], development, item, races),
     endings: endingGuide(season, details),
   };
 }
@@ -345,13 +347,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const folder = new URL('is-planner/', source);
   fs.mkdirSync(folder, { recursive: true });
   console.log(fileURLToPath(folder), ref, createHash('sha256').update(raw).digest('hex'));
-  const races = raceSelectors();
   const write = (from, season) => {
     const run = buildRuns(from, season, files, races);
+    if (!run.artifacts.length || !run.squads.length) throw Error('Incomplete IS run ' + season);
     console.log(season, run.artifacts.length, run.artifacts.filter(row => row.effects).length, run.endings.length);
     fs.writeFileSync(new URL('runs-' + season + '.json', folder), JSON.stringify(run) + '\n');
   };
-  for (const season of [2, 3, 4, 5, 6]) write(table, season);
+
   // A theme only CN has comes from the CN table: argv[3], else the CN tables the rest of the
   // import uses (ARKPEDIA_CN), else the same pinned mirror's cn/ copy. Global wins wherever
   // both have the theme.
@@ -361,5 +363,21 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     if (!response.ok) throw new Error(cnUrl + ' HTTP ' + response.status);
     return Buffer.from(await response.arrayBuffer());
   }));
-  for (const key of Object.keys(cn.details).filter(key => !table.details[key])) write(cn, Number(key.split('_')[1]) + 1);
+  const list = new URL('themes.json', folder);
+  const archive = JSON.parse(fs.readFileSync(list));
+  const themes = selectThemes(table, cn, archive.themes, files);
+  if (process.argv.includes('--with-stages')) {
+    execFileSync('python3', ['scripts/build/is-planner-stages.py'], {
+      stdio: 'inherit', env: { ...process.env, ARKPEDIA_IS_THEMES: JSON.stringify(themes) },
+    });
+  }
+  const races = raceSelectors();
+  for (const theme of themes) {
+    const book = JSON.parse(fs.readFileSync(new URL('stages-' + theme.id + '.json', folder)));
+    if (!book.stages?.length || !book.difficulties?.length || book.season !== theme.id) throw Error('Incomplete IS' + theme.id);
+    write(theme.cnOnly ? cn : table, theme.id);
+  }
+  if (JSON.stringify(archive.themes) !== JSON.stringify(themes)) {
+    fs.writeFileSync(list, JSON.stringify({ ...archive, themes }, null, 2) + '\n');
+  }
 }

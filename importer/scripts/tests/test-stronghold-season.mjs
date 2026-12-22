@@ -132,6 +132,9 @@ test('a CN season builds with names by id, provisional English, modes and per-mo
   assert.equal(alpha.hits_air, true);
   assert.ok(records.stronghold_operators.some(o => o.operator === 'Beta'), 'a CN-only operator takes the site\'s name');
   assert.equal(records.stronghold_operators.length, 2, 'the roster seats are left out');
+  assert.equal(records.items[0].gameId, 'acarm041');
+  assert.equal(records.alliances.find(a => a.alliance === 'Yan').gameId, 'yanShip');
+  assert.equal(records.strategies[0].gameId, 'band_yan2');
   assert.equal(records.items[0].name, 'Yanese Dagger');
   assert.equal(records.items[0].icon, '/stronghold-items/acarm041.webp');
   const wang = records.strategies.find(s => s.leader === 'Wang');
@@ -175,6 +178,6 @@ test('the nightly builds the CN season after both table checkouts', () => {
   const run = fs.readFileSync('scripts/content/run-imports.sh', 'utf8');
   assert.match(run, /^stage stronghold-next --needs upstream-cn,upstream-en -- node scripts\/build\/build-stronghold-season\.mjs --client cn$/m);
   assert.ok(JSON.parse(fs.readFileSync('config/import-stages.json', 'utf8')).stages.includes('stronghold-next'));
-  // Global's records are not rebuilt nightly until the app reads a season's guide by season.
-  assert.doesNotMatch(run, /^stage .*build-stronghold-season\.mjs(?! --client cn)/m);
+  assert.match(run, /^stage stronghold-global --needs upstream-en,enemy-index -- node scripts\/build\/build-stronghold-season\.mjs --client en$/m);
+  assert.ok(run.indexOf('stage stronghold-global ') < run.indexOf('stage official-stronghold-text '));
 });

@@ -6,7 +6,7 @@ From importer/:
 
 The checkout needs gamedata/excel/roguelike_topic_table.json and gamedata/levels/obt/roguelike.
 Refresh source stages, is-nodes, enemies and simulator/raw/enemy_database first. This is an
-explicit archive refresh. Review floor and tier rules when the Global tables change.
+automated refresh. Review floor and tier rules when new mechanics appear.
 """
 import json
 import os
@@ -70,26 +70,27 @@ def enemy_rows(database):
 
 
 def difficulties(season, topic):
-    if season not in STRENGTH:
-        raise ValueError(f'IS{season} is new in the Global tables. Add its per-floor enemy strength to STRENGTH, '
-                         f'review placement() for its floors and bosses, then add its entry to '
-                         f'source/data/is-planner/themes.json so the planner offers it')
+    rates = STRENGTH.get(season, [])
     result = []
     for row in topic['difficulties']:
         if row['modeDifficulty'] not in ('NORMAL', 'EASY'):
             continue
         grade = -1 if row['modeDifficulty'] == 'EASY' else row['grade']
-        rate = STRENGTH[season][max(0, grade)]
+        reviewed = max(0, grade) < len(rates)
+        rate = rates[max(0, grade)] if reviewed else 0
         rules = row['ruleDescReplacements'] or [row]
         name = CN_TERMS.get(season, {}).get('difficulty', {}).get(row['name'], row['name'])
         row_out = dict(level=grade, name=name + (f' {grade}' if grade > 0 else ''),
                        effects=[clean(rules[-1]['ruleDesc'])], hpPerFloor=rate,
                        atkPerFloor=20 if season == 3 and grade > 16 else rate)
+        if not reviewed:
+            row_out['effects'].append('Enemy strength per floor and special difficulty modifiers are not modeled for this grade.')
         scale = GRADE_SCALE.get(season, {}).get(grade)
         if scale:
             row_out.update(hpScale=scale[0], atkScale=scale[1])
         result.append(row_out)
-    if [r['level'] for r in result if r['level'] >= 0] != list(range(len(STRENGTH[season]))):
+    grades = [r['level'] for r in result if r['level'] >= 0]
+    if not grades or grades != list(range(len(grades))):
         raise ValueError(f'Review the difficulty scale for IS{season}')
     return result
 
@@ -98,6 +99,10 @@ def placement(season, stage):
     """Normal stage IDs encode their zone. Boss and event indices are NOT floor numbers.
     Special pools follow the Floors and Nodes sections of the five English theme pages.
     """
+    # Each theme gives its bosses and special nodes different floors. Do not project
+    # an older theme's placements onto a new one before its rules are reviewed.
+    if season not in STRENGTH:
+        return 'Operation', ['Unassigned']
     _, group, index, *_ = stage['id'].split('_')
     if season == 7:
         return placement_7(group, index, stage)
@@ -332,7 +337,7 @@ def compile_book(season, topic, levels, nodes, database, catalogue, source=None)
     # missing from the enemy handbook. Keep only the IDs in the compiled book.
     sarkaz = {}
     grouped = {}
-    tabs = [str(i) for i in range(1, 6 if season == 7 else 7)] + ['Encounter']
+    tabs = [str(i) for i in range(1, 6 if season == 7 else 7)] + ['Encounter'] if season in STRENGTH else []
     for stage in topic['stages'].values():
         if stage['difficulty'] != 'NORMAL':
             continue
@@ -399,15 +404,24 @@ def main():
     if load(DATA / 'simulator/upstream.json')['source']['commit'] != lock:
         raise ValueError('Refresh the pinned enemy database first')
     table = load(EN / 'gamedata/excel/roguelike_topic_table.json')
-    levels = {load(f)['id']: f.stem for f in sorted((DATA / 'stages').glob('*level_rogue*.json'))}
     catalogue = {e['id']: e for f in sorted((DATA / 'enemies').glob('*.json')) for e in load(f)['enemies']}
     nodes = load(DATA / 'is-nodes.json')
     database = load(DATA / 'simulator/raw/enemy_database.json')
     output = DATA / 'is-planner'
     output.mkdir(exist_ok=True)
+    selected = json.loads(os.environ.get('ARKPEDIA_IS_THEMES', '[]'))
+    clients = {'rogue_' + str(t['id'] - 1): 'cn' if t.get('cnOnly') else 'en' for t in selected}
+    # A new topic may be waiting for published art. Check coverage for every
+    # selected topic without letting unlisted topics block the others.
+    levels = {}
+    for file in sorted((DATA / 'stages').glob('*level_rogue*.json')):
+        stage = load(file)
+        if not clients or stage['content']['id'] in clients:
+            levels[stage['id']] = file.stem
     books = [compile_book(int(k.split('_')[1]) + 1, v, levels, nodes, database, catalogue)
-             for k, v in table['details'].items()]
-    included = [v['slug'] for book in books for s in book['stages'] for v in s['variants']]
+             for k, v in table['details'].items() if not clients or clients.get(k) == 'en']
+    # Hunt levels are also Encounter operations after IS7's Global promotion.
+    included = [slug for book in books for slug in {v['slug'] for s in book['stages'] for v in s['variants']}]
     # Themes only CN has: compiled from CN levels, with the CN enemy database for enemies Global lacks.
     cn_table = load(CN / 'gamedata/excel/roguelike_topic_table.json')
     # Per enemy and level, Global wins; a level only CN has (a form new in the theme) is kept.
@@ -419,7 +433,7 @@ def main():
     for eid, rows in database.items():
         cn_database.setdefault(eid, rows)
     for key, topic in cn_table['details'].items():
-        if key in table['details']:
+        if clients.get(key, 'en' if key in table['details'] else 'cn') != 'cn':
             continue
         book = compile_book(int(key.split('_')[1]) + 1, topic, levels, nodes, cn_database, catalogue, CN)
         books.append(book)

@@ -80,7 +80,7 @@ test('a client naming too few alliances, or a missing one, fails and yesterday\'
 
 test('the nightly stage runs after official names, whose JP and KR checkout it reuses', () => {
   const run = fs.readFileSync('scripts/content/run-imports.sh', 'utf8');
-  assert.match(run, /^stage official-stronghold-text --needs upstream-cn,upstream-en,official-names -- node scripts\/sync\/sync-official-stronghold-text\.mjs$/m);
+  assert.match(run, /^stage official-stronghold-text --needs upstream-cn,upstream-en,official-names,stronghold-global -- node scripts\/sync\/sync-official-stronghold-text\.mjs$/m);
   assert.ok(run.indexOf('stage official-stronghold-text ') > run.indexOf('stage official-names '));
   assert.ok(JSON.parse(fs.readFileSync('config/import-stages.json', 'utf8')).stages.includes('official-stronghold-text'));
 });

@@ -387,6 +387,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
         // SEASON bonds are the nations this season is built around; REGULAR ones are the
         // mode's own synergies, which the page calls Add-on.
         alliance_type: named(meta.bondType, 'bondType') === 'SEASON' ? 'Core' : 'Add-on',
+        gameId: id,
         alliance: bondName.get(id),
         effect: say(effect, used),
         warning: warning ? say(warning, used) : null,
@@ -468,7 +469,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
       const name = say(strip(base?.effectName) || itemId, used);
       // trap_1041_acarm041 -> acarm041, also the game's skill-token icon for the item.
       const token = /^trap_\d+_(.+)$/.exec(trap.charId || '')?.[1] ?? null;
-      const was = keptItem.get(fold(name)) ?? (token ? keptIcon.get(`/stronghold-items/${token}.webp`) : null) ?? {};
+      const was = (token ? keptIcon.get(`/stronghold-items/${token}.webp`) : null) ?? keptItem.get(fold(name)) ?? {};
       const advanced = golden ? say(strip(golden.effectDesc), used) : null;
       const baseText = say(strip(base?.effectDesc), used);
       const magic = named(shop.itemType, 'itemType') === 'MAGIC';
@@ -481,6 +482,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
         advanced_effect: advanced && advanced !== baseText ? advanced : null,
         description: was.description ?? null,
         price: trap.purchasePrice ?? null,
+        gameId: token,
         icon: token ? `/stronghold-items/${token}.webp` : null,
         ...marks(used),
       };
@@ -506,6 +508,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
       const relates = list(band.relateBondList).map(b => bondName.get(b) ?? b);
       const inactive = list(band.inactiveModeIdList);
       return {
+        gameId: bandId,
         leader,
         initiator: keptInitiator.get(fold(leader)) ?? leader,
         life_points: band.totalHp ?? null,
@@ -537,6 +540,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
     .map(([type, ids]) => {
       const used = {};
       const row = {
+        gameId: type,
         group: say(types[type]?.name ?? type, used),
         description: types[type]?.description ? say(types[type].description, used) : null,
         enemies: list(ids).map(id => {
@@ -708,6 +712,9 @@ function main(argv) {
     enemiesIndex: readJson('public/enemies-index.json', []),
   });
 
+  if (!records.items.length || !records.stronghold_operators.length || !records.alliances.length) {
+    throw new Error('Incomplete Stronghold season ' + seasonLabel(season));
+  }
   mkdirSync(dir, { recursive: true });
   for (const [name, [key, compare]] of Object.entries(FILES)) {
     const rows = records[name];
