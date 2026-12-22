@@ -1,0 +1,1326 @@
+{
+  "schema_version": 3,
+  "content": {
+    "kind": "reclamation",
+    "id": "sandbox_2",
+    "label": "RA",
+    "name": "Relaunch Anchor",
+    "release_date": "2026-10-28"
+  },
+  "enemies": [
+    {
+      "slug": "velvetfur",
+      "id": "enemy_7063_xbchpy",
+      "name": "Velvetfur",
+      "index": "SD50",
+      "rank": "Normal",
+      "sort": 1687,
+      "hidden": false,
+      "icon": "/enemies-icons/Velvetfur.webp",
+      "flavour_text": "A nimble and quick-witted beast found in the wilderness. Their tiny heads only ever think about eating, sleeping, and squeezing all those shiny things into their fur!",
+      "race": "Wild Beast",
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "Does not attack; after being attacked, drops <Crystalline Shards> and randomly runs away.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 10,
+            "atk": 0,
+            "def": 0,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "E",
+            "atk": "E",
+            "def": "E",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DropItem",
+              "parameters": {
+                "itemAmount": 1,
+                "itemId": "sandbox_2_dimensioncoin"
+              }
+            },
+            {
+              "key": "Run",
+              "parameters": {
+                "duration": 10,
+                "move_speed": 5
+              }
+            },
+            {
+              "key": "TraceTile",
+              "parameters": {
+                "range_radius": 4
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "drillpecker_fowlbeast",
+      "id": "enemy_7064_xbostrch",
+      "name": "Drillpecker Fowlbeast",
+      "index": "SD51",
+      "rank": "Normal",
+      "sort": 1688,
+      "hidden": false,
+      "icon": "/enemies-icons/Drillpecker Fowlbeast.webp",
+      "flavour_text": "A formidable fowlbeast. You can tell from its contemptuous gaze that you barely stand a chance against its large beak, and you definitely can't outrun it.",
+      "race": "Wild Beast",
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "ASPD increases after each attack, decaying quickly after it stops attacking.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 20000,
+            "atk": 700,
+            "def": 250,
+            "res": 10,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 1.5,
+            "range": 0.5,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B+",
+            "def": "C",
+            "res": "C",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "S"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "AttackDown",
+              "parameters": {
+                "delay": 4,
+                "interval": 1
+              }
+            },
+            {
+              "key": "AttackUp",
+              "parameters": {
+                "attack_speed": 30,
+                "max_stack_cnt": 10
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "treeslug",
+      "id": "enemy_7065_xbpnst",
+      "name": "Treeslug",
+      "index": "SD52",
+      "rank": "Normal",
+      "sort": 1689,
+      "hidden": false,
+      "icon": "/enemies-icons/Treeslug.webp",
+      "flavour_text": "Insect that disguises itself as a tree. You can't tell if it's a tree or a bug until it hits you.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Disguises itself as <Thickets>; switches to ranged physical attacks when damaged.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 25000,
+            "atk": 550,
+            "def": 500,
+            "res": 15,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3.5,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.5,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "B",
+            "res": "C",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "rattlefin",
+      "id": "enemy_7066_xbpffr",
+      "name": "Rattlefin",
+      "index": "SD53",
+      "rank": "Normal",
+      "sort": 1690,
+      "hidden": false,
+      "icon": "/enemies-icons/Rattlefin.webp",
+      "flavour_text": "A finbeast that spews fantastic bubbles. Every kid who grew up in the wilderness knows you can't go touching any pretty bubbles you see floating on the surface. Not only could you get yourself poisoned and half your body numbed, you would be in for an earful once you get home.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee and Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Breathes bubbles to inflict Corrosion on Operators and Summons. Each bubble disappears after taking 1 hit.",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically leaps up, becoming untargetable if on water terrain, and teleporting to a random nearby water terrain tile the next time it appears; becomes stunned for a while if on ground or a <Floating Platform>.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 50000,
+            "atk": 500,
+            "def": 200,
+            "res": 10,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.5,
+            "range": null,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "C",
+            "res": "C",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "Bubble",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 1,
+              "parameters": {
+                "range_radius": 2.5
+              }
+            },
+            {
+              "key": "Invincible",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cnt": 20,
+                "duration": 10
+              }
+            },
+            {
+              "key": "Stun",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "duration": 10
+              }
+            },
+            {
+              "key": "Flash",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "range_radius": 2
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Trigger",
+              "parameters": {
+                "xbpffr[trigger_bubble].first_trigger_interval": 5,
+                "xbpffr[trigger_bubble].interval": 5,
+                "xbpffr_check_in_sea.first_trigger_interval": 15,
+                "xbpffr_check_in_sea.interval": 15
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "forgotten_golem",
+      "id": "enemy_7067_xbcrag",
+      "name": "Forgotten Golem",
+      "index": "SD54",
+      "rank": "Normal",
+      "sort": 1691,
+      "hidden": false,
+      "icon": "/enemies-icons/Forgotten Golem.webp",
+      "flavour_text": "A rock golem that has been abandoned by its creator. No one knows who started the trend of gluing fake eyes on it, but it seems to have become quite the rage.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Carries <Stone>; each grants a bonus to DEF.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 8000,
+            "atk": 700,
+            "def": 500,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "B+",
+            "def": "B",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "D"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "2",
+              "parameters": {
+                "def": 100,
+                "gather_interaction_radius": 1,
+                "res_cnt": 3,
+                "survival_gather_type": "sandbox_2_stone"
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "chest_hermit_crab",
+      "id": "enemy_7068_xbchst",
+      "name": "Chest Hermit Crab",
+      "index": "SD55",
+      "rank": "Normal",
+      "sort": 1692,
+      "hidden": false,
+      "icon": "/enemies-icons/Chest Hermit Crab.webp",
+      "flavour_text": "A metal crab with strong opinions about its own appearance. After seeing it, you will always look at half-buried chests with a wary eye.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Disguises itself as <Buried Metal Chest>; changes to offensive form when damaged.",
+          "format": "normal"
+        },
+        {
+          "text": "Devours Operators and Summons.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 18000,
+            "atk": 100,
+            "def": 1000,
+            "res": 10,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2.6,
+            "attack_speed": 100,
+            "move_speed": 0.75,
+            "range": 1.5,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "E",
+            "def": "A",
+            "res": "C",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Devour",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "direction": 1,
+                "duration": 30,
+                "hp_ratio": 0.3,
+                "range_radius": 1.5
+              }
+            },
+            {
+              "key": "Spawn",
+              "sp_cost": 0,
+              "cooldown": 70,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "giant_treeslug",
+      "id": "enemy_7069_xbtrkg",
+      "name": "Giant Treeslug",
+      "index": "SD56",
+      "rank": "Boss",
+      "sort": 1693,
+      "hidden": false,
+      "icon": "/enemies-icons/Giant Treeslug.webp",
+      "flavour_text": "A giant insect disguised as a tree. If a massive tree suddenly charges at you with saw-like limbs, rest assured it is not a hallucination from fatigue. Run!",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks jump between 4 targets, with each jump dealing reduced damage.",
+          "format": "normal"
+        },
+        {
+          "text": "Deals Arts damage to up to several Operators in range whenever it loses a certain amount of HP, spawning 1 <Thicket> in a nearby undeployed tile.",
+          "format": "normal"
+        },
+        {
+          "text": "Takes reduced Physical and Arts damage, and gradually recovers HP when Rainy.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 200000,
+            "atk": 500,
+            "def": 400,
+            "res": 45,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.5,
+            "range": 2,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "C",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "AOEAttack",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "ability_name": "SpawnTree",
+                "atk_scale": 4,
+                "max_target": 1,
+                "range_radius": 2
+              }
+            },
+            {
+              "key": "SpawnTree",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "max_cnt": 8
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "AttackData",
+              "parameters": {
+                "chain.atk_scale": 0.85,
+                "chain.max_target": 4,
+                "chain.range_radius": 1.6,
+                "max_target": 1
+              }
+            },
+            {
+              "key": "Rain",
+              "parameters": {
+                "damage_scale": 0.5,
+                "hp_ratio": 0.003,
+                "interval": 1
+              }
+            },
+            {
+              "key": "Sprout",
+              "parameters": {
+                "1_hp_ratio": 0.7,
+                "2_hp_ratio": 0.4,
+                "3_hp_ratio": 0.1,
+                "skill_name": "AOEAttack"
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "forgotten_colossus",
+      "id": "enemy_7070_xbrckg",
+      "name": "Forgotten Colossus",
+      "index": "SD57",
+      "rank": "Boss",
+      "sort": 1694,
+      "hidden": false,
+      "icon": "/enemies-icons/Forgotten Colossus.webp",
+      "flavour_text": "A large rock golem forgotten by its creator. The fake eyes and beard may look ridiculous, but do not underestimate its aggression. Perhaps you could loot the loose stone on its body.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Carries additional <Stone>; each grants a bonus to DEF and RES.",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically deals Physical damage equal to a percentage of ATK to all surrounding allied units 3 times.",
+          "format": "normal"
+        },
+        {
+          "text": "Area attack cooldown reduced when HP falls below 50%.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 350000,
+            "atk": 1500,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3.5,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "EchoStrike",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 1,
+                "range_radius": 2.5
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "BerserkTrigger",
+              "parameters": {
+                "interval": 5
+              }
+            },
+            {
+              "key": "CatchRes",
+              "parameters": {
+                "def": 100,
+                "gather_interaction_radius": 1,
+                "hp_ratio": 0.5,
+                "magic_resistance": 1,
+                "res_cnt": 30,
+                "survival_gather_type": "sandbox_2_stone"
+              }
+            },
+            {
+              "key": "Trigger",
+              "parameters": {
+                "interval": 10
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "cacophonous_rattlefin",
+      "id": "enemy_7072_xbfrog",
+      "name": "Cacophonous Rattlefin",
+      "index": "SD59",
+      "rank": "Boss",
+      "sort": 1696,
+      "hidden": false,
+      "icon": "/enemies-icons/Cacophonous Rattlefin.webp",
+      "flavour_text": "A powerful finbeast. Few try to challenge its authority in the water, but the Wastelanders can teach it a lesson or two on dry land.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee and Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Breathes 3 bubbles in succession to inflict Corrosion on Operators and Summons. Each bubble disappears after taking 1 hit.",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically leaps up, becoming untargetable if on water terrain, and teleporting to a random nearby water terrain tile the next time it appears, and gaining a shield that requires several attacks to break; becomes stunned for a while if on ground or a <Floating Platform>.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 300000,
+            "atk": 1500,
+            "def": 350,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2.5,
+            "attack_speed": 100,
+            "move_speed": 0.5,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A+",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "Bubble",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "max_target": 1,
+                "range_radius": 5,
+                "xbpffr[trigger_bubble].first_trigger_interval": 5,
+                "xbpffr[trigger_bubble].interval": 5
+              }
+            },
+            {
+              "key": "Invincible",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cnt": 10,
+                "duration": 10
+              }
+            },
+            {
+              "key": "Stun",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "duration": 10
+              }
+            },
+            {
+              "key": "Flash",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "range_radius": 2
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "TriggerSkill",
+              "parameters": {
+                "xbpffr[trigger_bubble].first_trigger_interval": 5,
+                "xbpffr[trigger_bubble].interval": 5,
+                "xbpffr_check_in_sea.first_trigger_interval": 15,
+                "xbpffr_check_in_sea.interval": 15
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Sleep",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "windbuzzer",
+      "id": "enemy_7073_xblcst",
+      "name": "Windbuzzer",
+      "index": "SD60",
+      "rank": "Boss",
+      "sort": 1697,
+      "hidden": false,
+      "icon": "/enemies-icons/Windbuzzer.webp",
+      "flavour_text": "Mutated Originium slug with massive wings. An investigation into a storm that blew away a farmer's crops revealed that the guardian beckbeast accidentally angered this creature.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "First Form",
+          "format": "title"
+        },
+        {
+          "text": "After several attacks, quickly moves to a location behind the target.",
+          "format": "normal"
+        },
+        {
+          "text": "Second Form",
+          "format": "title"
+        },
+        {
+          "text": "Becomes Aerial and changes weather to Windy until defeated.",
+          "format": "normal"
+        },
+        {
+          "text": "When attacking, gains greatly increased ATK.",
+          "format": "normal"
+        },
+        {
+          "text": "Gains Physical and Arts dodge (disabled by certain negative statuses)",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 250000,
+            "atk": 1050,
+            "def": 450,
+            "res": 25,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": 1,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "dist": 1.3,
+                "range_radius": 1
+              }
+            },
+            {
+              "key": "Blink_2",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "dist": 1.3,
+                "range_radius": 1
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "AttackData",
+              "parameters": {
+                "atk_scale": 1
+              }
+            },
+            {
+              "key": "AttackData_2",
+              "parameters": {
+                "atk_scale": 1.5
+              }
+            },
+            {
+              "key": "BlinkCnt",
+              "parameters": {
+                "blink_cnt": 5,
+                "skill_name": "Blink"
+              }
+            },
+            {
+              "key": "BlinkCnt_2",
+              "parameters": {
+                "blink_cnt": 5,
+                "skill_name": "Blink_2"
+              }
+            },
+            {
+              "key": "Evade",
+              "parameters": {
+                "prob": 0.8
+              }
+            },
+            {
+              "key": "Reborn",
+              "parameters": {
+                "duration": 5,
+                "hp_ratio": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "wandering_tamer",
+      "id": "enemy_7074_xbtamr",
+      "name": "Wandering Tamer",
+      "index": "SD61",
+      "rank": "Boss",
+      "sort": 1698,
+      "hidden": false,
+      "icon": "/enemies-icons/Wandering Tamer.webp",
+      "flavour_text": "No one knows where this strange wanderer came from, no one knows where he is going, and no one knows why animals surround him at all times. Perhaps he has their favorite snack in his pocket?",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Recovers some HP when it successfully deals damage.",
+          "format": "normal"
+        },
+        {
+          "text": "Deals physical damage to several <Wild Beasts> within range, and temporarily grants them increased ATK and Movement Speed.",
+          "format": "normal"
+        },
+        {
+          "text": "Summons <Mossback Beast> when HP drops below 50% for the first time.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 400000,
+            "atk": 1600,
+            "def": 500,
+            "res": 35,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 2.2,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "Spawn",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cnt": 3,
+                "enemy_key": "enemy_7005_xbbull",
+                "max_cnt": 3,
+                "offset_bound": 1,
+                "range_radius": 2.2
+              }
+            },
+            {
+              "key": "Animal",
+              "sp_cost": 0,
+              "cooldown": 5,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk": 0.5,
+                "atk_scale": 0.2,
+                "duration": 5,
+                "max_target": 3,
+                "move_speed": 1.3,
+                "range_radius": 2.2
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "AttackData",
+              "parameters": {
+                "atk_scale": 1,
+                "max_attack": 3,
+                "range_radius": 2.2
+              }
+            },
+            {
+              "key": "Heal",
+              "parameters": {
+                "hp_ratio": 0.001
+              }
+            },
+            {
+              "key": "TriggerSummon",
+              "parameters": {
+                "hp_ratio": 0.5
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Sleep"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "wanted_researcher",
+      "id": "enemy_7075_xbthdr",
+      "name": "Wanted Researcher",
+      "index": "SD62",
+      "rank": "Boss",
+      "sort": 1699,
+      "hidden": false,
+      "icon": "/enemies-icons/Wanted Researcher.webp",
+      "flavour_text": "Columbia, Victoria, Bolívar... He is wanted in multiple countries for illegal experiments that have caused lightning strikes, leading to explosions and collapsed buildings. Highly dangerous. Do not approach!",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "When attacked, changes weather to Thunderstorm until defeated.",
+          "format": "normal"
+        },
+        {
+          "text": "Normal attacks deal an additional percentage of Physical damage to other units around the target.",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically fires a <Strange Lightning Inducer> (draws lightning strikes) at the nearby Operator with the highest ATK, dealing Physical damage.",
+          "format": "normal"
+        },
+        {
+          "text": "When HP falls below 50%, gains increased ASPD and DEF.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 800000,
+            "atk": 2500,
+            "def": 700,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 1.5,
+            "weight": 6,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "SS",
+            "atk": "S",
+            "def": "B",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "SpawnAttack",
+              "sp_cost": 0,
+              "cooldown": 40,
+              "initial_cooldown": 10,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 0.5,
+                "cnt": 1,
+                "enemy_key": "enemy_7076_xbthrd",
+                "max_target": 1,
+                "offset_bound": 0,
+                "range_radius": 4
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "AttackData",
+              "parameters": {
+                "append_atk_scale": 0.5,
+                "atk_scale": 1,
+                "range_radius": 1.5
+              }
+            },
+            {
+              "key": "Berserk",
+              "parameters": {
+                "attack_speed": 50,
+                "def": 1000,
+                "delay": 0,
+                "hp_ratio": 0.5
+              }
+            },
+            {
+              "key": "WeatherChange",
+              "parameters": {
+                "weatherId": "weather_thunder"
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Disarm",
+            "Paralysis"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "ice_wingbeast",
+      "id": "enemy_7077_xbicdg",
+      "name": "Ice Wingbeast",
+      "index": "SD64",
+      "rank": "Boss",
+      "sort": 1701,
+      "hidden": false,
+      "icon": "/enemies-icons/Ice Wingbeast.webp",
+      "flavour_text": "A serene and beautiful ice wingbeast. A photographer once had a fascination with taking photos of these elegant creatures, but after accidentally disturbing them once, he never spoke of them again.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Normally does not attack, but becomes Aerial and counters when attacked.",
+          "format": "normal"
+        },
+        {
+          "text": "When Aerial, attacks become ranged and deal Arts damage, temporarily inflicting Cold.",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically causes a target and its nearby units to take continuous Arts damage, inflicting Cold.",
+          "format": "normal"
+        },
+        {
+          "text": "When HP falls below 50% for the first time, normal attack targets +1, and gains a shield that absorbs Physical and Arts damage.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 800000,
+            "atk": 1800,
+            "def": 1500,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3.5,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": 3,
+            "weight": 6,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "SS",
+            "atk": "A+",
+            "def": "A+",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cd_duration": 15,
+                "duration": 5
+              }
+            },
+            {
+              "key": "Walk",
+              "sp_cost": 0,
+              "cooldown": 0,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            },
+            {
+              "key": "Storm",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 1,
+                "atk_scale_hit": 0,
+                "cnt": 1,
+                "damage": 150,
+                "freeze": 1,
+                "max_target": 1,
+                "projectile_life_time": 15,
+                "range_radius": 3
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "1",
+              "parameters": {
+                "atk_scale": 1,
+                "cd_duration": 15,
+                "freeze": 1,
+                "move_speed": 3
+              }
+            },
+            {
+              "key": "Shiled",
+              "parameters": {
+                "hp_ratio": 0.5,
+                "shield": 3000
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Frozen",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    }
+  ]
+}

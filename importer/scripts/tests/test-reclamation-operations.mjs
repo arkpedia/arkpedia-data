@@ -42,3 +42,24 @@ test('Relaunch Anchor indexes every sublevel and its playable geometry without l
     assert.ok(map.tileGrid.length && map.tileGrid.every(r => r.length === map.cols));
   }
 });
+
+test('every enemy fielded by a V3 wave links to a handbook record and back to its map', () => {
+  const topics = read('data/ra-operations.json');
+  const appearances = read('data/enemy-stage-appearances.json');
+  const index = new Map(read('public/enemies-index.json').map(enemy => [enemy.slug, enemy]));
+  for (const row of read('public/stages-index.json').filter(stage => Object.hasOwn(topics, stage.contentId))) {
+    const { enemies } = read(`data/stages/${row.slug}.json`);
+    // The level also configures props and unused enemies. Only declared waves
+    // create enemy links on stage pages, including conditional waves.
+    for (const ranks of [enemies?.by_rank, enemies?.conditional?.by_rank]) {
+      for (const { slug } of Object.values(ranks ?? {}).flat()) {
+        assert.ok(index.get(slug)?.appears_in.includes(row.contentId), slug);
+        const group = appearances.enemies[slug]?.find(([id]) => appearances.contents[id][1] === row.contentId);
+        assert.ok(group?.slice(1).some(id => {
+          const [code, stageSlug] = appearances.stages[id];
+          return (stageSlug ?? code.toLowerCase()) === row.slug;
+        }), `${slug} must link to ${row.slug}`);
+      }
+    }
+  }
+});
