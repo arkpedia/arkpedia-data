@@ -3,6 +3,7 @@
 // Deliberately reviewed alongside route notes. Never consume a floating upstream branch.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { rawUrl } from '../content/pin-upstream.mjs';
 import { selectThemes } from './is-planner-themes.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -336,8 +337,9 @@ export function buildRuns(table, season, files, races) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const repository = 'ArknightsAssets/ArknightsGamedata';
-  const ref = JSON.parse(fs.readFileSync(new URL('upstream.lock.json', source))).repositories[repository].commit;
-  const url = 'https://raw.githubusercontent.com/' + repository + '/' + ref + '/en/gamedata/excel/roguelike_topic_table.json';
+  const url = rawUrl(fileURLToPath(new URL('../', source)), repository, 'en/gamedata/excel/roguelike_topic_table.json');
+  const ref = new URL(url).pathname.split('/')[3];
+  if (!/^[0-9a-f]{40}$/.test(ref)) throw Error('Missing pinned planner source');
   const raw = process.argv[2] ? fs.readFileSync(process.argv[2]) : await fetch(url).then(async response => {
     if (!response.ok) throw new Error(url + ' HTTP ' + response.status);
     return Buffer.from(await response.arrayBuffer());
