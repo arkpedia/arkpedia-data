@@ -306,6 +306,20 @@ index as the list of stages that get a page. `check-completeness.mjs` fails a re
 in which a listed stage fields an enemy with no record or no `enemies-index.json` row.
 
 
+## Contingency Contract Battleplan
+
+Full and patch imports run three independent writes. `ccb-titles` reads the pinned CN
+and YoStar EN, JP and KR crisis tables by season ID. `ccb-boards` follows those IDs
+into the pinned OpenBachelorS CN server snapshots. Missing boards, nodes or maps
+fail the board stage and leave the last good archive in place. A title can still
+advance while a new board is unavailable. Never infer a board from a title.
+
+`ccb-map-labels` reads the secondary English HellaAPI archive. It joins on season,
+map and stage IDs and records the English labels and their digest. A missing season
+keeps its previous labels. The labels are separate from the CN board, its original
+names and editorial fallbacks. Effects and criteria are from the CN snapshot, not
+a claim of official Global contract text or parity.
+
 ## Stronghold Protocol seasons
 
 `scripts/build/build-stronghold-season.mjs` builds the Stronghold Protocol records (alliances,

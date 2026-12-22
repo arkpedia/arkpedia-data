@@ -29,6 +29,10 @@ stage pin-upstream -- node scripts/content/pin-upstream.mjs
 # fetch theirs from the mirror this settles on, the stages of refresh-stage-data.sh
 # read its checkout (scripts/content/cn-tables.mjs).
 stage upstream-cn --invariant --timeout-minutes 30 -- node scripts/content/cn-tables.mjs
+# Regional client titles and the separately archived CN board are independent.
+stage ccb-titles --needs upstream-cn -- python3 scripts/imports/import_ccb_archive.py titles
+stage ccb-boards --needs ccb-titles -- python3 scripts/imports/import_ccb_archive.py boards
+stage ccb-map-labels --needs ccb-boards -- python3 scripts/imports/import_ccb_maps.py
 # Each region's live client version (data/client-versions.json), after the pins: whether
 # the mirror the tables come from has caught up with the game is read at the pinned commit
 # (scripts/sync/watch-client-versions.mjs). It reports a mirror behind; it blocks nothing.
