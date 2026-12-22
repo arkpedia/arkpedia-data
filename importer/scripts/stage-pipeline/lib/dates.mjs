@@ -87,7 +87,7 @@ function walkStrings(node, out = []) {
 }
 
 /** (kind, id) -> YYYY-MM-DD for every content entry, keyed as `${kind} ${id}`. */
-export function releaseDates(entries) {
+export function releaseDates(entries, matrixBatches) {
   const activity = excel('activity_table').basicInfo;
   const review = excel('story_review_table');
   const retro = excel('retro_table');
@@ -134,7 +134,9 @@ export function releaseDates(entries) {
       out.set(key(entry), iso(crisis[entry.id]?.startTs));
     } else if (entry.kind === 'holographic_combat_matrix') {
       // The EN table's own start, so a batch only CN lists has no Global date.
-      out.set(key(entry), iso(excel('crisis_v2_table').recalRuneData?.seasons?.[entry.id]?.startTs));
+      out.set(key(entry), iso(matrixBatches
+        ? matrixBatches.find(batch => batch.official && batch.id === entry.id)?.startTs
+        : excel('crisis_v2_table').recalRuneData?.seasons?.[entry.id]?.startTs));
     }
   }
 

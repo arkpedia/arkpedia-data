@@ -11,7 +11,8 @@ import { identityFields, stageSlugs, tableOrder, variantParents, hardModeLevels,
 import { readActs } from './lib/story.mjs';
 import { collect, contentBlocks, contentForStage, levelOwner } from './lib/contents.mjs';
 import { releaseDates } from './lib/dates.mjs';
-import { levelIds } from './lib/levelfiles.mjs';
+import { archiveLevels } from './lib/matrix.mjs';
+import { matrixLevels, levelIds } from './lib/levelfiles.mjs';
 import { Rewards, buildDrops } from './lib/drops.mjs';
 import { Levels, enemyCatalogue } from './lib/level.mjs';
 
@@ -46,8 +47,9 @@ const rewards = new Rewards();
 const levels = new Levels(enemyCatalogue());
 for (const n of notes) console.log(`  note: ${n}`);
 
-const registry = collect(levelIds());
-const blocks = contentBlocks(registry, releaseDates(registry.all()));
+const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ccb-matrix.json'), 'utf8'));
+const registry = collect(levelIds(), matrixLevels({ batches: archiveLevels(matrix) }));
+const blocks = contentBlocks(registry, releaseDates(registry.all(), matrix.batches));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
 

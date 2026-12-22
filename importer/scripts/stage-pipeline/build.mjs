@@ -17,7 +17,8 @@
 // a failure leaves the site's data as it was rather than half-rewritten.
 import fs from 'node:fs';
 import path from 'node:path';
-import { cnEnemyDatabase, excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
+import { archiveLevels, buildMatrix, englishMatrix } from './lib/matrix.mjs';
+import { cnExcel, cnEnemyDatabase, excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
 import { cnSeasonLevels, cnTopicLevels, cnTopicsAhead, levelIds, matrixLevels } from './lib/levelfiles.mjs';
 import { identityFields, stageSlugs, tableOrder, variantParents, hardModeLevels, bossRushTrials, threeStarBonus } from './lib/records.mjs';
 import { readActs } from './lib/story.mjs';
@@ -49,7 +50,23 @@ const levels = levelIds();
 for (const levelId of cnSeasonLevels(levels)) levels.add(levelId);
 // The Holographic Combat Matrix: the levels its own table lists, from whichever mirror
 // carries each (lib/levelfiles.mjs, matrixLevels).
-const matrix = new Map(matrixLevels().map((row) => [row.level, row]));
+// The refresh supplies pinned mirrors. Standalone map builds also run on offline table fixtures.
+const refreshMatrix = process.argv.includes('--refresh-matrix');
+let archive;
+if (refreshMatrix) {
+  const lock = JSON.parse(fs.readFileSync('data/upstream.lock.json', 'utf8'));
+  archive = buildMatrix({
+    cn: cnExcel('crisis_v2_table')?.recalRuneData, en: await englishMatrix(lock), lock,
+    previous: JSON.parse(fs.readFileSync('data/ccb-matrix.json', 'utf8')),
+  });
+} else if (fs.existsSync(out('data/ccb-matrix.json'))) {
+  archive = JSON.parse(fs.readFileSync(out('data/ccb-matrix.json'), 'utf8'));
+}
+const batches = archive && archiveLevels(archive);
+const matrix = new Map(matrixLevels({ batches }).map((row) => [row.level, row]));
+if (batches && matrix.size !== batches.reduce((count, batch) => count + batch.stages.length, 0)) {
+  throw new Error('Missing or duplicate Matrix level files');
+}
 for (const levelId of matrix.keys()) levels.add(levelId);
 
 // An Integrated Strategies theme only CN has (IS7 in 2026-12): the levels its CN stage rows
@@ -59,7 +76,7 @@ const cnTopics = cnTopicsAhead();
 const cnTopicLevel = cnTopicLevels({ topics: cnTopics });
 
 const registry = collect(levels, [...matrix.values()], cnTopics, cnTopicLevel);
-const blocks = contentBlocks(registry, releaseDates(registry.all()));
+const blocks = contentBlocks(registry, releaseDates(registry.all(), archive?.batches));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
 
@@ -323,6 +340,11 @@ index.sort((a, b) => cmp(String(a.stageType), String(b.stageType))
   || (a.order || 0) - (b.order || 0)
   || cmp(String(a.code), String(b.code)));
 
+const outputs = ['data/stages-content.json', 'public/stages-index.json', 'data/stage-tile-legend.json'];
+if (refreshMatrix) {
+  fs.writeFileSync(out('data/ccb-matrix.json.new'), compact(archive) + '\n');
+  outputs.push('data/ccb-matrix.json');
+}
 fs.writeFileSync(out('data/stages-content.json.new'), compact(contents));
 fs.writeFileSync(out('public/stages-index.json.new'), compact(index));
 fs.writeFileSync(out('data/stage-tile-legend.json.new'), `${JSON.stringify(sharedLegend, null, 1)}\n`);
@@ -330,7 +352,7 @@ for (const [key, dir] of Object.entries(dirs)) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.renameSync(tmp[key], dir);
 }
-for (const file of ['data/stages-content.json', 'public/stages-index.json', 'data/stage-tile-legend.json']) {
+for (const file of outputs) {
   fs.renameSync(out(`${file}.new`), out(file));
 }
 

@@ -71,10 +71,12 @@ a mode that re-runs story stages under fixed rules. Its stages are the rows of
 is driven by that table and by nothing else: a batch is read from the EN table where EN
 lists it and from the CN table otherwise, and each listed level is read from the EN
 mirror where it has the file and the CN mirror otherwise. A file in `obt/recalrune/` that
-no table lists is not admitted, and a listed level no mirror carries gets no record.
-On the 2026-12-01 pins the EN table lists no batch (the EN mirror carries the four level
-files of batch 1 all the same), so both batches come from the CN table, batch 1's maps
-from EN and batch 2's from CN.
+no table lists is not admitted. The stage build requires all listed maps to be present.
+The Global table comes from the pinned YoStar mirror because the EN map mirror can
+omit `recalRuneData`. The same stage build writes `data/ccb-matrix.json` for the app,
+including original CN names and indicator text, Global translations, and rune effects.
+Batch and stage IDs join the two clients. Missing translations on a listed Global batch
+or losing an existing Global batch fails the stage before it swaps outputs.
 
 The records are filed under a content kind of their own, `holographic_combat_matrix`, one
 entry per batch (`recalRune_season_1`, name `Holographic Combat Matrix`, label

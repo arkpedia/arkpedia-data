@@ -64,7 +64,7 @@ stage simulator-tables --needs upstream-en -- node scripts/imports/import-simula
 stage recruitment -- node scripts/sync/sync-recruitment.mjs
 
 # The stage dataset: records, geometry, contents, index.
-stage stage-dataset -- node scripts/stage-pipeline/build.mjs
+stage stage-dataset -- node scripts/stage-pipeline/build.mjs --refresh-matrix
 
 # --- everything below that --needs stage-dataset is DERIVED from what the build
 # just wrote. If the build fails, those steps are skipped, so the dataset and all
