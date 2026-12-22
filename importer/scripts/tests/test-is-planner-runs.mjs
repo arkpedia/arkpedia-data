@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { convertBuff } from '../sync/is-planner-runs.mjs';
 
 const data = path => JSON.parse(readFileSync(new URL('../../../source/data/' + path, import.meta.url)));
@@ -140,4 +140,57 @@ test('season effects keep their dependencies and unresolved rules', () => {
   assert.equal(item(6, 'tongbao', 'Risk-West Stones').dreadfulOrRemnant.length, 4);
   assert.ok(!item(6, 'tongbao', 'Bal-Cold').effects, 'tile buffs must never affect the whole squad');
   assert.equal(run(6).artifacts.find(x => x.name === 'Golden Chalice').aspdPerFiveIngots, 7);
+});
+
+test('the planner theme list names exactly the seasons with stage and run records', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { themes } = data('is-planner/themes.json');
+  const ids = themes.map(theme => theme.id);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b), 'themes are in order');
+  assert.equal(new Set(ids).size, ids.length, 'one entry per theme');
+  const folder = new URL('../../../source/data/is-planner/', import.meta.url);
+  const seasons = readdirSync(folder).map(name => /^stages-(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+  assert.deepEqual(ids, seasons, 'add a theme entry with each new stages file, and records with each new entry');
+  for (const theme of themes) {
+    assert.equal(data(`is-planner/stages-${theme.id}.json`).season, theme.id);
+    assert.equal(run(theme.id).season, theme.id);
+    assert.match(theme.art, /^\/content-art\/[\w./-]+\.webp$/);
+    assert.match(theme.focus, /^\d{1,3}%$/);
+    assert.ok(theme.name.trim() && theme.short.trim());
+  }
+});
+
+test('IS7 comes from the CN tables with its own floors, rules and endings until Global has it', () => {
+  const theme = data('is-planner/themes.json').themes.find(row => row.id === 7);
+  assert.equal(theme.cnOnly, true);
+  const book = data('is-planner/stages-7.json');
+  assert.deepEqual(book.lateFloors, ['Source Confluence', 'What the Blind See']);
+  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', ...book.lateFloors]) assert.ok(book.floors.includes(floor), floor);
+  assert.ok(!book.floors.includes('6'), 'IS7 has five regular floors');
+  assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, 25]);
+  assert.deepEqual(book.difficulties.slice(0, 4).map(row => [row.hpScale, row.atkScale]), [[0.6, 0.7], [0.8, 0.8], [undefined, undefined], [0.9, 0.9]]);
+  const bosses = Object.fromEntries(book.stages.filter(stage => stage.kind === 'Dreadful Foe').map(stage => [stage.id, stage.floors[0]]));
+  assert.equal(bosses.ro6_b_6, 'Source Confluence');
+  assert.equal(bosses.ro6_b_7, 'What the Blind See');
+  const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
+  assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
+  // Every layout has a stage record from the CN tables (stage-pipeline/lib/levelfiles.mjs, cnTopicLevels),
+  // so a map, playback and a Stage details page, under the slug the planner links to.
+  for (const season of [2, 3, 4, 5, 6, 7]) {
+    for (const variant of data(`is-planner/stages-${season}.json`).stages.flatMap(stage => stage.variants)) {
+      assert.ok(!variant.noRecord, `${variant.slug} has a stage record`);
+      assert.ok(existsSync(new URL(`../../../source/data/stages/${variant.slug}.json`, import.meta.url)), `${variant.slug} has a stage record`);
+    }
+  }
+  const record = data('stages/isw-no_level_obt_roguelike_ro6_level_rogue6_1-1.json');
+  assert.deepEqual([record.name, record.content.label, record.content.name], ['猎犬病原', 'IS7', '沉沦者的黑流树海']);
+  assert.ok(!record.description.includes('\\n'), 'the CN table\'s written line breaks are newlines');
+  // Enemies only CN has get records too, which the planner links to.
+  assert.ok(enemies.some(enemy => enemy.slug === 'enemy_2145_cadejo' && enemy.icon), 'CN-only enemies link to their records');
+  assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
+  const runs = run(7);
+  assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);
+  assert.ok(runs.endings.every(row => row.source.startsWith('https://prts.wiki/')));
+  assert.ok(runs.artifacts.every(row => row.icon), 'every IS7 relic has its picture');
+  assert.equal(runs.mechanics.find(row => row.id === 'development').name, 'Game of Life');
 });

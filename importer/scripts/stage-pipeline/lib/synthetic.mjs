@@ -7,6 +7,7 @@
 import { excel, levelKey } from './gamedata.mjs';
 import { text } from './text.mjs';
 import { SlugSet, stageSlug } from './names.mjs';
+import { cnTopicsAhead } from './levelfiles.mjs';
 
 /** Digits sort numerically and before text, so RA-9 precedes RA-10. */
 export function natural(value) {
@@ -28,10 +29,17 @@ function compareNatural(a, b) {
   return 0;
 }
 
-/** Best-effort display text for mode stages absent from stage_table. */
-export function tableLevelMetadata() {
+/**
+ * Best-effort display text for mode stages absent from stage_table.
+ *
+ * From the EN tables, then from the CN stage rows of an Integrated Strategies theme only
+ * CN has (levelfiles.mjs, cnTopicsAhead): those keep the CN client's Chinese name and
+ * description, as the IS planner does, until Global ships the theme and the EN table names
+ * them. No other CN text is read, so no stage Global has gains a Chinese name.
+ */
+export function tableLevelMetadata({ cnTopics = cnTopicsAhead() } = {}) {
   const out = new Map();
-  const clean = (v) => (typeof v === 'string' ? text(v) : null);
+  let clean = (v) => (typeof v === 'string' ? text(v) : null);
   const walk = (node) => {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node == null || typeof node !== 'object') return;
@@ -56,6 +64,10 @@ export function tableLevelMetadata() {
     'sandbox_table', 'crisis_table', 'crisis_v2_table']) {
     walk(excel(table));
   }
+  // The CN table writes a line break in this text as a backslash and an n (in both CN
+  // mirrors, 394 rows in 2026-12), where the EN table writes the newline itself.
+  clean = (v) => (typeof v === 'string' ? text(v.replace(/\\n/g, '\n')) : null);
+  for (const { detail } of cnTopics) walk(detail);
   return out;
 }
 

@@ -17,14 +17,14 @@
 // a failure leaves the site's data as it was rather than half-rewritten.
 import fs from 'node:fs';
 import path from 'node:path';
-import { excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
-import { cnSeasonLevels, levelIds, matrixLevels } from './lib/levelfiles.mjs';
+import { cnEnemyDatabase, excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
+import { cnSeasonLevels, cnTopicLevels, cnTopicsAhead, levelIds, matrixLevels } from './lib/levelfiles.mjs';
 import { identityFields, stageSlugs, tableOrder, variantParents, hardModeLevels, bossRushTrials, threeStarBonus } from './lib/records.mjs';
 import { readActs } from './lib/story.mjs';
 import { collect, contentBlocks, contentForStage, levelOwner } from './lib/contents.mjs';
 import { releaseDates } from './lib/dates.mjs';
 import { Rewards, buildDrops } from './lib/drops.mjs';
-import { Levels, enemyCatalogue, loadEnemyNames } from './lib/level.mjs';
+import { Levels, cnOnlyEnemies, enemyCatalogue, loadEnemyNames } from './lib/level.mjs';
 import { buildGeometry, owningStage, enemyDatabaseLevels, unitNames } from './lib/geometry.mjs';
 import { encodeGeometry } from './lib/encode.mjs';
 import { stagePreviews, defaultImagesDir } from './lib/preview.mjs';
@@ -52,14 +52,25 @@ for (const levelId of cnSeasonLevels(levels)) levels.add(levelId);
 const matrix = new Map(matrixLevels().map((row) => [row.level, row]));
 for (const levelId of matrix.keys()) levels.add(levelId);
 
-const registry = collect(levels, [...matrix.values()]);
+// An Integrated Strategies theme only CN has (IS7 in 2026-12): the levels its CN stage rows
+// list, filed under it with the CN client's text until Global ships it (lib/levelfiles.mjs,
+// cnTopicLevels). Not added to `levels`: an IS level is registered from its topic's rows.
+const cnTopics = cnTopicsAhead();
+const cnTopicLevel = cnTopicLevels({ topics: cnTopics });
+
+const registry = collect(levels, [...matrix.values()], cnTopics, cnTopicLevel);
 const blocks = contentBlocks(registry, releaseDates(registry.all()));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
 
 const rewards = new Rewards();
 const catalogue = enemyCatalogue();
-const levelReader = new Levels(catalogue);
+// The enemies only CN has, named in Chinese, for that theme's stages alone (lib/level.mjs).
+const cnEnemies = cnTopicLevel.size ? cnOnlyEnemies(catalogue) : new Map();
+const levelReader = new Levels(catalogue, {
+  cnText: new Set(cnTopicLevel.keys()),
+  cnCatalogue: new Map([...catalogue, ...cnEnemies]),
+});
 const previews = stagePreviews(stages, defaultImagesDir(ROOT), assetFileNames('stages-images', ROOT));
 
 // The tiers of a Trials for Navigator trial, which stage_table does not
@@ -95,6 +106,15 @@ const geoCtx = {
     ? enemyDatabaseLevels(JSON.parse(fs.readFileSync(databaseFile, 'utf8'))) : new Map(),
   unitNames: unitNames(),
 };
+// The same, with the CN-only enemies added, for the maps of a theme only CN has: their names,
+// their slugs and the database levels the CN enemy_database has for them.
+const cnGeoCtx = cnEnemies.size ? {
+  ...geoCtx,
+  enemyNames: new Map([...geoCtx.enemyNames, ...[...cnEnemies].filter(([id]) => !geoCtx.enemyNames.has(id)).map(([id, e]) => [id, e.name])]),
+  enemySlugs: new Map([...geoCtx.enemySlugs, ...[...cnEnemies].filter(([, e]) => e.slug).map(([id, e]) => [id, e.slug])]),
+  databaseLevels: new Map([...enemyDatabaseLevels(cnEnemyDatabase() || {})].filter(([id]) => cnEnemies.has(id))
+    .concat([...geoCtx.databaseLevels])),
+} : geoCtx;
 
 const dirs = {
   stages: out('data/stages'),
@@ -119,8 +139,9 @@ function writeGeometry(level, stem) {
   try { raw = JSON.parse(fs.readFileSync(found.file, 'utf8')); } catch { noLevelFile++; return; }
   // Outside the try: a level whose enums the build cannot read fails the build, naming the
   // file, rather than counting as missing (decodeNumericEnums).
-  raw = forGlobal(raw, found.source, found.file);
-  const built = buildGeometry(raw, geoCtx);
+  const cnText = cnTopicLevel.has(levelKey(level));
+  raw = forGlobal(raw, found.source, found.file, { keepCnNames: cnText });
+  const built = buildGeometry(raw, cnText ? cnGeoCtx : geoCtx);
   if (!built) { noMap++; return; }
   for (const [key, value] of Object.entries(built.tile_legend)) {
     if (!(key in sharedLegend)) sharedLegend[key] = value;
@@ -179,7 +200,7 @@ for (const s of Object.values(stages)) {
 const missing = missingLevels(owner, claimed);
 const entries = new Map(registry.all().map((e) => [`${e.kind} ${e.id}`, e]));
 const ownerKey = new Map([...owner].map(([level, k]) => [level, `${k.kind} ${k.id}`]));
-const levelMeta = tableLevelMetadata();
+const levelMeta = tableLevelMetadata({ cnTopics });
 const resolved = syntheticSlugs(records, missing, entries, ownerKey, levelMeta);
 const perContent = new Map();
 for (const record of records) {
@@ -218,7 +239,7 @@ for (const level of missing) {
 // has no stage_table row at all.
 const byRecordId = new Map(records.map((r) => [r.id, r]));
 let variations = 0;
-for (const [id, { of, index }] of isVariations(records)) {
+for (const [id, { of, index }] of isVariations(records, { cnTopics })) {
   const record = byRecordId.get(id);
   const base = byRecordId.get(of);
   if (!record || !base) continue;

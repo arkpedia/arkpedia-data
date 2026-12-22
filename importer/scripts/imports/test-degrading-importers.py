@@ -567,7 +567,7 @@ class WikiImportersDegrade(unittest.TestCase):
             self.assertFalse((Path(root)/'public').exists())
             self.assertEqual((Path(root)/'.cache/is-nodes/ro9_n_1_1.png').read_bytes(), (offline/'render.png').read_bytes())
             self.assertEqual([(target, row['source']) for target, row in staged(root, 'is-nodes').items()],
-                             [('stages-images/ro9_n_1_1.webp', 'https://raw.githubusercontent.com/fexli/ArknightsResource/6d02b532c2380abd11c467daf706bf4761fae919/mapreview/ro9_n_1_1.png')])
+                             [('stages-images/ro9_n_1_1.webp', 'https://raw.githubusercontent.com/fexli/ArknightsResource/6def0f62d59cbdf42f07046cb0064d07c53be578/mapreview/ro9_n_1_1.png')])
             self.assertEqual(json.loads((Path(root)/'data/is-nodes.json').read_text()), {})
             [entry] = entries(root)
             self.assertEqual((entry['key'], entry['stage'], entry['action']), ('is-render:ro9_n_1_1', 'is-nodes', 'published-partial'))

@@ -55,7 +55,7 @@ from io import BytesIO
 import certifi
 from PIL import Image
 
-REPO_COMMIT = '6d02b532c2380abd11c467daf706bf4761fae919'
+REPO_COMMIT = '6def0f62d59cbdf42f07046cb0064d07c53be578'
 RAW = f'https://raw.githubusercontent.com/fexli/ArknightsResource/{REPO_COMMIT}/mapreview'
 CN = os.environ.get('ARKPEDIA_CN', '.cache/upstream/cn-resource')
 EN = os.environ.get('ARKPEDIA_EN', '.cache/upstream/en-gamedata/en')
