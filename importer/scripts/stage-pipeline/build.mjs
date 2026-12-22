@@ -17,6 +17,7 @@
 // a failure leaves the site's data as it was rather than half-rewritten.
 import fs from 'node:fs';
 import path from 'node:path';
+import { globalOperations, operationMetadata } from './lib/reclamation.mjs';
 import { archiveLevels, buildMatrix, englishMatrix } from './lib/matrix.mjs';
 import { cnExcel, cnEnemyDatabase, excel, levelKey, levelsDir, levelFile, forGlobal } from './lib/gamedata.mjs';
 import { cnSeasonLevels, cnTopicLevels, cnTopicsAhead, levelIds, matrixLevels } from './lib/levelfiles.mjs';
@@ -75,8 +76,13 @@ for (const levelId of matrix.keys()) levels.add(levelId);
 const cnTopics = cnTopicsAhead();
 const cnTopicLevel = cnTopicLevels({ topics: cnTopics });
 
-const registry = collect(levels, [...matrix.values()], cnTopics, cnTopicLevel);
-const blocks = contentBlocks(registry, releaseDates(registry.all(), archive?.batches));
+const refreshOperations = process.argv.includes('--refresh-reclamation');
+const operationsPath = refreshOperations ? 'data/ra-operations.json' : out('data/ra-operations.json');
+const previous = fs.existsSync(operationsPath) ? JSON.parse(fs.readFileSync(operationsPath, 'utf8')) : {};
+const operations = refreshOperations ? await globalOperations(previous) : previous;
+const sublevels = operationMetadata(operations);
+const registry = collect(levels, [...matrix.values()], cnTopics, cnTopicLevel, operations);
+const blocks = contentBlocks(registry, releaseDates(registry.all(), archive?.batches, operations));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
 
@@ -227,7 +233,7 @@ for (const record of records) {
 for (const level of missing) {
   const entry = entries.get(ownerKey.get(level));
   const codes = [...(entry.levels.get(level) || [])].sort(compareNatural);
-  const meta = levelMeta.get(level) || {};
+  const meta = sublevels.get(level) ?? levelMeta.get(level) ?? {};
   const stem = resolved.get(`level:${level}`);
   // Its own geometry, named after its own slug: nothing else shares a mode level.
   writeGeometry(level, stem);
@@ -235,6 +241,7 @@ for (const level of missing) {
     levelReader.of(level), perContent.get(entry.id) || 0, blocks.get(entry.id));
   record.geometry = geometryOfLevel.get(level) ?? null;
   record.geometryKey = record.geometry;
+  if (sublevels.has(level)) record.reclamationSublevel = meta.code;
   const matrixRow = matrix.get(level);
   if (matrixRow) {
     // The app finds a Matrix stage by its stage id, so the slug may not drift to a code.
@@ -298,6 +305,9 @@ for (const [id, { of }] of raBeginnerCuts(records)) {
 // --- write -----------------------------------------------------------------
 // Before swapping any output: a newly introduced type or content mapping may
 // not silently drop source rows while the historical total still passes.
+for (const level of sublevels.keys()) {
+  if (!byRecordId.get(level)?.geometry) throw new Error('Missing Reclamation geometry ' + level);
+}
 assertStageCoverage({ stages, records });
 if (records.length < 3000 || !geoWritten) {
   console.error(`only ${records.length} records and ${geoWritten} maps -- refusing to write`);
@@ -341,6 +351,10 @@ index.sort((a, b) => cmp(String(a.stageType), String(b.stageType))
   || cmp(String(a.code), String(b.code)));
 
 const outputs = ['data/stages-content.json', 'public/stages-index.json', 'data/stage-tile-legend.json'];
+if (refreshOperations) {
+  fs.writeFileSync(out('data/ra-operations.json.new'), compact(operations) + '\n');
+  outputs.push('data/ra-operations.json');
+}
 if (refreshMatrix) {
   fs.writeFileSync(out('data/ccb-matrix.json.new'), compact(archive) + '\n');
   outputs.push('data/ccb-matrix.json');
