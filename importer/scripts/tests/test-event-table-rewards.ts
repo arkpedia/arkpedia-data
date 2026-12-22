@@ -414,8 +414,9 @@ test('My Little Pony keeps all three Global packs under the January sale deadlin
   assert.ok(login.lines.every((line: string) => !line.includes('Pack')));
   assert.equal(sale.kind, 'packs');
   assert.equal(sale.region, 'Global');
-  assert.deepEqual(sale.packs.map((pack: { name: string }) => pack.name),
-    ['Friendship Knights Pack', 'Magic Guardian Pack', 'Genuine Friendship Pack']);
+  // In any order: the packs follow the notice, and Yostar reordered it after publishing.
+  assert.deepEqual(sale.packs.map((pack: { name: string }) => pack.name).sort(),
+    ['Friendship Knights Pack', 'Genuine Friendship Pack', 'Magic Guardian Pack']);
   for (const pack of sale.packs) {
     assert.equal(pack.start, '2026-12-17T15:00:00.000Z');
     assert.equal(pack.end, '2027-01-07T11:00:00.000Z');
