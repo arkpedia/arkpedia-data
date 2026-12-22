@@ -40,7 +40,7 @@ const PLAIN = /^level_[a-z0-9]+_\d+$/;
  * files these, and guessing at that is worse than leaving them as separate cards.
  */
 export function raBeginnerCuts(records) {
-  const mine = records.filter((r) => r.stage_type === 'reclamation');
+  const mine = records.filter((r) => r.stage_type === 'reclamation' && !r.reclamationSublevel);
   if (!mine.length) return new Map();
 
   const byName = new Map();

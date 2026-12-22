@@ -221,7 +221,10 @@ function siteRecords(root) {
   const folder = name => (fs.existsSync(path.join(data, name)) ? fs.readdirSync(path.join(data, name)).filter(file => file.endsWith('.json')).sort()
     .map(file => JSON.parse(fs.readFileSync(path.join(data, name, file), 'utf8'))) : []);
   const enemies = folder('enemies').flatMap(file => (file.enemies ?? []).map(({ slug, id }) => ({ slug, id })));
-  const stages = folder('stages').map(({ slug, id, content }) => ({ slug, id, kind: content?.kind }));
+  // A V3 map is used by multiple parent operations. Only the parents have
+  // localized titles, so the named-operation coverage guard applies to V2.
+  const stages = folder('stages').map(({ slug, id, content, reclamationSublevel }) =>
+    ({ slug, id, kind: reclamationSublevel ? 'reclamation_sublevel' : content?.kind }));
   const catalogue = path.join(data, 'material-catalogue.json');
   const items = fs.existsSync(catalogue) ? Object.entries(JSON.parse(fs.readFileSync(catalogue, 'utf8')).items ?? {}).map(([name, row]) => ({ name, itemId: row?.itemId })) : [];
   // Every item an event's reward list gives, each with the id the tables gave it.

@@ -48,8 +48,9 @@ const levels = new Levels(enemyCatalogue());
 for (const n of notes) console.log(`  note: ${n}`);
 
 const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ccb-matrix.json'), 'utf8'));
-const registry = collect(levelIds(), matrixLevels({ batches: archiveLevels(matrix) }));
-const blocks = contentBlocks(registry, releaseDates(registry.all(), matrix.batches));
+const operations = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ra-operations.json'), 'utf8'));
+const registry = collect(levelIds(), matrixLevels({ batches: archiveLevels(matrix) }), undefined, undefined, operations);
+const blocks = contentBlocks(registry, releaseDates(registry.all(), matrix.batches, operations));
 const owner = levelOwner(registry);
 const known = new Set([...registry.all().map((e) => `${e.kind} ${e.id}`), 'guide guide_1']);
 

@@ -87,7 +87,7 @@ function walkStrings(node, out = []) {
 }
 
 /** (kind, id) -> YYYY-MM-DD for every content entry, keyed as `${kind} ${id}`. */
-export function releaseDates(entries, matrixBatches) {
+export function releaseDates(entries, matrixBatches, operations = {}) {
   const activity = excel('activity_table').basicInfo;
   const review = excel('story_review_table');
   const retro = excel('retro_table');
@@ -129,7 +129,7 @@ export function releaseDates(entries, matrixBatches) {
     } else if (entry.kind === 'integrated_strategies') {
       out.set(key(entry), iso(rogue[entry.id]?.startTime));
     } else if (entry.kind === 'reclamation') {
-      out.set(key(entry), iso(sandbox[entry.id]?.topicStartTime) || activityDate.get(entry.id) || null);
+      out.set(key(entry), iso(operations[entry.id]?.start ?? sandbox[entry.id]?.topicStartTime) || activityDate.get(entry.id) || null);
     } else if (entry.kind === 'contingency_contract') {
       out.set(key(entry), iso(crisis[entry.id]?.startTs));
     } else if (entry.kind === 'holographic_combat_matrix') {

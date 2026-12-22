@@ -126,7 +126,9 @@ def main():
         path = os.path.join(stages_dir, entry)
         with open(path) as fh:
             stage = json.load(fh)
-        if (stage.get('content') or {}).get('kind') != 'reclamation':
+        # This wiki lookup is specific to Tales Within the Sand. V3 sublevels
+        # share parent names and render from their own client tile grids.
+        if (stage.get('content') or {}).get('id') != 'sandbox_1':
             continue
         records[stage['slug']] = (path, stage)
 

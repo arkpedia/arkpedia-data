@@ -239,7 +239,11 @@ function addIntegratedStrategies(reg, cnTopics = cnTopicsAhead(), cnLevels = cnT
   }
 }
 
-function addReclamation(reg) {
+function addReclamation(reg, topics) {
+  for (const [id, topic] of Object.entries(topics)) {
+    const entry = reg.entry('reclamation', id, topic.name, 'RA', topic.start);
+    for (const level of Object.values(topic.maps)) entry.add(level);
+  }
   const table = excel('sandbox_perm_table');
   const basic = table.basicInfo || {};
   const detail = table.detail?.SANDBOX_V2 || {};
@@ -370,12 +374,12 @@ function addMinigameLevels(reg, activityInfo, levelIds, activityTable) {
 
 /** Every content entry, resolved. `levelIds` is what is on disk. */
 export function collect(levelIds, matrix = matrixLevels(), cnTopics = cnTopicsAhead(),
-  cnLevels = cnTopicLevels({ topics: cnTopics })) {
+  cnLevels = cnTopicLevels({ topics: cnTopics }), operations = {}) {
   const activity = excel('activity_table');
   const reg = new Registry();
   addStageTable(reg, activity);
   addIntegratedStrategies(reg, cnTopics, cnLevels);
-  addReclamation(reg);
+  addReclamation(reg, operations);
   addContingencyContract(reg, levelIds);
   addMatrix(reg, matrix);
   addMinigameLevels(reg, activity.basicInfo, levelIds, activity);
