@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { cafeApi, cafeArticles, cafeSource, officialMenu } from './official-cafe.mjs';
+import { SOCIAL_FILE } from './global-social-news.mjs';
+import { campaignEntry } from './social-discovery.mjs';
+import { fetchCampaignNotice } from './regional-social-notices.mjs';
 import { SERVER_TIME } from '../../lib/time/servers.mjs';
 /** Discover campaigns from official regional news and the KR official event board.
  * Read-only GET/HEAD; campaign HTML/JSON/entry scripts are read as text, never executed.
@@ -20,20 +24,10 @@ export const REGIONS = [
 const MAX_BYTES = 5_000_000;
 const RECENT = 180 * 86400_000;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const BOARD = 'https://apis.naver.com/cafe-web/cafe-boardlist-api/v1/cafes/29703924';
 const byUrl = (a, b) => a.url < b.url ? -1 : a.url > b.url ? 1 : 0;
 
 export function campaignUrl(value, region) {
-  try {
-    const url = new URL(decodeEntities(value));
-    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-    if (!url.hostname.endsWith(`.${region.domain}`)) return null;
-    const subdomain = url.hostname.slice(0, -region.domain.length - 1);
-    if (!/^[a-z0-9-]+$/.test(subdomain) || /^(www|user|account|support|login|store|wiki|mail|api)$/.test(subdomain)) return null;
-    // Campaign entry links: do not crawl account, participation or sharing actions.
-    if (url.pathname !== '/' && !/^\/index\.html$/.test(url.pathname)) return null;
-    return `${url.origin}/`;
-  } catch { return null; }
+  return campaignEntry(decodeEntities(value), region.id);
 }
 
 export function campaignLinks(text, region) {
@@ -71,6 +65,11 @@ export function campaignWindow(text, region) {
   }
   text = String(text).replaceAll('\\"', '"');
   for (const [, duration] of text.matchAll(/"duration"\s*:\s*\[\s*"([^"\n]+)"/g)) durations.push(duration);
+  // Wishes in Pages uses rules:{title:"Event Rules",item_01:"Duration: …"}.
+  // Only period-labelled rule items qualify. Raffle and shipping dates are separate.
+  for (const [, item] of text.matchAll(/\bitem_\d+"?\s*:\s*"([^"\n]{1,400})"/g)) {
+    if (period.test(item)) durations.push(item);
+  }
   // Static HTML campaigns may put their rules directly in the page.
   durations.push(...newsLines(text).filter(line => period.test(line)));
   const windows = new Map();
@@ -121,6 +120,7 @@ async function read(url, fetcher, acceptJson = false) {
 }
 
 export async function readCampaign(url, region, { fetcher = globalThis.fetch, sourceUrl = url } = {}) {
+  if (campaignUrl(url, region) !== url) throw new Error('Invalid campaign entry URL');
   const html = await read(url, fetcher);
   if (campaignUrl(meta(html, 'og:url'), region) !== url) throw new Error('Campaign canonical URL is missing or differs');
   const name = (meta(html, 'og:title') ?? html.match(/<title>([^<]+)<\/title>/i)?.[1] ?? '').trim();
@@ -148,7 +148,7 @@ export async function readCampaign(url, region, { fetcher = globalThis.fetch, so
   return { name: decodeEntities(name), region: region.region, ...window, url, ...(verifiedImage ? { image: verifiedImage } : {}), sourceUrl };
 }
 
-export async function discoverCampaigns({ fetcher = globalThis.fetch, now = defaultNow().getTime(), report = () => {} } = {}) {
+export async function discoverCampaigns({ fetcher = globalThis.fetch, now = defaultNow().getTime(), report = () => {}, campaigns = [], accepted = new Set() } = {}) {
   const candidates = new Map();
   const add = (text, region, sourceUrl) => { for (const url of campaignLinks(text, region)) if (!candidates.has(url)) candidates.set(url, { region, sourceUrl, announced: true }); };
   for (const region of REGIONS) {
@@ -169,38 +169,55 @@ export async function discoverCampaigns({ fetcher = globalThis.fetch, now = defa
   }
   // The Korean event board links campaigns even when titles never say "web".
   // Bound both lists, deduplicate pinned notices and preserve board order for citations.
-  const articles = new Set();
   const cafeError = (error, source) => {
     console.warn(error.message);
     report('source:kr:cafe', 'The official Korean event board could not be read completely; previously verified campaigns stand.', source);
   };
-  for (const route of ['menus/3/articles?page=1&pageSize=30', 'notices/menus/3']) {
-    const source = `${BOARD}/${route}`;
-    try {
-      const body = await read(source, fetcher, true);
-      if (!Array.isArray(body.result?.articleList)) throw new Error('Invalid Korean official board');
-      for (const entry of body.result.articleList.slice(0, 30)) {
-        const item = entry?.item;
-        if (item?.menuId === 3 && Number.isSafeInteger(item.articleId) && item.articleId > 0
-          && Number.isFinite(item.writeDateTimestamp) && item.writeDateTimestamp >= now - RECENT) articles.add(item.articleId);
-      }
-    } catch (error) { cafeError(error, source); }
+  const articles = await cafeArticles({ read: url => read(url, fetcher, true), now, report: cafeError });
+  const ids = new Set(articles.keys());
+  // An official X post can point at a notice beyond the first board page.
+  for (const link of campaigns.filter(row => row.region === 'kr')) {
+    for (const id of link.cafe) if (Number.isSafeInteger(id) && id > 0) ids.add(id);
   }
-  const ids = [...articles];
+  const articleIds = [...ids];
   const korea = REGIONS.find(region => region.id === 'kr');
-  for (let i = 0; i < ids.length; i += 4) {
-    const batch = ids.slice(i, i + 4);
+  for (let i = 0; i < articleIds.length; i += 4) {
+    const batch = articleIds.slice(i, i + 4);
     const posts = await Promise.allSettled(batch.map(async id => {
-      const body = await read(`https://article.cafe.naver.com/gw/v4/cafes/29703924/articles/${id}`, fetcher, true);
+      const body = await read(cafeApi(id), fetcher, true);
       const post = body.result?.article;
-      if (post?.menu?.id !== 3 || typeof post.contentHtml !== 'string') throw new Error('Invalid official Korean article');
+      if (post?.menu && !officialMenu(post.menu.id) && !articles.has(id)) return null;
+      if (!officialMenu(post?.menu?.id) || (post.id != null && post.id !== id) || typeof post.contentHtml !== 'string') throw new Error('Invalid official Korean article');
       return post.contentHtml;
     }));
     posts.forEach((post, index) => {
-      const url = `https://cafe.naver.com/f-e/cafes/29703924/articles/${batch[index]}`;
+      const url = cafeSource(batch[index]);
       if (post.status === 'rejected') cafeError(post.reason, url);
-      else add(post.value, korea, url);
+      else if (post.value !== null) {
+        add(post.value, korea, url);
+        accepted.add(batch[index]);
+      }
     });
+  }
+  // Direct notice links ('arknights.jp/news/…') often contain the only path to
+  // the campaign. Read their official API before considering an X attribution.
+  const notices = new Set();
+  for (const link of campaigns) {
+    const region = REGIONS.find(r => r.id === link.region);
+    if (!region) continue;
+    for (const notice of link.notices) {
+      if (notices.has(notice) || notices.size >= 30) continue;
+      notices.add(notice);
+      try { add(await fetchCampaignNotice(notice, region.id, { fetchImpl: fetcher }), region, notice); }
+      catch (error) {
+        console.warn(error.message);
+        report('notice:' + notice, 'The linked official campaign notice could not be read. Existing campaigns stand.', notice);
+      }
+    }
+  }
+  for (const link of campaigns) {
+    const region = REGIONS.find(r => r.id === link.region);
+    if (region) for (const url of link.urls) add(url, region, link.sourceUrl);
   }
   // A link announced in one region can reveal its localized siblings. No record is
   // published on naming alone: readCampaign requires that sibling's own URL and rules.
@@ -222,7 +239,10 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   const events = new Map([...fallback, ...prior].map(event => [event.url, event]));
   const stage = beginStage(root, 'community-web-events', now);
   const report = (key, reason, sourceRef, action = 'kept-previous') => stage.add({ key, reason, sourceRef, action });
-  const candidates = await discoverCampaigns({ fetcher, now, report });
+  const cache = path.join(root, SOCIAL_FILE);
+  const social = fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, 'utf8')) : null;
+  const accepted = new Set();
+  const candidates = await discoverCampaigns({ fetcher, now, report, campaigns: social?.campaigns, accepted });
   const discovered = candidates.size;
   if (!discovered) {
     const warning = 'No web campaign candidates discovered in official feeds. Check regional announcements and discovery filters. Existing records are retained.';
@@ -237,7 +257,11 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   }
   for (const [url, { region, sourceUrl, announced }] of [...candidates].sort(([a], [b]) => a < b ? -1 : 1)) {
     try {
-      const event = await readCampaign(url, region, { fetcher, sourceUrl });
+      // Retain a direct website citation when it falls off the index. A guessed
+      // sibling or a later social reminder must not replace that stronger source.
+      const old = events.get(url);
+      const keep = old && (!announced || (sourceUrl.startsWith('https://x.com/') && old.sourceUrl && !old.sourceUrl.startsWith('https://x.com/')));
+      const event = await readCampaign(url, region, { fetcher, sourceUrl: keep ? old.sourceUrl ?? url : sourceUrl });
       verified++;
       events.set(url, event);
       if (!event.image) report(`art:${url}`, 'The official campaign artwork is unavailable; the verified event is published without art.', url, 'published-partial');
@@ -257,6 +281,10 @@ export async function syncWebEvents(root, { fetcher = globalThis.fetch, now = de
   const output = [...events.values()].sort(byUrl);
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(at, `${JSON.stringify(output, null, 2)}\n`);
+  if (social && accepted.size) {
+    social.cafe = [...new Set([...(social.cafe ?? []), ...accepted])].sort((a, b) => a - b).slice(-256);
+    fs.writeFileSync(cache, JSON.stringify(social, null, 2) + '\n');
+  }
   stage.commit();
   console.log(`Web campaigns: ${discovered} candidates discovered, ${verified} verified this run, ${output.length} total records including history.`);
   return output;

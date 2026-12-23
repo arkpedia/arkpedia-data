@@ -119,7 +119,7 @@ test('distinct timed announcements keep separate links and leave the confirmed s
 
 test('dispatcher checks unseen posts only and preserves the complete string id', async () => {
   const id = ids[0];
-  const api = seen => () => ({ content: Buffer.from(JSON.stringify({ seen })).toString('base64') });
+  const api = seen => () => ({ content: Buffer.from(JSON.stringify({ seen, webSeen: seen })).toString('base64') });
   let calls = 0;
   const fetcher = async url => {
     calls++;
@@ -127,13 +127,13 @@ test('dispatcher checks unseen posts only and preserves the complete string id',
     return { ok: true, json: () => ({ code: 200, tweet: { id, url: statusUrl(id), text,
       author: { id: '1126470462777610241', screen_name: 'ArknightsEN' }, created_timestamp: 1797822002 } }) };
   };
-  assert.deepEqual(await unpublishedSocial(fetcher, api([]), 'main', now), ['x-' + id]);
-  assert.deepEqual(await unpublishedSocial(fetcher, api([id]), 'main', now), []);
+  assert.deepEqual(await unpublishedSocial(fetcher, api([]), 'main', now, { regions: ['en'], cafe: false }), ['x-' + id]);
+  assert.deepEqual(await unpublishedSocial(fetcher, api([id]), 'main', now, { regions: ['en'], cafe: false }), []);
   assert.equal(calls, 3);
   const missing = () => { throw new Error('gh: Not Found (HTTP 404)'); };
-  assert.deepEqual(await unpublishedSocial(fetcher, missing, 'main', now), ['x-' + id]);
+  assert.deepEqual(await unpublishedSocial(fetcher, missing, 'main', now, { regions: ['en'], cafe: false }), ['x-' + id]);
   const unreliable = () => { throw new Error('HTTP 503'); };
-  await assert.rejects(() => unpublishedSocial(fetcher, unreliable, 'main', now), /503/);
+  await assert.rejects(() => unpublishedSocial(fetcher, unreliable, 'main', now, { regions: ['en'], cafe: false }), /503/);
   assert.equal(calls, 5);
 });
 
