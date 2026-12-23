@@ -84,13 +84,19 @@ function renderMode(event, launch, article) {
   return detail;
 }
 
+// The first normal import writes this alongside the release it will be compiled into.
+function readState(root) {
+  const file = path.join(root, SOCIAL_FILE);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { seen: [], launches: [], pending: [] };
+}
+
 export function importSocial(root, posts, { now = defaultNow(), unavailable = false, timing = id => cnTiming(root, id) } = {}) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const save = (file, value) => {
     const target = path.join(root, file), output = JSON.stringify(value, null, 2) + '\n';
     if (!fs.existsSync(target) || JSON.stringify(read(file)) !== JSON.stringify(value)) fs.writeFileSync(target, output);
   };
-  const state = read(SOCIAL_FILE), website = readOfficialNews(root);
+  const state = readState(root), website = readOfficialNews(root);
   const modes = read('data/mode-details.json'), { themes } = read('data/is-planner/themes.json');
   const files = new Map(fs.readdirSync(path.join(root, 'data/events')).filter(f => /^events_\d{4}\.json$/.test(f))
     .map(file => [file, read('data/events/' + file)]));
@@ -214,7 +220,7 @@ export function importSocial(root, posts, { now = defaultNow(), unavailable = fa
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const now = defaultNow();
-  const { seen } = JSON.parse(fs.readFileSync(SOCIAL_FILE, 'utf8'));
+  const { seen } = readState(process.cwd());
   const posts = await fetchGlobalSocialPosts({ now: +now, skipIds: seen }).catch(error => {
     console.warn('Global social news unavailable:', error.message);
     return null;

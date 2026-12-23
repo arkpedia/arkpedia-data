@@ -34,7 +34,6 @@ function fixture(t) {
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
     fs.writeFileSync(path.join(root, f), JSON.stringify(value, null, 2) + '\n');
   };
-  write(SOCIAL_FILE, { seen: [], launches: [] });
   write(file, []);
   write(details, { modes: {} });
   write('data/is-planner/themes.json', { themes: [{ id: 7, name: title, art: '/poster.webp', cnOnly: true }] });
@@ -131,6 +130,11 @@ test('dispatcher checks unseen posts only and preserves the complete string id',
   assert.deepEqual(await unpublishedSocial(fetcher, api([]), 'main', now), ['x-' + id]);
   assert.deepEqual(await unpublishedSocial(fetcher, api([id]), 'main', now), []);
   assert.equal(calls, 3);
+  const missing = () => { throw new Error('gh: Not Found (HTTP 404)'); };
+  assert.deepEqual(await unpublishedSocial(fetcher, missing, 'main', now), ['x-' + id]);
+  const unreliable = () => { throw new Error('HTTP 503'); };
+  await assert.rejects(() => unpublishedSocial(fetcher, unreliable, 'main', now), /503/);
+  assert.equal(calls, 5);
 });
 
 test('incidental mentions do not suppress a launch. A later notice corrects its time even if X is down', t => {

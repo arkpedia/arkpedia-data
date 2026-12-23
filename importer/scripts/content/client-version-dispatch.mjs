@@ -119,8 +119,15 @@ export async function unpublishedNews(fetcher, api, dataBranch, now) {
 }
 
 export async function unpublishedSocial(fetcher, api, dataBranch, now) {
-  const file = api(`repos/${DATA}/contents/source/${SOCIAL_FILE}?ref=${encodeURIComponent(dataBranch)}`);
-  const { seen } = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+  // A new installation has no social cache until its first import. All other
+  // failures defer discovery rather than treating previously read posts as new.
+  let seen = [];
+  try {
+    const file = api(`repos/${DATA}/contents/source/${SOCIAL_FILE}?ref=${encodeURIComponent(dataBranch)}`);
+    seen = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')).seen;
+  } catch (error) {
+    if (!String(error.stderr ?? error.message).includes('HTTP 404')) throw error;
+  }
   if (!Array.isArray(seen)) throw new Error('Published social news baseline unavailable');
   const posts = await fetchGlobalSocialPosts({ fetchImpl: fetcher, now: +now, skipIds: seen });
   return posts.filter(isAnnouncement).map(post => 'x-' + post.id);
