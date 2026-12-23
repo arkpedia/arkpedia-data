@@ -67,6 +67,7 @@ import { cnTables } from '../content/pin-upstream.mjs';
 import { cnPackGroups, applyCnPacks, cnFreeRollGroups, applyCnFreeRolls, cnFreeTicketGroups, applyCnFreeTickets, cnOperatorTranslator } from './cn-packs.mjs';
 import { applyEventMail, isEventMailSection } from './event-mail.mjs';
 import { readCnNews } from '../sync/sync-cn-news.mjs';
+import { addSocialNews, SOCIAL_FILE } from '../sync/global-social-news.mjs';
 import { readOfficialNews } from '../sync/sync-official-news.mjs';
 import { readOfficialBulletins } from '../sync/sync-official-bulletins.mjs';
 import { beginStage } from '../lib/quarantine.mjs';
@@ -802,6 +803,8 @@ async function main() {
     const entry = (rewards[name] ??= { activity: null, groups: [] });
     entry.groups = [...entry.groups, ...groups];
   }
+  const socialFile = path.join(root, SOCIAL_FILE);
+  if (fs.existsSync(socialFile)) addSocialNews(rewards, events, posts, JSON.parse(fs.readFileSync(socialFile, 'utf8')).launches);
   buildEventMail(rewards, events, posts, cnPosts, en, cn, operators);
   localizeRewardOperators(rewards, operators);
   const holds = beginStage(root, 'event-rewards');

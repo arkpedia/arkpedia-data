@@ -42,6 +42,8 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { getJson, OFFICIAL_USER_AGENT, REGIONS, regionNetwork } from '../lib/official-endpoints.mjs';
 import { MIRROR_VERSION, mirrorResVersion } from '../sync/watch-client-versions.mjs';
+import { fetchGlobalSocialPosts } from '../sync/global-social-feed.mjs';
+import { isAnnouncement, SOCIAL_FILE } from '../sync/global-social-news.mjs';
 import { lsRemote, MIRRORS } from './pin-upstream.mjs';
 
 const DATA = 'arkpedia/arkpedia-data';
@@ -114,6 +116,14 @@ export async function unpublishedNews(fetcher, api, dataBranch, now) {
   return [...new Set(body.data.rows.filter(row => row.type === 'event' && Number.isSafeInteger(row.id)
     && Number.isFinite(row.publishTime) && row.publishTime <= now.getTime() && row.publishTime >= now.getTime() - 14 * 86400000
     && !cached.has(`${row.id}.json`)).map(row => row.id))].sort((a, b) => a - b);
+}
+
+export async function unpublishedSocial(fetcher, api, dataBranch, now) {
+  const file = api(`repos/${DATA}/contents/source/${SOCIAL_FILE}?ref=${encodeURIComponent(dataBranch)}`);
+  const { seen } = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+  if (!Array.isArray(seen)) throw new Error('Published social news baseline unavailable');
+  const posts = await fetchGlobalSocialPosts({ fetchImpl: fetcher, now: +now, skipIds: seen });
+  return posts.filter(isAnnouncement).map(post => 'x-' + post.id);
 }
 
 export const ENDFIELD_STAGES = 'endfield-news,endfield-events';
@@ -213,6 +223,8 @@ export async function run({ dryRun = false, dataBranch = 'main', branch = 'main'
   let news = [];
   try { news = await unpublishedNews(fetcher, api, dataBranch, now); }
   catch (error) { console.warn(`Official news discovery: ${error.message}; client checks still apply.`); }
+  try { news.push(...await unpublishedSocial(fetcher, api, dataBranch, now)); }
+  catch (error) { console.warn(`Global social news: ${error.message}; the other checks still apply.`); }
   let endfieldNews = [];
   try { endfieldNews = await unpublishedEndfieldNews(fetcher, api, dataBranch); }
   catch (error) { console.warn(`Endfield news discovery: ${error.message}; the other checks still apply.`); }
