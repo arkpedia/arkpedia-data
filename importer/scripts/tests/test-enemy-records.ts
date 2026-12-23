@@ -104,7 +104,20 @@ test('an IS theme only CN has files its CN-only enemies under the CN name, and G
     assert.equal(bundle.enemies[1].levels[0].stats.hp, 150000);
     assert.deepEqual(read('data/enemy_appearances.json')[0].enemies, [slugs.get('enemy_1001_alpha'), 'enemy_2145_cadejo']);
 
-    // Global ships the theme: the EN tables have Cadejo, and the stage dataset names the theme in English.
+    // Global initially ships only the base theme. Its stages no longer field
+    // the CN expansion boss, which remains in both CN tables.
+    stage(theme('The Black Flow', '2027-06-01'), slugs.get('enemy_1001_alpha')!);
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    const initial = read('data/enemies/The Black Flow.json');
+    assert.deepEqual(initial.enemies.map((e: { id: string }) => e.id), ['enemy_1001_alpha']);
+    const firstAppearance = read('data/enemy_appearances.json')[0];
+    assert.deepEqual(firstAppearance.enemies, [slugs.get('enemy_1001_alpha')]);
+    assert.equal(firstAppearance.enemy_count, 1);
+
+    // The icon published for CN is still available when the expansion arrives.
+    write('data/assets/public-asset-index.json', { files: ['enemies-icons/enemy_2145_cadejo.webp'] });
+    // Global ships the expansion and the EN tables now have Cadejo.
     write('en/excel/enemy_handbook_table.json', { enemyData: { enemy_1001_alpha: alpha, enemy_2145_cadejo: { ...cadejo, name: 'Cadejo' } }, levelInfoList: [], raceData: {} });
     write('en/levels/enemydata/enemy_database.json', { enemy_1001_alpha: row(1200), enemy_2145_cadejo: row(150000) });
     stage(theme('The Black Flow', '2027-06-01'), 'cadejo');
