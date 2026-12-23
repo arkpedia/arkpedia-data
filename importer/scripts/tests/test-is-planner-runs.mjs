@@ -160,21 +160,26 @@ test('the planner theme list names exactly the seasons with stage and run record
   }
 });
 
-test('IS7 comes from the CN tables with its own floors, rules and endings until Global has it', () => {
+test('IS7 floors, difficulties and endings follow the active client’s expansion roster', () => {
   const theme = data('is-planner/themes.json').themes.find(row => row.id === 7);
   assert.ok(theme, 'IS7 remains available through Global promotion');
   const book = data('is-planner/stages-7.json');
   assert.deepEqual(book.lateFloors, ['Source Confluence', 'What the Blind See']);
-  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', ...book.lateFloors]) assert.ok(book.floors.includes(floor), floor);
+  // lateFloors lists both known names even when the client only has the
+  // original three endings. Check the independent node catalogue for boss 7.
+  const expanded = Object.hasOwn(data('is-nodes.json'), 'isw-df_level_obt_roguelike_ro6_level_rogue6_b-7');
+  if (theme.cnOnly) assert.ok(expanded, 'the CN fallback includes the fourth ending');
+  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', 'Source Confluence']) assert.ok(book.floors.includes(floor), floor);
+  assert.equal(book.floors.includes('What the Blind See'), expanded);
   assert.ok(!book.floors.includes('6'), 'IS7 has five regular floors');
-  assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, 25]);
+  assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, ...(expanded ? [25] : [])]);
   assert.deepEqual(book.difficulties.slice(0, 4).map(row => [row.hpScale, row.atkScale]), [[0.6, 0.7], [0.8, 0.8], [undefined, undefined], [0.9, 0.9]]);
   const bosses = Object.fromEntries(book.stages.filter(stage => stage.kind === 'Dreadful Foe').map(stage => [stage.id, stage.floors[0]]));
   assert.equal(bosses.ro6_b_6, 'Source Confluence');
-  assert.equal(bosses.ro6_b_7, 'What the Blind See');
+  assert.equal(bosses.ro6_b_7, expanded ? 'What the Blind See' : undefined);
   const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
   assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
-  // Every layout has a stage record from the CN tables (stage-pipeline/lib/levelfiles.mjs, cnTopicLevels),
+  // Every layout has a stage record from the active client (stage-pipeline/lib/levelfiles.mjs, cnTopicLevels),
   // so a map, playback and a Stage details page, under the slug the planner links to.
   for (const season of [2, 3, 4, 5, 6, 7]) {
     for (const variant of data(`is-planner/stages-${season}.json`).stages.flatMap(stage => stage.variants)) {
@@ -184,12 +189,13 @@ test('IS7 comes from the CN tables with its own floors, rules and endings until 
   }
   const record = data('stages/isw-no_level_obt_roguelike_ro6_level_rogue6_1-1.json');
   if (theme.cnOnly) assert.deepEqual([record.name, record.content.label, record.content.name], ['猎犬病原', 'IS7', '沉沦者的黑流树海']);
+  else assert.deepEqual([record.name, record.content.label, record.content.name], ['Hound Disorder Pathogenesis', 'IS7', 'The Black Flow of the Drowning Seekers']);
   assert.ok(!record.description.includes('\\n'), 'the CN table\'s written line breaks are newlines');
   // Enemies only CN has get records too, which the planner links to.
   if (theme.cnOnly) assert.ok(enemies.some(enemy => enemy.slug === 'enemy_2145_cadejo' && enemy.icon), 'CN-only enemies link to their records');
   assert.ok(enemies.some(enemy => enemy.name === 'Originium Slug' || /^[A-Za-z]/.test(enemy.name)), 'enemies Global knows keep their English names');
   const runs = run(7);
-  assert.deepEqual(runs.endings.slice(0, 4).map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', 'ro6_ending_4']);
+  assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', ...(expanded ? ['ro6_ending_4'] : [])]);
   assert.ok(runs.endings.every(row => row.source.startsWith('https://prts.wiki/')));
   assert.ok(runs.artifacts.every(row => row.icon), 'every IS7 relic has its picture');
   assert.equal(runs.mechanics.find(row => row.id === 'development').name, 'Game of Life');

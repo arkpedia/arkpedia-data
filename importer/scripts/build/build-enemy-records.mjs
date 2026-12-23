@@ -21,9 +21,10 @@
  *     collectors from mode tables no stage names (Defense Protocols, Design of
  *     Strife). So an enemy already filed somewhere stays there, and only an enemy
  *     with no record yet is filed, under the earliest content whose listed stages
- *     field it. The one thing that moves is a content's ID, when the stage dataset
+ *     field it. A content's ID moves when the stage dataset
  *     re-files a whole event under its rerun's id (see the re-key in main()).
- *   - Appearances are ADDED to, never taken from. A content's row gains every
+ *   - Except for CN expansion enemies left behind on an IS launch (see below),
+ *     appearances only grow. A content's row gains every
  *     enemy its listed stages field; nothing already in a row is removed, for the
  *     same reason -- 74 rows name enemies from mode mechanics the stage dataset
  *     cannot see, and dropping them would take the content off those enemies'
@@ -481,6 +482,24 @@ function main() {
       if (!firstFielding.has(id)) firstFielding.set(id, contentId);
     }
   }
+  // Global can launch an IS theme before its later CN expansions. The stage
+  // refresh replaces the CN levels, but the carried roster still includes their
+  // enemies. Retire only confirmed CN-only entries from a released theme that
+  // no longer fields them. The normal filing pass below can immediately refile
+  // them under another CN theme, or add them back when Global gets the stages.
+  for (const [id, contentId] of filedIn) {
+    const content = registry[contentId];
+    if (content?.kind !== 'integrated_strategies' || !content.release_date || !cnOnly.has(id)) continue;
+    const slug = slugOf.get(id);
+    const roster = fielded.get(contentId);
+    if (!roster || roster.has(slug) || recorded.get(id).slug !== slug) continue;
+    filedIn.delete(id);
+    const row = rows.get(contentId);
+    if (row?.enemies.includes(slug)) {
+      const enemies = row.enemies.filter((s) => s !== slug);
+      rows.set(contentId, { ...row, enemies, enemy_count: enemies.length });
+    }
+  }
   const added = [];
   for (const [id, contentId] of firstFielding) {
     if (filedIn.has(id)) continue;
@@ -504,13 +523,17 @@ function main() {
   // not a picture. So the later one is told apart by its handbook code and the image
   // sync publishes it from its own upstream file: a duplicate picture under a second
   // name costs a few KB, a wrong picture is a wrong page.
+  // A returning expansion enemy can already have an id-based icon from CN.
+  const indexFile = path.join(ROOT, 'data/assets/public-asset-index.json');
+  const published = new Set(added.length && fs.existsSync(indexFile) ? readJson(indexFile).files : []);
   const claimed = new Set([...iconOf.values()].filter(Boolean));
   for (const id of [...added].sort((a, b) => handbook[a].sortId - handbook[b].sortId || byCodePoint(a, b))) {
+    if (iconOf.get(id)) continue; // Refiled records already own their published icon.
     const name = plain(handbook[id].name);
     const index = text(handbook[id].enemyIndex);
     // A CN-only enemy's picture is named after its id: its name is Chinese until Global
     // names it, and the path stays when it does (a recorded icon is kept).
-    let icon = iconPath(cnOnly.has(id) ? id : name);
+    let icon = iconPath(cnOnly.has(id) || published.has(iconPath(id).slice(1)) ? id : name);
     if (claimed.has(icon)) icon = iconPath(`${name} (${index && index !== '-' ? index : id})`);
     if (claimed.has(icon)) icon = iconPath(`${name} (${id})`);
     claimed.add(icon);
