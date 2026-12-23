@@ -1,0 +1,2261 @@
+{
+  "schema_version": 3,
+  "content": {
+    "kind": "integrated_strategies",
+    "id": "rogue_6",
+    "label": "IS7",
+    "name": "The Black Flow of the Drowning Seekers",
+    "release_date": "2026-12-23"
+  },
+  "enemies": [
+    {
+      "slug": "null",
+      "id": "enemy_2133_shdopl",
+      "name": "Null",
+      "index": "BF0",
+      "rank": "Normal",
+      "sort": 1278,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2133_shdopl.webp",
+      "flavour_text": "They are not yet ready to become 'Residents'. They long for a specific form of life, perhaps because they were once bestowed a certain kind of flaw. Paradoxically, the more they long for this form, the more aware they are that it does not belong to them; this flaw is what is truly theirs.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Disguises itself as another unit; reveals itself when it takes damage",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 5000,
+            "atk": 320,
+            "def": 100,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.4,
+            "attack_speed": 100,
+            "move_speed": 1.5,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "B",
+            "atk": "C",
+            "def": "D",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "S"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "summon",
+              "parameters": {
+                "enemy_key": "enemy_1000_gopro_3"
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "water_exalter",
+      "id": "enemy_2134_shrshep",
+      "name": "Water Exalter",
+      "index": "BF1",
+      "rank": "Normal",
+      "sort": 1279,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2134_shrshep.webp",
+      "flavour_text": "Pious 'Resident' of the Black Flow, gladly 'baptizing' anyone they encounter. This behavior originates from a drought that struck their village when outsiders blocked the river upstream, until a god taught them these Arts.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks inflict additional Mania",
+          "format": "normal"
+        },
+        {
+          "text": "Teleports backwards when attacked",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 8000,
+            "atk": 400,
+            "def": 200,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.8,
+            "weight": 1,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "C",
+            "def": "C",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 10,
+              "initial_cooldown": 2,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 10,
+                "dist": 2
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "epAttack",
+              "parameters": {
+                "ep_damage_ratio": 0.25
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "wind_listener",
+      "id": "enemy_2135_shkrbt",
+      "name": "Wind Listener",
+      "index": "BF2",
+      "rank": "Elite",
+      "sort": 1280,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2135_shkrbt.webp",
+      "flavour_text": "Active 'Resident' of the Black Flow, fanatically practicing a tracking technique. This behavior originates from the destruction that their village by the invader's artillery, until a great assassin among them learned this technique.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "When attacked, teleports to the attacker's location",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 15000,
+            "atk": 600,
+            "def": 300,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": 1.1,
+            "weight": 2,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 30
+              }
+            }
+          ],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "earthshaker_remnant",
+      "id": "enemy_2136_shcolo",
+      "name": "Earthshaker Remnant",
+      "index": "BF3",
+      "rank": "Elite",
+      "sort": 1281,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2136_shcolo.webp",
+      "flavour_text": "Stalwart 'Resident' of the Black Flow, obsessed with traversing it in search of their final resting place. This behavior originates from their lord's summon, turning them into weapons. Their lord is long gone, but the armor that torments them can never be removed on their own.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Takes up 4 Block",
+          "format": "normal"
+        },
+        {
+          "text": "Starts to continuously lose HP after taking a certain number of hits",
+          "format": "normal"
+        },
+        {
+          "text": "Deals Physical damage to surrounding units whenever entering a new tile",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 120000,
+            "atk": 2000,
+            "def": 2000,
+            "res": 70,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 7,
+            "attack_speed": 100,
+            "move_speed": 0.4,
+            "range": 1.5,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "S",
+            "def": "S",
+            "res": "S",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "E",
+            "move_speed": "D"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "HpReduce",
+              "parameters": {
+                "attack_time": 10,
+                "damage": 300,
+                "effect_1": 0,
+                "effect_2": 1,
+                "effect_3": 5,
+                "effect_max": 8,
+                "interval": 1,
+                "max_stack_cnt": 10
+              }
+            },
+            {
+              "key": "TileDamage",
+              "parameters": {
+                "attack_scale": 0.5,
+                "range_radius": 1.7
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "hound_proto",
+      "id": "enemy_2137_shsdgo",
+      "name": "Hound proto",
+      "index": "BF4",
+      "rank": "Elite",
+      "sort": 1282,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2137_shsdgo.webp",
+      "flavour_text": "Science has warped their forms, Arts have warped their wills, and Originium has warped their souls. They drag their sickly hides back to their host, carrying the essence of the living as they spread the twisted curse that they have carried since birth.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks inflict additional Mania",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically harasses a unit, greatly reducing its Physical and Arts accuracy",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 18000,
+            "atk": 280,
+            "def": 300,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.8,
+            "attack_speed": 100,
+            "move_speed": 1.3,
+            "range": 2,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "D",
+            "def": "C",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "A+"
+          },
+          "skills": [
+            {
+              "key": "Jump",
+              "sp_cost": 0,
+              "cooldown": 40,
+              "initial_cooldown": 15,
+              "priority": 0,
+              "parameters": {
+                "damage_hitrate_magical": -0.8,
+                "damage_hitrate_physical": -0.8,
+                "duration": 10,
+                "ep_damage_ratio": 0.3,
+                "hit_interval": 1.5
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "epAttack",
+              "parameters": {
+                "ep_damage_ratio": 0.3
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "pure_gold_bar",
+      "id": "enemy_2142_shsggd",
+      "name": "Pure Gold Bar",
+      "index": "GB",
+      "rank": "Normal",
+      "sort": 1283,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2142_shsggd.webp",
+      "flavour_text": "What meaning is there in life, what could possibly be worth devoting oneself to, besides collecting a few metal bars that never lose their gleam? That is, until we discovered the equally shiny crystals holding vast amounts of energy.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "Get Native <Radiant Truffle> after battle when this enters the Objective Point",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 100,
+            "def": 0,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 0.5,
+            "weight": 1,
+            "taunt": -2,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "E",
+            "def": "E",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "A"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm",
+            "Fear",
+            "Paralysis",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "originium_particle",
+      "id": "enemy_2149_shorsm",
+      "name": "Originium Particle",
+      "index": "OPT",
+      "rank": "Normal",
+      "sort": 1284,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2149_shorsm.webp",
+      "flavour_text": "Third phase fragments created from the activation of the Originium Formula Transformer, causing indiscriminate information contamination and alteration of their surroundings. Destroy, distort, reconstruct. All shall change.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Explodes on death, dealing True damage",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 2500,
+            "atk": 300,
+            "def": 50,
+            "res": 80,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 1
+          },
+          "stat_ranks": {
+            "hp": "D",
+            "atk": "C",
+            "def": "E",
+            "res": "S+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "boom",
+              "parameters": {
+                "atk_scale": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "malcage",
+      "id": "enemy_2152_shezlc",
+      "name": "Malcage",
+      "index": "SWP",
+      "rank": "Elite",
+      "sort": 1285,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2152_shezlc.webp",
+      "flavour_text": "Strange carnivorous animal that dwells in the Black Flow. Often mistaken for a plant. The aromatic substance released by its pouch reminds its prey of their favorite things, including but not limited to hot dogs, cakes, the ink of paper money, and Originium ingot polish. Some collectors are willing to pay a good price for this substance.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Steals Originium Ingots upon entering the Objective.",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 10000,
+            "atk": 600,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "B+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        },
+        {
+          "level": 1,
+          "stats": {
+            "hp": 15000,
+            "atk": 900,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A",
+            "atk": "B+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        },
+        {
+          "level": 2,
+          "stats": {
+            "hp": 25000,
+            "atk": 1200,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "A",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "B"
+          },
+          "skills": [],
+          "talents": [],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "spark",
+      "id": "enemy_2154_shdfb",
+      "name": "'Spark'",
+      "index": null,
+      "rank": "Normal",
+      "sort": 1286,
+      "hidden": true,
+      "icon": "/enemies-icons/enemy_2154_shdfb.webp",
+      "flavour_text": "The beginning and end of civilization.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Explodes on impact, inflicting Arts damage and Necrosis",
+          "format": "normal"
+        },
+        {
+          "text": "Blast area and power decreases or increases with time",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 1000,
+            "atk": 100,
+            "def": 0,
+            "res": 0,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 2.5,
+            "range": null,
+            "weight": 0,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "D",
+            "atk": "E",
+            "def": "E",
+            "res": "E",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "SS"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "circle": 2,
+                "cnt": 0,
+                "duration": 10,
+                "ep_value": 200,
+                "interval": 1,
+                "range_radius": 0.25,
+                "value": 1000
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "duration": 10
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "janco",
+      "id": "enemy_2138_shdbjg",
+      "name": "Janco",
+      "index": "JC",
+      "rank": "Boss",
+      "sort": 1564,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2138_shdbjg.webp",
+      "flavour_text": "His violence and authority were absolute. He was Bolívar itself. He permitted dissidents to stand before him, so that they would know this and despair. Now, his brief triumph and reign lie forgotten. Only the Black Flow remembers.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "On arrival, releases smoke on numerous tiles, turning all units within invisible; own attacks ignore Invisibility and Camouflage",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically fire flares, dealing area Physical damage; flares clear up smoke around them and disable Invisibility and Camouflage",
+          "format": "normal"
+        },
+        {
+          "text": "When blocked, can quickly move behind the unit",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 60000,
+            "atk": 550,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 1.8,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 30,
+              "priority": 1,
+              "parameters": {
+                "dist": 1.5
+              }
+            },
+            {
+              "key": "Shining",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "projectile_delay_time": 15,
+                "projectile_range": "x-4"
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Appear",
+              "parameters": {
+                "mark": 1
+              }
+            },
+            {
+              "key": "CombatSet",
+              "parameters": {
+                "atk_scale_combat": 2,
+                "times": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "president_janco",
+      "id": "enemy_2139_shdbj2",
+      "name": "'President' Janco",
+      "index": "CDL",
+      "rank": "Boss",
+      "sort": 1565,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2139_shdbj2.webp",
+      "flavour_text": "His glory and compromise are for Bolívar itself. His will contains no deception or lies. And he shall be betrayed, or perhaps he is the betrayer; who shall judge?",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "On arrival, releases smoke on numerous tiles, turning all units within invisible; own attacks ignore Invisibility and Camouflage",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically fire flares, dealing area Physical damage; flares clear up smoke around them and disable Invisibility and Camouflage",
+          "format": "normal"
+        },
+        {
+          "text": "Passes through Operators when blocked; reduced cooldown",
+          "format": "silence"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 550,
+            "def": 500,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.8,
+            "range": 2.5,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 2,
+              "priority": 1,
+              "parameters": {
+                "dist": 1.5
+              }
+            },
+            {
+              "key": "Shining",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "projectile_delay_time": 15,
+                "projectile_range": "x-4"
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Appear",
+              "parameters": {
+                "mark": 1
+              }
+            },
+            {
+              "key": "CombatSet",
+              "parameters": {
+                "atk_scale_combat": 2,
+                "times": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "francisco_de_le_n",
+      "id": "enemy_2140_shsgzd",
+      "name": "Francisco de León",
+      "index": "DLN",
+      "rank": "Boss",
+      "sort": 1566,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2140_shsgzd.webp",
+      "flavour_text": "The 'discoverer' of Bolívar. He brought rare goods to this land, while taking away gold and cane sugar that were of little use to the natives, ushering in a golden age. But his achievements will not live forever in the memories of the Bolívarians. Only the Black Flow remembers.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Upon taking damage, temporarily becomes aerial and gains increased Movement Speed",
+          "format": "normal"
+        },
+        {
+          "text": "Continuously bombards while with Low-Altitude Hovering, dealing AoE Physical damage",
+          "format": "normal"
+        },
+        {
+          "text": "On touching a Pure Gold Bar, steals it and exits",
+          "format": "normal"
+        },
+        {
+          "text": "When there are no Pure Gold Bars, becomes immune to Stun, Freeze, and Fear, gains increased ATK, and takes off more frequently",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 60000,
+            "atk": 500,
+            "def": 250,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "C",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            },
+            {
+              "key": "DownAnim",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 25,
+                "cooldown_fix": 0.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 2
+              }
+            },
+            {
+              "key": "Exit",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Advance",
+              "parameters": {
+                "atk": 0.5
+              }
+            },
+            {
+              "key": "Down",
+              "parameters": {
+                "duration": 10,
+                "move_speed": 1
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "de_le_n_el_conquistador",
+      "id": "enemy_2141_shsgz2",
+      "name": "De León, El Conquistador",
+      "index": "RCS",
+      "rank": "Boss",
+      "sort": 1567,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2141_shsgz2.webp",
+      "flavour_text": "We know he paved a trade route of gold with Padishah Beyad of Sargon, gilding the lands of Iberia and Sargon. We do not know what difficulties he 'conquered' on this fertile soil.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Upon taking damage, temporarily becomes aerial and gains greatly increased Movement Speed",
+          "format": "normal"
+        },
+        {
+          "text": "Continuously bombards while with Low-Altitude Hovering, dealing AoE Physical damage",
+          "format": "normal"
+        },
+        {
+          "text": "On touching a Pure Gold Bar, steals it and exits",
+          "format": "normal"
+        },
+        {
+          "text": "When there are no Pure Gold Bars, becomes immune to Stun, Freeze, and Fear, gains increased ATK, and takes off more frequently",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 150000,
+            "atk": 500,
+            "def": 250,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2,
+            "attack_speed": 100,
+            "move_speed": 0.7,
+            "range": null,
+            "weight": 4,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "C",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "B"
+          },
+          "skills": [
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {
+                "move_speed": 2
+              }
+            },
+            {
+              "key": "DownAnim",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cooldown": 25,
+                "cooldown_fix": 0.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 2
+              }
+            },
+            {
+              "key": "Exit",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Advance",
+              "parameters": {
+                "atk": 0.5
+              }
+            },
+            {
+              "key": "Down",
+              "parameters": {
+                "duration": 10,
+                "move_speed": 2
+              }
+            }
+          ],
+          "immunities": [],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "albert",
+      "id": "enemy_2143_shwksc",
+      "name": "Albert",
+      "index": "ABT",
+      "rank": "Boss",
+      "sort": 1568,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2143_shwksc.webp",
+      "flavour_text": "Leithanian professor with a daunting visage and an eccentric nature. He devoted his fanaticism and genius in Arts to Herkunftshorn, only to be ignored by all. The scholars of Leithanien shunned him; his achievements lie forgotten. Only the Black Flow remembers.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Releases <'Spark'> that moves along the ground and explodes after hitting an allied melee unit, inflicting Arts damage and Necrosis in an area; damage dealt decreases with distance moved",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically teleports towards the Objective Point",
+          "format": "normal"
+        },
+        {
+          "text": "Upon exiting, leaves behind his staff, increasing enemy ASPD and Movement Speed",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 800,
+            "def": 500,
+            "res": 20,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 10,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B+",
+            "def": "B",
+            "res": "B",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "duration": 10,
+                "sp": 0
+              }
+            },
+            {
+              "key": "Die",
+              "parameters": {
+                "attack_speed": 50,
+                "move_speed": 1.5,
+                "projectile_range": 20
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "sp": 0
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "albert_the_heretic",
+      "id": "enemy_2144_shwks2",
+      "name": "Albert the Heretic",
+      "index": "HRS",
+      "rank": "Boss",
+      "sort": 1569,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2144_shwks2.webp",
+      "flavour_text": "Leithanian professor with a daunting visage but a gentle nature. Exiled to Singas, he attempted to prove his theory through practice, only for his experiment to end in disaster before going into exile again, this time in Columbia. Perhaps his students will inherit his wisdom, and his madness.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Releases <'Spark'> that moves along the ground and explodes after hitting an allied melee unit, inflicting Arts damage and Necrosis in an area; damage dealt increases with distance moved",
+          "format": "normal"
+        },
+        {
+          "text": "Periodically teleports towards the Objective Point",
+          "format": "normal"
+        },
+        {
+          "text": "Upon exiting, leaves behind his staff, increasing enemy ASPD and Movement Speed",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 1200,
+            "def": 600,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 5,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 10,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "A",
+            "def": "B",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "D",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 75,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DamageAura",
+              "parameters": {
+                "duration": 6,
+                "sp": 1
+              }
+            },
+            {
+              "key": "Die",
+              "parameters": {
+                "attack_speed": 50,
+                "move_speed": 1.5,
+                "projectile_range": 20
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "sp": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Silence",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "cadejo_blackflow_genesis",
+      "id": "enemy_2145_cadejo",
+      "name": "Cadejo, Blackflow Genesis",
+      "index": "CDJ",
+      "rank": "Boss",
+      "sort": 1570,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2145_cadejo.webp",
+      "flavour_text": "Aristocrat of Hounds, the Black Flow itself. Its blood nurtured the soil of Bolívar and all that dwell upon it from one generation to the next. When It was impaled by an insidious plot, Its empty pain awakened eternal hunger for the lives that dwell upon this land, in order to fill the sun which has become a black void.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks prioritize units with the highest Block",
+          "format": "normal"
+        },
+        {
+          "text": "[Pained Roar] Deals Physical damage to all units within Attack Range, evenly divided among them; if there are no targets within Attack Range, Stuns all your units and deals physical damage",
+          "format": "normal"
+        },
+        {
+          "text": "[Walking the Wilds] Teleports to the next location, dealing Arts damage to all units in its path and greatly reducing their ASPD for 20s",
+          "format": "normal"
+        },
+        {
+          "text": "[Annihilation] Leaves the field and drains 30 Life Points after a long time has passed in the battle",
+          "format": "normal"
+        },
+        {
+          "text": "When defeated, summons a large number of <Hound protos>; when all are defeated, summons 3 <Pain Incarnates> consecutively",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 150000,
+            "atk": 900,
+            "def": 1000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 2,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B+",
+            "def": "A",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Multi",
+              "sp_cost": 0,
+              "cooldown": 20,
+              "initial_cooldown": 20,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 0.8,
+                "atk_scale_range": 3.5,
+                "stun": 8
+              }
+            },
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 40,
+              "initial_cooldown": 20,
+              "priority": 1,
+              "parameters": {
+                "atk_scale": 0.8,
+                "attack_speed": -70,
+                "duration": 10,
+                "projectile_range": 1.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 450,
+              "initial_cooldown": 450,
+              "priority": 2,
+              "parameters": {
+                "value": -30
+              }
+            },
+            {
+              "key": "ReviveEnd",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "pain_incarnate",
+      "id": "enemy_2146_cadesd",
+      "name": "Pain Incarnate",
+      "index": "AVP",
+      "rank": "Boss",
+      "sort": 1571,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2146_cadesd.webp",
+      "flavour_text": "Share the pain. You will feel better that way. Then pour the pain upon all that is living, until you forget the pain.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks prioritize units with the highest Block",
+          "format": "normal"
+        },
+        {
+          "text": "[Pained Roar] Deals Physical damage to all units within Attack Range, evenly divided among them; if there are no targets within Attack Range, Stuns all your units and deals physical damage",
+          "format": "normal"
+        },
+        {
+          "text": "[Shared Sensation] When any <Pain Incarnate> exits, remaining <Pain Incarnates> gain increased ATK, recover HP, and activate <Walking the Wilds> once",
+          "format": "normal"
+        },
+        {
+          "text": "[Annihilation] Leaves the field and drains 10 Life Points per <Pain Incarnate> after a long time has passed in the battle",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 650,
+            "def": 700,
+            "res": 30,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 3,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": 2,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 10
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Multi",
+              "sp_cost": 0,
+              "cooldown": 25,
+              "initial_cooldown": 10,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 0.8,
+                "atk_scale_range": 3.5,
+                "stun": 5
+              }
+            },
+            {
+              "key": "Blink",
+              "sp_cost": 0,
+              "cooldown": 22,
+              "initial_cooldown": 5,
+              "priority": 1,
+              "parameters": {
+                "atk_scale": 0.8,
+                "attack_speed": -70,
+                "duration": 10,
+                "hp_recovery_per_sec_by_max_hp_ratio": 0.05,
+                "projectile_range": 1.5
+              }
+            },
+            {
+              "key": "Boom",
+              "sp_cost": 0,
+              "cooldown": 450,
+              "initial_cooldown": 450,
+              "priority": 2,
+              "parameters": {
+                "value": -10
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "Killed",
+              "parameters": {
+                "atk": 0.3,
+                "branch_id": "killed_branch_1",
+                "duration": 3
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "lorenz_fluttering_deviant",
+      "id": "enemy_2147_shophm",
+      "name": "Lorenz, Fluttering Deviant",
+      "index": "TL",
+      "rank": "Boss",
+      "sort": 1572,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2147_shophm.webp",
+      "flavour_text": "Toni Lorenz, lead researcher of the Originium Formula Transformer Project, and daughter of the previous project lead, Robert Lorenz. Hatred, regret, and love have been transformed into scattered data before reassembling like quicksand. She has seen too much in her time. The only path to the only end lies before her. She shall be the one to press the button that ends it all.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Ranged",
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Moves towards <Originium Formula Transformer>; on arrival, destroys <Originium Formula Transformer>, reduces Life Points by 30, and causes all units to take continuous True damage",
+          "format": "normal"
+        },
+        {
+          "text": "[Quadrant Lock] Disables nearby tiles, rendering them permanently undeployable",
+          "format": "normal"
+        },
+        {
+          "text": "When defeated, <Originium Formula Transformer> loses Invulnerability and activates",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 550,
+            "def": 700,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 4,
+            "attack_speed": 100,
+            "move_speed": 0.4,
+            "range": 1.8,
+            "weight": 3,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B",
+            "def": "B",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "C",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "IceShield",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 30,
+              "priority": 0,
+              "parameters": {
+                "max_cnt": 3
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "exit",
+              "parameters": {
+                "interval": 0.5,
+                "projectile_range": 99,
+                "value": -30,
+                "value_damage": 200
+              }
+            },
+            {
+              "key": "reborn",
+              "parameters": {
+                "duration": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "originium_formula_transformer",
+      "id": "enemy_2148_shorbb",
+      "name": "Originium Formula Transformer",
+      "index": "OFT",
+      "rank": "Boss",
+      "sort": 1573,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2148_shorbb.webp",
+      "flavour_text": "The fruit of the research of two generations of Lorenzes, transforming Originium energy into a third phase, causing immeasurable information contamination and alteration. No one knows what will happen when Originium energy on such a scale is fully unleashed. No one wants to know.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "Starts Invulnerable; loses Invulnerability and activates when <Lorenz, Fluttering Deviant> is defeated, summoning several <Originium Formula Modules>",
+          "format": "normal"
+        },
+        {
+          "text": "Takes reduced Physical and Arts damage; damage is reduced more when coming from the left or right",
+          "format": "normal"
+        },
+        {
+          "text": "[Unchained Fission] Deals Arts damage to all allied units; reduced cooldown when HP is below 50%",
+          "format": "normal"
+        },
+        {
+          "text": "Summons Originium Particles; number summoned increases when HP is below 50%",
+          "format": "normal"
+        },
+        {
+          "text": "Becomes Invulnerable again when all <Originium Formula Modules> are gone, and <Lorenz, Fluttering Deviant> returns to battle",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 750000,
+            "atk": 1500,
+            "def": 1500,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 1,
+            "range": null,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "SS",
+            "atk": "A+",
+            "def": "A+",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "A"
+          },
+          "skills": [
+            {
+              "key": "Summon",
+              "sp_cost": 0,
+              "cooldown": 30,
+              "initial_cooldown": 10,
+              "priority": 0,
+              "parameters": {
+                "branch_id": "boss_summon"
+              }
+            },
+            {
+              "key": "Revive",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 1,
+              "parameters": {
+                "branch_id": "boss_trap",
+                "duration": 5
+              }
+            },
+            {
+              "key": "Aoe",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 15,
+              "priority": 0,
+              "parameters": {
+                "atk_scale": 1,
+                "cooldown": 8,
+                "cooldown_advance": 4
+              }
+            },
+            {
+              "key": "Branch",
+              "sp_cost": 0,
+              "cooldown": 5,
+              "initial_cooldown": 1,
+              "priority": 1,
+              "parameters": {
+                "branch_id": "boss_summon_2",
+                "branch_id_advance": "boss_summon_2_advance"
+              }
+            },
+            {
+              "key": "Suiside",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            },
+            {
+              "key": "Return",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "Angry",
+              "parameters": {
+                "hp_ratio": 0.5
+              }
+            },
+            {
+              "key": "Aura",
+              "parameters": {
+                "interval": 1,
+                "value_damage": 0
+              }
+            },
+            {
+              "key": "AuraSpeed",
+              "parameters": {
+                "move_speed": 1
+              }
+            },
+            {
+              "key": "DamageScale",
+              "parameters": {
+                "atk": 0,
+                "cooldown": 0,
+                "damage_scale": 0.3,
+                "damage_scale_in_range": 0.7
+              }
+            },
+            {
+              "key": "Passive",
+              "parameters": {
+                "mark": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Fear",
+            "Paralysis",
+            "Lure"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "bol_var_tumors_core",
+      "id": "enemy_2150_shchmr",
+      "name": "Bolívar, Tumor's Core",
+      "index": "CBV",
+      "rank": "Boss",
+      "sort": 1574,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2150_shchmr.webp",
+      "flavour_text": "We must live with the worst parts of ourselves our entire lives. We attempt to overcome them, or be devoured by them.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee and Ranged",
+      "damage_type": [
+        "Physical",
+        "Arts"
+      ],
+      "abilities": [
+        {
+          "text": "First Form",
+          "format": "title"
+        },
+        {
+          "text": "Attacks reduce the target's DEF",
+          "format": "normal"
+        },
+        {
+          "text": "[Maw of Calamity] Triggered when HP reaches 0: Temporarily exits, immediately destroys all 'Perilous Decay' and 'Disintegrating', and locks Deployment Waiting Zone units for an extended period;\nSelects the Operator with highest HP and continuous deals high True damage in an area around them, and a smaller amount of Arts damage to all other targets;\nWhen the selected target exits, [Maw of Calamity] duration is increased; transforms when skill expires",
+          "format": "normal"
+        },
+        {
+          "text": "Second Form",
+          "format": "title"
+        },
+        {
+          "text": "[Inextinguished Land] Fires a fireball at a target, dealing Arts damage and leaving behind fire around the target that deals continuous Arts damage; prioritizes targets that are not in a fire",
+          "format": "normal"
+        },
+        {
+          "text": "Triggers [Maw of Calamity] again when HP drops to 0; when skill expires, returns to battle and transforms",
+          "format": "normal"
+        },
+        {
+          "text": "Third Form",
+          "format": "title"
+        },
+        {
+          "text": "Periodically takes off; does not perform normal attacks when flying but will frequently cast [Inextinguished Land]",
+          "format": "normal"
+        },
+        {
+          "text": "After a long period has passed, triggers [Maw of Calamity] again",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 300000,
+            "atk": 1600,
+            "def": 4000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 2.5,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 0.85,
+            "weight": 10,
+            "taunt": 0,
+            "life_cost": 30
+          },
+          "stat_ranks": {
+            "hp": "S+",
+            "atk": "A+",
+            "def": "S+",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "B+",
+            "move_speed": "C"
+          },
+          "skills": [
+            {
+              "key": "Fire",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_magic": 0.15,
+                "atk_scale_pure": 0.4,
+                "duration": 20,
+                "duration_extend": 10,
+                "first_trigger_interval": 2,
+                "interval": 0.5
+              }
+            },
+            {
+              "key": "Fireball",
+              "sp_cost": 0,
+              "cooldown": 12,
+              "initial_cooldown": 6,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_dot": 0.15,
+                "atk_scale_main": 1.2,
+                "interval": 1,
+                "projectile_delay_time": 25,
+                "range_radius": 20
+              }
+            },
+            {
+              "key": "RebornLike",
+              "sp_cost": 0,
+              "cooldown": 60,
+              "initial_cooldown": 60,
+              "priority": 0,
+              "parameters": {
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90
+              }
+            },
+            {
+              "key": "Fly",
+              "sp_cost": 0,
+              "cooldown": 15,
+              "initial_cooldown": 5,
+              "priority": 0,
+              "parameters": {
+                "duration": 15
+              }
+            },
+            {
+              "key": "Fireball_Fly",
+              "sp_cost": 0,
+              "cooldown": 4,
+              "initial_cooldown": 1,
+              "priority": 0,
+              "parameters": {
+                "atk_scale_dot": 0.15,
+                "atk_scale_main": 1.2,
+                "interval": 1,
+                "projectile_delay_time": 25,
+                "range_radius": 20
+              }
+            },
+            {
+              "key": "Return",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {}
+            }
+          ],
+          "talents": [
+            {
+              "key": "DefReduce",
+              "parameters": {
+                "def": -100
+              }
+            },
+            {
+              "key": "reborn_1",
+              "parameters": {
+                "atk": 0.2,
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90,
+                "max_hp": 0.5
+              }
+            },
+            {
+              "key": "reborn_2",
+              "parameters": {
+                "atk": 0.3,
+                "cnt": 2,
+                "duration": 3.6,
+                "duration_card": 90,
+                "max_hp": 1
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "nameless_wilds",
+      "id": "enemy_2151_shwolf",
+      "name": "Nameless Wilds",
+      "index": "UNP",
+      "rank": "Boss",
+      "sort": 1575,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2151_shwolf.webp",
+      "flavour_text": "Their foe has yet to be tamed. They have yet to share the name Bolívar.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": "Melee",
+      "damage_type": [
+        "Physical"
+      ],
+      "abilities": [
+        {
+          "text": "Attacks reduce the target's DEF",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 100000,
+            "atk": 800,
+            "def": 600,
+            "res": 40,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1.6,
+            "attack_speed": 100,
+            "move_speed": 0.6,
+            "range": 0.85,
+            "weight": 6,
+            "taunt": 0,
+            "life_cost": 5
+          },
+          "stat_ranks": {
+            "hp": "S",
+            "atk": "B+",
+            "def": "B",
+            "res": "B+",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A",
+            "move_speed": "C"
+          },
+          "skills": [],
+          "talents": [
+            {
+              "key": "DefReduce",
+              "parameters": {
+                "def": -50
+              }
+            }
+          ],
+          "immunities": [
+            "Stun",
+            "Silence",
+            "Sleep",
+            "Frozen",
+            "Levitate",
+            "Disarm"
+          ],
+          "sp": null
+        }
+      ]
+    },
+    {
+      "slug": "cannot_enemy_2153_shcan",
+      "id": "enemy_2153_shcan",
+      "name": "Cannot",
+      "index": "KNT",
+      "rank": "Boss",
+      "sort": 1576,
+      "hidden": false,
+      "icon": "/enemies-icons/enemy_2153_shcan.webp",
+      "flavour_text": "A mysterious trader who roams the barrenlands, selling anything that exists in civilization.",
+      "race": null,
+      "movement": "Ground",
+      "attack_position": null,
+      "damage_type": [
+        "No Damage"
+      ],
+      "abilities": [
+        {
+          "text": "Cannot be blocked, and when attacked, Movement Speed greatly increases for a period of time",
+          "format": "normal"
+        },
+        {
+          "text": "Causes nearby <Cannot's Safe> to disappear, and reduces own Physical and Arts damage taken (stacks up to 5)",
+          "format": "normal"
+        },
+        {
+          "text": "When defeated, some shop slots have their prices set to 0 based on the number and level of safes recovered",
+          "format": "normal"
+        },
+        {
+          "text": "Steals 99 Originium Ingots upon entering the Objective Point",
+          "format": "normal"
+        },
+        {
+          "text": "At the end of battle, any items in the shop that do not have a price of 0 will disappear",
+          "format": "normal"
+        }
+      ],
+      "levels": [
+        {
+          "level": 0,
+          "stats": {
+            "hp": 80000,
+            "atk": 500,
+            "def": 1000,
+            "res": 50,
+            "elemental_res": 0,
+            "elemental_damage_res": 0,
+            "attack_interval": 1,
+            "attack_speed": 100,
+            "move_speed": 0.3,
+            "range": 0.5,
+            "weight": 5,
+            "taunt": 0,
+            "life_cost": 0
+          },
+          "stat_ranks": {
+            "hp": "A+",
+            "atk": "B",
+            "def": "A",
+            "res": "A",
+            "elemental_res": "E",
+            "elemental_damage_res": "E",
+            "attack_speed": "A+",
+            "move_speed": "D"
+          },
+          "skills": [
+            {
+              "key": "Skill",
+              "sp_cost": 0,
+              "cooldown": 1,
+              "initial_cooldown": 0,
+              "priority": 0,
+              "parameters": {
+                "cnt_max": 5,
+                "damage_scale": 0.1
+              }
+            }
+          ],
+          "talents": [
+            {
+              "key": "SpeedUp",
+              "parameters": {
+                "duration": 8,
+                "move_speed": 0.9
+              }
+            }
+          ],
+          "immunities": [
+            "Silence"
+          ],
+          "sp": null
+        }
+      ]
+    }
+  ]
+}
