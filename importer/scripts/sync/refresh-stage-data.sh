@@ -232,6 +232,9 @@ stage ra-releases -- node scripts/sync/sync-ra-releases.mjs
 # Regional schedules can still update JP/KR when a raw Global preparation fails.
 stage event-farming --output .cache/prepared-inputs/global-timing/event-farming.json -- node scripts/sync/sync-event-farming.mjs
 stage regional-schedules --output .cache/prepared-inputs/global-timing/ready.json -- node scripts/sync/sync-regional-schedules.mjs
+# Read the website and confirmed calendars first. A failed social lookup is isolated:
+# event-rewards still reads the last accepted groups, subject to current website coverage.
+stage global-social-news --needs official-news -- node scripts/sync/sync-global-social-news.mjs
 stage global-timing --needs content-windows,event-farming,regional-schedules -- node scripts/sync/project-global-timing.mjs
 # The current Stronghold roster uses whichever window the import could publish.
 stage stronghold-enemies --needs enemy-index -- node scripts/build/build-stronghold-enemies.mjs

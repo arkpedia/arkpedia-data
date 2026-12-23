@@ -749,3 +749,44 @@ the missing modeling. New themes group operations under Unassigned until their f
 rules are reviewed. Keep manual ending advice keyed by ending ID. New endings carry
 their official names without invented route steps. Review structural translations,
 floor placements, grade effects and route advice when new mechanics arrive.
+
+## Global announcements from X
+
+The existing client-version dispatcher also checks [@ArknightsEN](https://x.com/ArknightsEN).
+It runs on the same timer as official website discovery. A launch candidate can start a
+normal full import, subject to the same busy, hourly and retry rules. Nightly imports
+also run the `global-social-news` stage after website news and regional schedules.
+No X token or new workflow is needed.
+
+- The public Teapawt timeline supplies IDs only. Up to 20 posts from the last seven
+  days are checked through FxTwitter. The account ID, handle, canonical URL, status ID
+  and creation second must agree. These two third-party services can lag or fail.
+  Only valid photo metadata on `pbs.twimg.com` is used. Replies and reposts are excluded.
+- `data/global-social-news.json` keeps the last 256 seen IDs and structured source
+  facts. Seen IDs avoid repeated lookups and dispatches. Partial lookup failures leave
+  the failed IDs eligible for another try. An unavailable feed retains accepted data
+  while website reconciliation continues. An incomplete website refresh defers new
+  social imports.
+- The parser accepts an explicit named launch and one Global UTC−7 opening time.
+  The publication year resolves a missing year, including December into January.
+  Timed events require one matching catalogue entry with that confirmed start.
+  They receive News links and any illustrations, with no schedule changes. The
+  importer never infers closing times, banners, packs, unlocks or rewards from X.
+- A new Integrated Strategies theme must match one planner title with existing art.
+  The topic ID resolves its CN launch from the pinned CN table. The post supplies
+  Global timing. The mode overview groups photos by post, with the trailer as the
+  primary announcement when available. The News tab gets one link. A fingerprint
+  protects subsequent editorial edits, and existing editorial guides remain intact.
+- A matching Global website headline or numbered launch heading takes priority.
+  Incidental links, shop notices and prose mentions do not count. A later notice
+  replaces the generated primary link, preserves guide art and supersedes an
+  importer-owned time only when its own section gives an unambiguous opening.
+- Unresolved candidates go to the existing quarantine report with a direct X link.
+  Missing calendar and planner matches retry from the parsed facts for seven days
+  without redispatch. Conflicts and unsupported wording require review. The hold
+  expires after 14 days.
+
+From `importer/`, run `node --test scripts/tests/test-global-social*.mjs` for offline
+fixtures. To refresh a disposable checkout with current website and schedule inputs,
+run `node scripts/sync/sync-global-social-news.mjs`, then
+`node scripts/build/build-event-rewards.mjs` with the usual pinned EN/CN tables.
