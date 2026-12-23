@@ -11,6 +11,9 @@ import { applyAnnouncedENWindows, applyReviewedEventNotices } from './global-eve
 import { cnTableUrl, cnTables, pinnedRef } from '../content/pin-upstream.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 import { buildEventFarming } from './sync-event-farming.mjs';
+import { cafeApi, cafeArticles, cafeSource } from './official-cafe.mjs';
+import { SOCIAL_FILE } from './global-social-news.mjs';
+import { regionalNewsSources } from './regional-social-news.mjs';
 import { newsLines, newsSections, parseDuration, parseNoticeWindow } from '../build/official-news.mjs';
 import { OFFICIAL_BULLETINS, readOfficialBulletins } from './sync-official-bulletins.mjs';
 import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, pictureReader } from './regional-announcements.mjs';
@@ -420,7 +423,7 @@ async function json(url, fetcher) {
   return response.json();
 }
 
-export async function regionalNotices(server, fetcher, now) {
+export async function regionalNotices(server, fetcher, now, headlines = [], report = console.warn) {
   if (server === 'en') return [];
   const recent = now - 60 * 86400000;
   if (server === 'jp') {
@@ -435,14 +438,25 @@ export async function regionalNotices(server, fetcher, now) {
     }
     return result;
   }
-  const body = await json('https://apis.naver.com/cafe-web/cafe-boardlist-api/v1/cafes/29703924/menus/3/articles?page=1&pageSize=30', fetcher);
-  if (!Array.isArray(body.result?.articleList)) throw new Error('Invalid KR notice list');
+  const read = async url => {
+    const response = await fetcher(url, { signal: AbortSignal.timeout(20_000), redirect: 'error',
+      headers: { 'user-agent': 'Arkpedia-refresh/1.0 (+https://arkpedia.net)', accept: 'application/json' } });
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response.json();
+  };
+  const articles = await cafeArticles({ read, now, report });
   const result = [];
-  for (const { item } of body.result.articleList) {
-    if (item?.menuId !== 3 || item.writeDateTimestamp < recent || !Number.isSafeInteger(item.articleId)) continue;
-    const post = (await json(`https://article.cafe.naver.com/gw/v4/cafes/29703924/articles/${item.articleId}`, fetcher)).result?.article;
-    if (post?.menu?.id !== 3 || typeof post.contentHtml !== 'string') throw new Error('Invalid KR notice');
-    result.push({ url: `https://cafe.naver.com/f-e/cafes/29703924/articles/${item.articleId}`, title: item.subject, publishTime: item.writeDateTimestamp, lines: newsLines(post.contentHtml) });
+  for (const [id, item] of articles) {
+    if (item.writeDateTimestamp < recent) continue;
+    const headline = { url: cafeSource(id), title: item.subject, publishTime: item.writeDateTimestamp };
+    headlines.push(headline);
+    // General announcements are also news, but only event notices supply windows.
+    if (item.menuId !== 3) continue;
+    try {
+      const post = (await read(cafeApi(id))).result?.article;
+      if (post?.menu?.id !== 3 || (post.id != null && post.id !== id) || typeof post.contentHtml !== 'string') throw new Error('Invalid KR notice');
+      result.push({ ...headline, lines: newsLines(post.contentHtml) });
+    } catch (error) { report(error, headline.url); }
   }
   return result;
 }
@@ -525,13 +539,19 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     };
     const base = bases[server];
     if (!base) throw new Error('Unsupported regional client');
-    const tables = Object.fromEntries(await Promise.all(TABLES.map(async table => {
+    const loadTable = async table => {
       const file = path.join(root, '.cache/regional-tables', pin, server, `${table}_table.json`);
-      if (fs.existsSync(file)) return [table, JSON.parse(fs.readFileSync(file, 'utf8'))];
+      if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
       const value = await json(`${base}/${table}_table.json`, fetcher);
       fs.mkdirSync(path.dirname(file), { recursive: true });fs.writeFileSync(file, JSON.stringify(value));
-      return [table, value];
-    })));
+      return value;
+    };
+    const tables = Object.fromEntries(await Promise.all(TABLES.map(async table => [table, await loadTable(table)])));
+    // Optional launch identities must never block a server's normal schedule.
+    if (server !== 'en' && events.some(event => /^rogue_\d+$/.test(event.modeId))) {
+      try { tables.roguelike_topic = await loadTable('roguelike_topic'); }
+      catch (error) { console.warn(`${server} theme names unavailable: ${error.message}`); }
+    }
     return { base, tables };
   };
   const english = (await load('en')).tables;
@@ -560,9 +580,14 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     try {
       const { base, tables } = server === 'en' ? { tables: english, base: `https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/${pin}/en/gamedata/excel` } : await load(server);
       let notices = [];
+      const headlines = [];
+      const report = (error, url) => {
+        console.warn(error.message);
+        stage.add({ key: `${server}:notices:${url}`, reason: 'A regional notice could not be read. Previous confirmations are retained.', action: 'kept-previous', sourceRef: url });
+      };
       try {
         const news = path.join(root, 'data/official-news/global');
-        notices = server === 'en' ? (fs.existsSync(news) ? fs.readdirSync(news).filter(file => /^\d+\.json$/.test(file)).map(file => JSON.parse(fs.readFileSync(path.join(news, file), 'utf8'))) : []) : await regionalNotices(server, fetcher, now);
+        notices = server === 'en' ? (fs.existsSync(news) ? fs.readdirSync(news).filter(file => /^\d+\.json$/.test(file)).map(file => JSON.parse(fs.readFileSync(path.join(news, file), 'utf8'))) : []) : await regionalNotices(server, fetcher, now, headlines, report);
       }
       catch (error) {
         console.warn(`${server} notices: ${error.message}`);
@@ -586,6 +611,12 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
           if (kind === 'events' && row.timingSource === `${base}/crisis_v2_table.json`) preserved.localName = old.localName;
           next[kind][id] = preserved;
         }
+      }
+      if (server !== 'en') {
+        const social = fs.existsSync(path.join(root, SOCIAL_FILE)) ? read(SOCIAL_FILE).regional?.[server] : null;
+        const news = regionalNewsSources(server, { events, topics: tables.roguelike_topic?.topics, windows: next.events, posts: social?.posts ?? [],
+          notices: server === 'kr' ? headlines : notices, previous: previous.servers?.[server]?.newsSource });
+        if (Object.keys(news).length) next.newsSource = news;
       }
       keepMirroredArt(next, previous.servers?.[server]);
       if (server !== 'en') for (const problem of missingWindows({ server, windows: next, events, banners, now })) stage.add(problem);

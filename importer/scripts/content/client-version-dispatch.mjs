@@ -42,8 +42,9 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { getJson, OFFICIAL_USER_AGENT, REGIONS, regionNetwork } from '../lib/official-endpoints.mjs';
 import { MIRROR_VERSION, mirrorResVersion } from '../sync/watch-client-versions.mjs';
-import { fetchGlobalSocialPosts } from '../sync/global-social-feed.mjs';
-import { isAnnouncement, SOCIAL_FILE } from '../sync/global-social-news.mjs';
+import { cafeArticles } from '../sync/official-cafe.mjs';
+import { socialFeeds, shouldDispatch } from '../sync/social-discovery.mjs';
+import { DAY, SOCIAL_FILE } from '../sync/global-social-news.mjs';
 import { lsRemote, MIRRORS } from './pin-upstream.mjs';
 
 const DATA = 'arkpedia/arkpedia-data';
@@ -89,7 +90,7 @@ export function dispatchPlan({ live, mirrors, published, busy, last, news = [], 
     const waiting = regions.filter(entry => entry.status === 'mirror-behind').map(entry => entry.region);
     return no(waiting.length ? `A new client version is live in ${waiting.join(', ')}, but the mirror does not carry it yet.` : 'No region has a client version newer than the published tables.');
   }
-  const names = [...ready.map(entry => entry.region), ...(news.length ? [`official EN news ${news.join(', ')}`] : [])].join(', ');
+  const names = [...ready.map(entry => entry.region), ...(news.length ? [`official news ${news.join(', ')}`] : [])].join(', ');
   if (busy) return no(`${names} ready, but an import is already queued or running: it would be replaced, or it reads the mirrors itself.`);
   const lastAt = Date.parse(last?.at ?? '');
   if (Number.isFinite(lastAt)) {
@@ -118,19 +119,34 @@ export async function unpublishedNews(fetcher, api, dataBranch, now) {
     && !cached.has(`${row.id}.json`)).map(row => row.id))].sort((a, b) => a - b);
 }
 
-export async function unpublishedSocial(fetcher, api, dataBranch, now) {
+export async function unpublishedSocial(fetcher, api, dataBranch, now, { regions, cafe = true } = {}) {
   // A new installation has no social cache until its first import. All other
   // failures defer discovery rather than treating previously read posts as new.
-  let seen = [];
+  let state = { seen: [] };
   try {
     const file = api(`repos/${DATA}/contents/source/${SOCIAL_FILE}?ref=${encodeURIComponent(dataBranch)}`);
-    seen = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')).seen;
+    state = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
   } catch (error) {
     if (!String(error.stderr ?? error.message).includes('HTTP 404')) throw error;
   }
-  if (!Array.isArray(seen)) throw new Error('Published social news baseline unavailable');
-  const posts = await fetchGlobalSocialPosts({ fetchImpl: fetcher, now: +now, skipIds: seen });
-  return posts.filter(isAnnouncement).map(post => 'x-' + post.id);
+  if (!Array.isArray(state.seen)) throw new Error('Published social news baseline unavailable');
+  const read = async url => {
+    const response = await fetcher(url, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { 'user-agent': OFFICIAL_USER_AGENT } });
+    if (!response.ok) throw new Error('Official KR board HTTP ' + response.status);
+    return response.json();
+  };
+  const [feeds, articles] = await Promise.all([
+    socialFeeds(state, { fetchImpl: fetcher, now, regions }),
+    cafe ? cafeArticles({ read, now: +now }) : new Map(),
+  ]);
+  const ids = [];
+  for (const [region, posts] of Object.entries(feeds)) {
+    for (const post of posts ?? []) if (shouldDispatch(region, post, state)) ids.push('x-' + post.id);
+  }
+  for (const [id, item] of articles) {
+    if (item.writeDateTimestamp >= +now - 7 * DAY && !state.cafe?.includes(id)) ids.push('cafe-' + id);
+  }
+  return ids;
 }
 
 export const ENDFIELD_STAGES = 'endfield-news,endfield-events';
@@ -231,7 +247,7 @@ export async function run({ dryRun = false, dataBranch = 'main', branch = 'main'
   try { news = await unpublishedNews(fetcher, api, dataBranch, now); }
   catch (error) { console.warn(`Official news discovery: ${error.message}; client checks still apply.`); }
   try { news.push(...await unpublishedSocial(fetcher, api, dataBranch, now)); }
-  catch (error) { console.warn(`Global social news: ${error.message}; the other checks still apply.`); }
+  catch (error) { console.warn(`Regional social news: ${error.message}; the other checks still apply.`); }
   let endfieldNews = [];
   try { endfieldNews = await unpublishedEndfieldNews(fetcher, api, dataBranch); }
   catch (error) { console.warn(`Endfield news discovery: ${error.message}; the other checks still apply.`); }

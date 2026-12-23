@@ -81,12 +81,30 @@ its changes put back and costs only its own records. `run-imports.sh` and
 
 From `importer/`, run `node scripts/sync/sync-community-web-events.mjs` to refresh
 `source/data/community-web-events.json`. The `community-web-events` stage scans
-official Global, JP and KR feeds and the Korean café event board. It checks the
-links in up to 30 recent posts and 30 pinned notices regardless of title, reading
-each post once. A link on one server suggests matching subdomains on the others.
+official Global, JP and KR feeds and the [Korean café](https://cafe.naver.com/arknightskor/).
+Club 29703924, menu 2 (announcements) and menu 3 (events) each supply up to
+30 recent posts and 30 pinned notices. The importer checks links regardless of
+title, filters other boards and reads each article once per discovery pass. A link on one server suggests matching subdomains on the others.
 Each site must supply its own canonical URL and event period.
 The importer reads approved scripts as text, including numbered lottery rules
-in `rogue_6.*.js`. Reward and shipping deadlines do not set the event window.
+in `rogue_6.*.js` and period-labelled `item_01` entries in `main.*.js`. Reward and
+shipping deadlines do not set the event window.
+
+The `social-discovery` stage also supplies verified regional X links. It retains
+campaign and notice references for 31 days, separately from the previously
+seen launch IDs, so a web event once held as an unsupported launch can be
+rediscovered. Only regional campaign home pages, fixed official news APIs
+and articles from the two official café menus are eligible. Direct website
+and café announcements win over X. If a site moves or its rules disagree
+internally, keep the last verified row for review. A dated website campaign
+rule takes precedence over a social reminder.
+
+For [Wishes in Pages](https://happy-birthday-2026-amiya.arknights.global/),
+the Global, [JP](https://happy-birthday-amiya-2026.arknights.jp/) and
+[KR](https://happy-birthday-2026-amiya.arknights.kr/) campaigns independently
+state the same window, from 2026-12-23 12:00 UTC until 2027-01-22 20:00 UTC
+exclusive. The KR post and [café reminder](https://cafe.naver.com/arknightskor/1251816)
+say 03:59 KST. The campaign rules give 04:59 KST, the last included minute.
 
 A local warning or GitHub Actions annotation flags zero candidates before active
 records are rechecked. Check the official announcements and the discovery filters
@@ -750,13 +768,21 @@ rules are reviewed. Keep manual ending advice keyed by ending ID. New endings ca
 their official names without invented route steps. Review structural translations,
 floor placements, grade effects and route advice when new mechanics arrive.
 
-## Global announcements from X
+## Regional announcements from X and Naver
 
-The existing client-version dispatcher also checks [@ArknightsEN](https://x.com/ArknightsEN).
-It runs on the same timer as official website discovery. A launch candidate can start a
-normal full import, subject to the same busy, hourly and retry rules. Nightly imports
-also run the `global-social-news` stage after website news and regional schedules.
-No X token or new workflow is needed.
+The existing client-version dispatcher also checks [@ArknightsEN](https://x.com/ArknightsEN),
+[@ArknightsStaff](https://x.com/ArknightsStaff), [@ArknightsKorea](https://x.com/ArknightsKorea)
+and official Naver café announcements and events. A new web campaign alone,
+a regional launch or an unseen café article from the last seven days can start
+the usual full import. The existing busy, hourly and retry rules apply. The
+import commit is marked `patch` so the application watcher can prepare and
+publish it with the serving compiler. No X token or new workflow is needed.
+
+The `social-discovery` stage runs before regional schedules. Website notices
+take priority over X links for matched regional launches. Regional matches
+can add a news source without creating new schedule windows. The Global
+launch stage still runs after regional schedules and official website news.
+An unavailable Global feed does not block JP/KR or campaign verification.
 
 - The public Teapawt timeline supplies IDs only. Up to 20 posts from the last seven
   days are checked through FxTwitter. The account ID, handle, canonical URL, status ID
@@ -765,8 +791,8 @@ No X token or new workflow is needed.
 - `data/global-social-news.json` keeps the last 256 seen IDs and structured source
   facts. Seen IDs avoid repeated lookups and dispatches. Partial lookup failures leave
   the failed IDs eligible for another try. An unavailable feed retains accepted data
-  while website reconciliation continues. An incomplete website refresh defers new
-  social imports.
+  while website reconciliation continues. An incomplete Global website refresh defers new
+  Global launch timing.
 - The parser accepts an explicit named launch and one Global UTC−7 opening time.
   The publication year resolves a missing year, including December into January.
   Timed events require one matching catalogue entry with that confirmed start.
