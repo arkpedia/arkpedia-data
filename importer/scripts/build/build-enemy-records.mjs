@@ -528,6 +528,7 @@ function main() {
   const published = new Set(added.length && fs.existsSync(indexFile) ? readJson(indexFile).files : []);
   const claimed = new Set([...iconOf.values()].filter(Boolean));
   for (const id of [...added].sort((a, b) => handbook[a].sortId - handbook[b].sortId || byCodePoint(a, b))) {
+    if (iconOf.get(id)) continue; // Refiled records already own their published icon.
     const name = plain(handbook[id].name);
     const index = text(handbook[id].enemyIndex);
     // A CN-only enemy's picture is named after its id: its name is Chinese until Global

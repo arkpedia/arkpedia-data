@@ -104,6 +104,26 @@ test('an IS theme only CN has files its CN-only enemies under the CN name, and G
     assert.equal(bundle.enemies[1].levels[0].stats.hp, 150000);
     assert.deepEqual(read('data/enemy_appearances.json')[0].enemies, [slugs.get('enemy_1001_alpha'), 'enemy_2145_cadejo']);
 
+    // A second CN-only theme can still field this boss when Global's
+    // initial release of the first one does not. Keep its existing icon.
+    const second = { ...theme('下一个主题', null), id: 'rogue_7', label: 'IS8' };
+    const first = theme('The Black Flow', '2027-06-01');
+    stage(first, slugs.get('enemy_1001_alpha')!);
+    write('data/stages-content.json', { rogue_6: first, rogue_7: second });
+    write('data/stages/s8.json', { slug: 's8', content: second, enemies: { by_rank: { Boss: [{ slug: 'enemy_2145_cadejo' }] } } });
+    write('public/stages-index.json', [{ slug: 's7' }, { slug: 's8' }]);
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(read('data/enemies/下一个主题.json').enemies, [bundle.enemies[1]]);
+    assert.deepEqual(read('data/enemy_appearances.json').find((r: { id: string }) => r.id === 'rogue_7').enemies, ['enemy_2145_cadejo']);
+
+    // Reset the CN fixture to exercise the launch without a second theme.
+    fs.rmSync(path.join(root, 'data/enemies/下一个主题.json'));
+    fs.rmSync(path.join(root, 'data/enemies/The Black Flow.json'));
+    write('data/enemies/沉沦者的黑流树海.json', bundle);
+    write('data/enemy_appearances.json', [{ ...bundle.content, enemy_count: 2, enemies: bundle.enemies.map((e: { slug: string }) => e.slug) }]);
+    write('public/stages-index.json', [{ slug: 's7' }]);
+
     // Global initially ships only the base theme. Its stages no longer field
     // the CN expansion boss, which remains in both CN tables.
     stage(theme('The Black Flow', '2027-06-01'), slugs.get('enemy_1001_alpha')!);
