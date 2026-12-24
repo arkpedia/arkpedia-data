@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/endfield-${name}.json`, import.meta.url), 'utf8'));
-const { versions } = read('patches');
+const { versions, videos } = read('patches');
 const calendar = read('events').versions;
 const { patches, operators, maps, bosses, stories } = read('tier-list');
 const { weapons } = read('reference');
@@ -52,4 +52,53 @@ test('1.7 includes the five-star debuts and excludes the RE-Factor reruns', () =
   assert.deepEqual(names(operators, row.operators), ['Kay', 'Mimino']);
   assert.deepEqual(names(weapons, row.weapons), ['Raid Comet', 'Star of Tomorrow', 'Sweet Deal']);
   assert.deepEqual(row.bosses.map(id => bosses.find(boss => boss.id === id).inGameName), ['Bolete Prince']);
+});
+
+test('reviewed guides and the announced 2.0 program have distinct videos', () => {
+  const byVersion = new Map(videos.map(video => [video.version, video]));
+  assert.equal(byVersion.size, videos.length);
+  for (const row of versions) assert.ok(byVersion.has(row.version), row.version);
+  assert.equal(new Set(videos.map(v => v.youtubeId)).size, videos.length);
+  for (const video of videos) {
+    assert.match(video.youtubeId, /^[A-Za-z0-9_-]{11}$/);
+    assert.ok(['livestream', 'preview', 'trailer'].includes(video.kind));
+    if (video.startsAt) assert.equal(new Date(video.startsAt).toISOString(), video.startsAt);
+  }
+  const anniversary = byVersion.get('2.0');
+  assert.equal(anniversary.kind, 'livestream');
+  assert.equal(anniversary.youtubeId, '-VuvS4nX5qs');
+  assert.ok(anniversary.startsAt);
+});
+
+test('operator stories resolve to reviewed narrative events and their own covers', () => {
+  const { operatorStories } = read('patches');
+  const events = new Map(calendar.flatMap(v => v.entries.map(e => [e.id, e])));
+  const byOperator = new Map(operatorStories.map(row => [row.operatorId, row]));
+  assert.equal(byOperator.size, operatorStories.length);
+  assert.equal(new Set(operatorStories.map(row => row.eventId)).size, operatorStories.length);
+  // English achievement names keyed by the suffix in achv_quest_<suffix>, through 1.7.
+  const reviewed = {
+    wolfgd: 'Lone Wolf', laevat: 'Let Fire Consume the Ashen Past',
+    yvonne: 'Love, Scream & The Prototype', aglina: 'Letter From a Messenger',
+    wulfa: 'The Red Knight', mifu: 'A Fistful of Reflections', camille: 'Danse Macabre',
+    liino: 'Like a Star Streaking Through the Boundaries', typhoea: 'A Winter Dream Fogged Deep in the Woods',
+    minghe: 'Back to the Rustics', sweetpie: 'I Dream of Honey Waffles',
+  };
+  const names = {};
+  for (const { operatorId, eventId, name, cover } of operatorStories) {
+    assert.ok(operators.some(op => op.id === operatorId), operatorId);
+    const suffix = operatorId.split('_').at(-1);
+    if (eventId.startsWith('1-0-')) {
+      assert.equal(cover, '/endfield/events/' + eventId.slice(4) + '.webp');
+      names[suffix] = name;
+    } else {
+      const event = events.get(eventId);
+      assert.equal(event?.kind, 'Narrative Event', eventId);
+      assert.ok(event.cover, eventId);
+      assert.equal(name, undefined);
+      assert.equal(cover, undefined);
+      names[suffix] = event.name;
+    }
+  }
+  for (const [suffix, expected] of Object.entries(reviewed)) assert.equal(names[suffix], expected);
 });
