@@ -21,6 +21,36 @@ What `source/data/` holds. Game records live only in this repository; the Arkped
 
 Keep publication explicit and preserve source provenance. Never add raw survey responses, account ids or per-person records here.
 
+## Ceobe's Fungimist archive
+
+`is-planner/is1-archive.json` is a historical Global catalogue. Keep it outside
+`themes.json` and the nightly planner import. The original event used
+`roguelike_table.json`. The later `rogue_1` topic is Phantom (IS2) and reuses IDs.
+
+[Global notice 431](https://www.arknights.global/news/431), section 07, supplies
+the title and inclusive server-time minutes. Adventures ended March 18, 2021.
+Honey Biscuit Castle stayed open through March 25 at 03:59 UTC−7.
+
+The March 26 en_US snapshot retains the English stage, ending and collectible
+text. The builder strips game styling, pairs 21 emergency conditions with their
+base operations and checks all 32 level filenames. The 190 relic records include
+8 starting squads and 182 numbered collectibles with effects, including penalties.
+Hidden unlock strings remain as printed. These are catalogue entries, without
+claims about drop pools or route steps. Ending items come from `unlockItemId`.
+
+Reproduce from the repository root with a temporary directory for inputs.
+
+```sh
+dir=$(mktemp -d)
+rev=1be695b5f0b768dc2db6702fa6d0c9d8438ed601
+repo=Kengxxiao/ArknightsGameData
+curl -fsSL "https://raw.githubusercontent.com/$repo/$rev/en_US/gamedata/excel/roguelike_table.json" -o "$dir/table.json"
+curl -fsSL "https://api.github.com/repos/$repo/contents/en_US/gamedata/levels/activities/act12d6?ref=$rev" -o "$dir/levels.json"
+node scripts/build-is1-archive.mjs "$dir/table.json" "$dir/levels.json" > "$dir/archive.json"
+diff -u source/data/is-planner/is1-archive.json "$dir/archive.json"
+node --test scripts/is1-archive.test.mjs
+```
+
 ## Endfield patch highlights
 
 Edit `source/data/endfield-patches.json` by hand for each release. Use the official English update notice linked in `endfield-events.json`. Match the new operator, weapon and area sections to catalogue IDs in `endfield-tier-list.json` and `endfield-reference.json`. Include lower rarities and reward weapons. Reruns and dates belong in the calendar. Keep story and feature summaries brief and original. A story's optional `imageId` points to a story illustration for the same version.
