@@ -51,6 +51,37 @@ diff -u source/data/is-planner/is1-archive.json "$dir/archive.json"
 node --test scripts/is1-archive.test.mjs
 ```
 
+### Historical planner books
+
+The app loads `theme-1.json`, `stages-1.json` and `runs-1.json` separately from
+the nightly themes. Use the `is1_` prefix for saved stage and run choices.
+The archive retains original game IDs. Never pass IS1 through the permanent
+topic importer. The theme uses the existing `/content-art/rogue_0.webp`.
+
+[PRTS stage and route tables](https://prts.wiki/w/刻俄柏的灰蕈迷境) support the
+floor assignments and authored ending advice. Global records supply English
+terms, difficulty rules and buff selectors. Relic 150's class conflicts with
+its English text, so the planner skips its effect. Unsupported effects remain
+descriptive. Select curse or bonus items manually. The planner does not draw
+random rewards or simulate progression.
+
+The stage builder reads the historical enemy database and 32 level files at
+the same revision, checking the combined digest in filename order. The current
+handbook supplies profile links, icons and ranks. Spawn counts follow the
+planner's conditional roster rules. One unused enemy reference has no spawn.
+Maps preserve the top row first. These isolated maps have no stage detail page
+or timed playback. Rebuild after the archive commands above.
+
+```sh
+mkdir -p "$dir/levels"
+jq -r '.[].download_url' "$dir/levels.json" | xargs -P 4 -n 1 curl -fsSL --output-dir "$dir/levels" -O
+curl -fsSL "https://raw.githubusercontent.com/$repo/$rev/en_US/gamedata/levels/enemydata/enemy_database.json" -o "$dir/levels/enemy_database.json"
+python3 scripts/build-is1-stages.py "$dir/table.json" "$dir/levels" > "$dir/stages-1.json"
+node scripts/build-is1-runs.mjs "$dir/table.json" > "$dir/runs-1.json"
+diff -q source/data/is-planner/stages-1.json "$dir/stages-1.json"
+diff -q source/data/is-planner/runs-1.json "$dir/runs-1.json"
+```
+
 ## Endfield patch highlights
 
 Edit `source/data/endfield-patches.json` by hand for each release. Use the official English update notice linked in `endfield-events.json`. Match the new operator, weapon and area sections to catalogue IDs in `endfield-tier-list.json` and `endfield-reference.json`. Include lower rarities and reward weapons. Reruns and dates belong in the calendar. Keep story and feature summaries brief and original. A story's optional `imageId` points to a story illustration for the same version.
