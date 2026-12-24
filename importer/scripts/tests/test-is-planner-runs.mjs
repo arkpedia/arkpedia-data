@@ -142,7 +142,7 @@ test('season effects keep their dependencies and unresolved rules', () => {
   assert.equal(run(6).artifacts.find(x => x.name === 'Golden Chalice').aspdPerFiveIngots, 7);
 });
 
-test('the planner theme list names exactly the seasons with stage and run records', async () => {
+test('the planner topic list and separate historical IS1 archive cover all stage and run records', async () => {
   const { readdirSync } = await import('node:fs');
   const { themes } = data('is-planner/themes.json');
   const files = new Set(data('assets/public-asset-index.json').files);
@@ -151,7 +151,13 @@ test('the planner theme list names exactly the seasons with stage and run record
   assert.equal(new Set(ids).size, ids.length, 'one entry per theme');
   const folder = new URL('../../../source/data/is-planner/', import.meta.url);
   const seasons = readdirSync(folder).map(name => /^stages-(\d+)\.json$/.exec(name)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
-  assert.deepEqual(ids, seasons, 'add a theme entry with each new stages file, and records with each new entry');
+  // Fungimist predates permanent topics and has a separate historical entry.
+  const archived = data('is-planner/theme-1.json');
+  assert.equal(archived.id, 1);
+  assert.equal(data('is-planner/stages-1.json').season, archived.id);
+  assert.equal(run(1).season, archived.id);
+  assert.ok(files.has(archived.art.slice(1)));
+  assert.deepEqual([archived.id, ...ids], seasons, 'add a theme entry with each new stages file, and records with each new entry');
   for (const theme of themes) {
     assert.equal(data(`is-planner/stages-${theme.id}.json`).season, theme.id);
     assert.equal(run(theme.id).season, theme.id);
