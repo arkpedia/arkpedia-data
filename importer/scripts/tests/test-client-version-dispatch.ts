@@ -176,9 +176,9 @@ test('the workflow starts a real import only from main, on its schedule or when 
   assert.equal(evaluate('dev', 'workflow_dispatch', false), true, 'off main, always a dry run');
 });
 
-test('a new Endfield post starts its two stages alone, never in place of a patch import or for the same post twice', async () => {
+test('a new Endfield post starts only its content stages, never in place of a patch import or for the same post twice', async () => {
   const versions = ALL('v1'), files = { 'endfield-news.json': { posts: [{ id: '0740' }] } };
-  const go = async ({ live = versions, runs = [] as any[], state = null as any, list = ['5290', '0740'], now = NOW, dryRun = false }) => {
+  const go = async ({ live = versions, runs = [] as any[], state = null as any, list = ['5290', '0740'], stream = false, now = NOW, dryRun = false }) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arkpedia-dispatch-')), file = path.join(dir, 'state.json');
     if (state) fs.writeFileSync(file, JSON.stringify(state));
     const started: string[][] = [], base = server({ live }), api = github({ published: publishedAt(versions), runs });
@@ -186,9 +186,14 @@ test('a new Endfield post starts its two stages alone, never in place of a patch
     console.log = console.warn = () => {};
     try {
       await run({ dryRun, state: file, now, head: async (repository: string) => HEADS[repository], start: (args: string[]) => started.push(args),
-        fetcher: async (url: string, init?: any) => url.includes('arknights_endfield_official')
+        fetcher: async (url: string, init?: any) => stream && url.endsWith('/api/home/broadcasts')
+          ? { ok: true, json: async () => ({ broadcasts: [{
+            id: 'youtube:abcdefghijk', url: 'https://www.youtube.com/watch?v=abcdefghijk', source: 'endfield-global',
+            game: 'endfield', region: 'global', title: 'Version 2.1 Preview', status: 'upcoming', startsAt: hoursAgo(-5),
+          }] }) } : url.includes('arknights_endfield_official')
           ? { ok: true, status: 200, json: async () => ({ code: 0, data: { list: list.map(cid => ({ cid })) } }) } : base(url, init),
-        api: (route: string) => route.includes('endfield-news.json')
+        api: (route: string) => stream && /endfield-(patches|tier-list)\.json/.test(route)
+          ? { content: Buffer.from('{"videos":[],"patches":[]}').toString('base64') } : route.includes('endfield-news.json')
           ? { content: Buffer.from(JSON.stringify(files['endfield-news.json'])).toString('base64') } : api(route) });
       return { started, saved: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null };
     } finally { Object.assign(console, { log, warn }); fs.rmSync(dir, { recursive: true, force: true }); }
@@ -198,6 +203,10 @@ test('a new Endfield post starts its two stages alone, never in place of a patch
   assert.deepEqual(first.started, [['workflow', 'run', 'import.yml', '--repo', 'arkpedia/arkpedia-data', '--ref', 'main', '-f', 'reason=patch', '-f', `stages=${ENDFIELD_STAGES}`]]);
   assert.deepEqual(first.saved, { ...patched, endfield: { at: NOW.toISOString(), news: ['5290'] } }, 'the patch dispatch is remembered as it was');
   assert.equal((await go({ list: ['0740'] })).started.length, 0);
+  const streamOnly = await go({ list: ['0740'], stream: true });
+  assert.equal(streamOnly.started[0].at(-1), 'stages=endfield-broadcasts');
+  assert.equal((await go({ list: ['0740'], stream: true, state: streamOnly.saved })).started.length, 0);
+  assert.equal((await go({ stream: true })).started[0].at(-1), 'stages=endfield-news,endfield-events,endfield-stories,endfield-broadcasts');
   assert.equal((await go({ dryRun: true })).started.length, 0);
   assert.equal((await go({ runs: [{ status: 'in_progress' }] })).started.length, 0);
   assert.equal((await go({ state: { endfield: { at: hoursAgo(3), news: ['5290'] } } })).started.length, 0);

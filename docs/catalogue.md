@@ -25,6 +25,24 @@ Keep publication explicit and preserve source provenance. Never add raw survey r
 
 Edit `source/data/endfield-patches.json` by hand for each release. Use the official English update notice linked in `endfield-events.json`. Match the new operator, weapon and area sections to catalogue IDs in `endfield-tier-list.json` and `endfield-reference.json`. Include lower rarities and reward weapons. Reruns and dates belong in the calendar. Keep story and feature summaries brief and original. A story's optional `imageId` points to a story illustration for the same version.
 
+Keep official [English preview programs](https://www.youtube.com/@ArknightsEndfieldEN/streams) in the separate `videos` list so an announced version can have a video before it has patch notes. Use the YouTube watch ID and set `kind` to `livestream` for broadcasts and their archives, `preview` for separately uploaded programs or `trailer` for trailers. For an upcoming program, record the announced airtime as `startsAt` in UTC. Keep the replay ID after the broadcast. The [November reveal](https://www.youtube.com/watch?v=FoPHvgCU_Pw) covered 1.7. The [2.0 preview](https://www.youtube.com/watch?v=-VuvS4nX5qs) airs December 29, 2026 at 19:30 UTC+8.
+
+### Operator stories
+
+In `endfield-patches.json`, `operatorStories` links an operator ID to a reviewed narrative event ID.
+Check every roster ID's final suffix against `achv_quest_<suffix>` in
+[AchievementTable](https://github.com/rmxlinux/EndfieldData/blob/54b0ea00fc2f4b005b2017b95047385deb9a9755/TableCfg/AchievementTable.json).
+Resolve the medal's `name.id` with [I18nTextTable_EN](https://github.com/rmxlinux/EndfieldData/blob/54b0ea00fc2f4b005b2017b95047385deb9a9755/TableCfg/I18nTextTable_EN.json)
+using exact 64-bit keys. The eleven matches through 1.7 have the same names as the
+[narrative events](https://endfield.wiki.gg/wiki/Event/Narrative) after removing medal quotation marks and ignoring capitalization.
+
+For 1.1 onward, use the calendar's Narrative Event name and cover. The launch version
+has no calendar rows, so its four entries carry the English medal title and the
+image repository's event artwork directly. Wulfgard's Lone Wolf uses a wide strip.
+Keep portrait records separate. The [story importer](importer.md#endfield-operator-stories) adds verified future stories and their artwork.
+
+### Launch coverage
+
 The launch record uses the [release preview](https://endfield.gryphline.com/en-us/news/4499), [launch time](https://endfield.gryphline.com/en-us/news/9574) and [start of 1.1 maintenance](https://endfield.gryphline.com/en-us/news/9570). Its operator, weapon and map lists are the 1.7 catalogue minus the confirmed 1.1–1.7 debuts. Both Endministrator forms have their own IDs. Keep these launch lists fixed when the catalogue grows.
 
 For bosses, check both the display and in-game names against the new enemies. Two notices abbreviate the enemy list. The fights with [Ruan Yi in 1.1](https://www.youtube.com/watch?v=fPWhZEoVjSA) and [Si in 1.6](https://www.youtube.com/watch?v=kx0HmPPLVk4) also have version-specific footage or music.

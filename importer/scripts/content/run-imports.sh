@@ -200,6 +200,8 @@ stage endfield-news -- npm run endfield-news:refresh
 # Arknights: Endfield's tier-list entities, from pinned EndfieldData tables and the Endfield wiki
 # (data/endfield-tier-list.json, scripts/sync/sync-endfield-tier-list.mjs).
 stage endfield-tier-list -- npm run endfield-tier-list:refresh
+# Numbered streams can precede the catalogue. A failed roster refresh does not block them.
+stage endfield-broadcasts -- npm run endfield-broadcasts:refresh
 # Its banners and events with their dates, from the official update notes the bulletin index lists
 # (data/endfield-events.json), named against the refreshed roster.
 stage endfield-events --needs endfield-news,endfield-tier-list -- npm run endfield-events:refresh
@@ -223,6 +225,8 @@ stage lyrics -- npm run lyrics:refresh
 # so their records point at the files and their quarantine entries clear today.
 # After the last importer that stages art, before anything that reads the records.
 stage staged-art -- bash scripts/sync/publish-catalogue-assets.sh --staged
+# Retry even on quiet nights when the artwork or character tables arrive after a notice.
+stage endfield-stories -- npm run endfield-stories:refresh
 # Rebuild stages, runs and the list together after staged-art has refreshed map paths.
 stage is-planner --needs upstream-en,upstream-cn,simulator-tables,is-nodes,enemy-records -- node scripts/sync/is-planner-runs.mjs .cache/upstream/en-gamedata/en/gamedata/excel/roguelike_topic_table.json .cache/upstream/cn-resource/gamedata/excel/roguelike_topic_table.json --with-stages
 # The palette game's five swatches for every Base and Elite 2 artwork, read from

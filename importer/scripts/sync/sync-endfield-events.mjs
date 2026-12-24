@@ -90,7 +90,7 @@ export function readWindow(text, version, server) {
 }
 
 const names = text => [...text.matchAll(/\[([^\]]+)\]/g)].map(match => match[1]);
-const slug = text => text.normalize('NFKD').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const slug = text => text.normalize('NFKD').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // The cover of a combined bulletin advertises the operator. Its weapon strip is the
 // image immediately below the matching Issue heading, not necessarily the last image.
@@ -328,7 +328,7 @@ export function buildCalendar({ posts, articles, operators, weapons, patches, st
             const strip = strips.get(notice.id)?.get(item.name);
             if (strip && strip.cover !== notice.cover) Object.assign(entry, strip);
             else warn(`::warning::Endfield ${version.version}: missing issue art for ${item.name} in notice ${notice.id}`);
-          } else if (notice.cover) entry.cover = notice.cover;
+          } else if (notice.cover && item.kind !== 'Narrative Event') entry.cover = notice.cover;
         }
         entries.push(entry);
         if (item.group === 'headhunting' && /\[Combat Drills\] will also/.test(text)) {
@@ -368,8 +368,18 @@ export async function syncEndfieldEvents({ root = process.cwd(), fetcher = fetch
   const file = path.join(root, FILE);
   const previous = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   // The official index keeps every version's notes; one that goes missing is a bad read.
-  for (const { version } of previous ? JSON.parse(previous).versions : []) {
-    if (!calendar.versions.some(entry => entry.version === version)) throw new Error(`Version ${version} is missing from the notices`);
+  for (const { version, entries } of previous ? JSON.parse(previous).versions : []) {
+    const updated = calendar.versions.find(entry => entry.version === version);
+    if (!updated) throw new Error(`Version ${version} is missing from the notices`);
+    // Rediscovery can lag the calendar. Retain the matching published event art across refreshes.
+    for (const event of updated.entries) {
+      if (event.kind !== 'Narrative Event' || eventCovers[event.id]) continue;
+      const old = entries.find(row => row.id === event.id && row.name === event.name && row.kind === event.kind);
+      if (old?.cover === '/endfield/events/' + slug(event.name) + '.webp') {
+        const { cover, coverWidth, coverHeight } = old;
+        Object.assign(event, { cover, coverWidth, coverHeight });
+      }
+    }
   }
   const text = JSON.stringify(calendar, null, 1) + '\n';
   if (!dryRun && text !== previous) {

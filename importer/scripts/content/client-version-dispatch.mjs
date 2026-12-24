@@ -26,7 +26,7 @@
  * watcher (arkpedia/arkpedia scripts/content/editorial-watch.mjs) compiles a marked import as soon
  * as it sees it, rather than at its nightly run. Moved here from the application with the import
  * (data split phase 4), so no token crosses between the repositories.
- * A new post on Arknights: Endfield's official English news starts a run of that game's two notice
+ * A new Endfield bulletin or changed version broadcast starts a run of the relevant Endfield
  * stages only (ENDFIELD_STAGES), when no full import is due: the site's Endfield news, banners and
  * event calendar come from them. It keeps its own last dispatch, so it never holds back a patch.
  * Its last dispatch (when, and for which versions) is the state file STATE, kept between runs
@@ -45,6 +45,7 @@ import { MIRROR_VERSION, mirrorResVersion } from '../sync/watch-client-versions.
 import { cafeArticles } from '../sync/official-cafe.mjs';
 import { socialFeeds, shouldDispatch } from '../sync/social-discovery.mjs';
 import { DAY, SOCIAL_FILE } from '../sync/global-social-news.mjs';
+import { broadcastChanges, CATALOGUE, fetchBroadcasts, FILE as VIDEO_FILE } from '../sync/sync-endfield-broadcasts.mjs';
 import { lsRemote, MIRRORS } from './pin-upstream.mjs';
 
 const DATA = 'arkpedia/arkpedia-data';
@@ -149,7 +150,7 @@ export async function unpublishedSocial(fetcher, api, dataBranch, now, { regions
   return ids;
 }
 
-export const ENDFIELD_STAGES = 'endfield-news,endfield-events';
+export const ENDFIELD_STAGES = 'endfield-news,endfield-events,endfield-stories';
 const ENDFIELD_FEED = 'https://web-news.gryphline.com/api/bulletin?lang=en-us&code=arknights_endfield_official&page=1&pageSize=20';
 
 /** The posts on the first page of Endfield's official news that the published index does not list. */
@@ -165,10 +166,21 @@ export async function unpublishedEndfieldNews(fetcher, api, dataBranch) {
   return data.list.map(post => String(post.cid)).filter(id => !published.has(id)).sort();
 }
 
-/** Whether new Endfield posts start their two stages: at most hourly, and once a day for the same posts. */
+async function unpublishedBroadcasts(fetcher, api, dataBranch) {
+  const rows = await fetchBroadcasts(fetcher);
+  if (!rows.some(row => row?.source === 'endfield-global')) return [];
+  const read = name => {
+    const file = api(`repos/${DATA}/contents/source/${name}?ref=${encodeURIComponent(dataBranch)}`);
+    return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+  };
+  return broadcastChanges(rows, read(VIDEO_FILE), read(CATALOGUE))
+    .map(video => `stream-${video.version}-${video.youtubeId}-${video.startsAt}`).sort();
+}
+
+/** Start Endfield stages at most hourly, and once a day for the same changes. */
 export function endfieldPlan({ news, busy, last, now }) {
-  if (!news.length) return { dispatch: false, reason: 'No new Endfield post.' };
-  const names = `Endfield news ${news.join(', ')}`;
+  if (!news.length) return { dispatch: false, reason: 'No new Endfield post or broadcast.' };
+  const names = `Endfield updates ${news.join(', ')}`;
   if (busy) return { dispatch: false, reason: `${names}: an import is already queued or running.` };
   const hours = (now.getTime() - Date.parse(last?.at ?? '')) / HOUR;
   if (hours < 1) return { dispatch: false, reason: `${names}: the last one was started ${hours.toFixed(1)} h ago.` };
@@ -251,6 +263,14 @@ export async function run({ dryRun = false, dataBranch = 'main', branch = 'main'
   let endfieldNews = [];
   try { endfieldNews = await unpublishedEndfieldNews(fetcher, api, dataBranch); }
   catch (error) { console.warn(`Endfield news discovery: ${error.message}; the other checks still apply.`); }
+  const stages = endfieldNews.length ? [ENDFIELD_STAGES] : [];
+  try {
+    const streams = await unpublishedBroadcasts(fetcher, api, dataBranch);
+    if (streams.length) {
+      endfieldNews.push(...streams);
+      stages.push('endfield-broadcasts');
+    }
+  } catch (error) { console.warn(`Endfield broadcasts: ${error.message}; the other checks still apply.`); }
   const busy = isBusy(runs), last = readState(state);
   const plan = dispatchPlan({ live, mirrors, published, busy, last, news, now });
   for (const entry of plan.regions) console.log(`${entry.region}: ${entry.status} (${entry.detail})`);
@@ -270,7 +290,7 @@ export async function run({ dryRun = false, dataBranch = 'main', branch = 'main'
   console.log(`Endfield: ${endfield.dispatch && dryRun ? 'would start. ' : ''}${endfield.reason}`);
   const result = { ...plan, reason: `${plan.reason} ${endfield.reason}`, endfield };
   if (!endfield.dispatch || dryRun) return result;
-  start(['workflow', 'run', 'import.yml', '--repo', DATA, '--ref', branch, '-f', 'reason=patch', '-f', `stages=${ENDFIELD_STAGES}`]);
+  start(['workflow', 'run', 'import.yml', '--repo', DATA, '--ref', branch, '-f', 'reason=patch', '-f', `stages=${stages.join(',')}`]);
   save({ ...last, endfield: { at: now.toISOString(), news: endfieldNews } });
   return { ...result, started: true };
 }

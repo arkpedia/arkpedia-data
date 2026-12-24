@@ -196,3 +196,18 @@ test('a failed article or a lost version keeps the last good file', async t => {
 test('notice text keeps its lines and characters', () => {
   assert.deepEqual(noticeLines('<p>A&nbsp;&amp; <b>B</b></p><p>It&#39;s 6★<br/>two</p>'), ["A & B", "It's 6★", 'two']);
 });
+
+test('a calendar refresh keeps previously verified narrative artwork on the exact event', async t => {
+  const input = fixture();
+  const lines = input.articles.get('2');
+  lines[lines.indexOf('1. [Event 1] Fun & Games Event')] = '1. [New Day] Narrative Event';
+  input.posts.push({ ...input.posts[0], id: '4', title: '[New Day] Narrative Event Details', cover: 'generic-thumbnail' });
+  const { root, fetcher, write } = localFeed(t, input);
+  const first = await syncEndfieldEvents({ root, fetcher });
+  const find = calendar => calendar.versions[0].entries.find(row => row.kind === 'Narrative Event');
+  assert.equal(find(first).notice, input.posts.at(-1).url);
+  assert.equal(find(first).cover, undefined);
+  Object.assign(find(first), { cover: '/endfield/events/new-day.webp', coverWidth: 1200, coverHeight: 675 });
+  write('endfield-events.json', first);
+  assert.deepEqual(find(await syncEndfieldEvents({ root, fetcher })), find(first));
+});

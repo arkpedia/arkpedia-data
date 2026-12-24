@@ -420,8 +420,23 @@ removal from the source file.
 
 A new post does not wait for the night. The ten-minute dispatcher
 (`importer/scripts/content/client-version-dispatch.mjs`) compares the first page of the
-feed with the published index and starts an import of `endfield-news` and
-`endfield-events` alone when a post is missing, at most once an hour.
+feed with the published index and starts an import of `endfield-news`,
+`endfield-events` and `endfield-stories` when a post is missing, at most once an hour.
+
+## Endfield version broadcasts
+
+The same dispatcher checks [official broadcasts](https://www.arkpedia.net/api/home/broadcasts)
+and requests the `endfield-broadcasts` stage for a new or rescheduled version program.
+It shares the Endfield hourly limit. Full imports also run this stage. From `importer/`,
+use `npm run endfield-broadcasts:refresh -- --dry-run` to inspect changes.
+
+Only Global Endfield YouTube broadcasts with an explicit version or full catalogue title
+qualify. A numbered stream can arrive before the catalogue. The stage writes only
+`videos` in `source/data/endfield-patches.json` and never creates a guide. A replay
+stays when the feed rotates. A reviewed replacement ID takes precedence and omitting
+`startsAt` freezes an archive entry. A matching scheduled ID can update its airtime.
+Conflicting matches are skipped. If other sources are degraded, valid Global rows still
+count. An unavailable feed leaves the archive intact.
 
 ## Endfield events
 
@@ -458,7 +473,7 @@ Calendar artwork follows the dated event, including each rerun.
   produces a warning and leaves the weapon art blank.
 - For entries without an individual cover, review the exact version and entry ID
   in `importer/config/endfield-event-covers.json`. Use the image's actual width and
-  height. The 1.7 story and gameplay artwork comes from the English
+  height. The 1.7 gameplay artwork comes from the English
   [version guide](https://endfield.gryphline.com/version_briefing/latest?source_from=official)
   announced in [notice 9569](https://endfield.gryphline.com/en-us/news/9569).
   The guide changes each release, so keep the versioned CDN paths in the mapping.
@@ -466,6 +481,24 @@ Calendar artwork follows the dated event, including each rerun.
   `endfield/gamemodes/` folders. A sign-in without its own banner can use its named
   permit. Combat Drills use the trial operator already identified in the record.
   Publish new local artwork before the corresponding data release.
+
+## Endfield operator stories
+
+After the calendar refresh and the last image pin update, `endfield-stories` joins
+each roster ID to its side mission achievement and English title as described in
+[the catalogue](catalogue.md#operator-stories). Only one matching narrative event and
+one matching operator qualify. A roster entry, banner date or portrait is insufficient.
+
+The image repository syncs the English narrative event uploads separately. The importer
+requires the event's slug in `asset-manifest.json` and its matching narrative upload title
+in `sources/endfield-assets.json`, both at the same pinned image commit. A successful
+match fills the event's art and dimensions and adds an operator link to `endfield-patches.json`.
+Calendar rebuilds preserve those event images. Existing mappings take precedence.
+
+The regular news dispatch and nightly import run this stage. The latter also picks up
+new roster entries, late artwork and full-size replacements for strips. Missing evidence
+leaves the new story pending. To inspect matches from `importer/`, run
+`npm run endfield-stories:refresh -- --dry-run` using the published pins.
 
 ## Endfield gear and operator builds
 
