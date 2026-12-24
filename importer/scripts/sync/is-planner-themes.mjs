@@ -14,14 +14,15 @@ export function selectThemes(en, cn, previous, files, now = Date.now() / 1000) {
     if (!topic?.name?.trim()) throw Error('Missing topic metadata for ' + key);
     const { cnOnly, ...kept } = old ?? {};
     const name = !useEn && old?.cnOnly ? old.name : topic.name.trim().replaceAll("'", '’');
-    const prefix = 'content-art/integrated-strategies/cg/pic_' + key + '_';
-    const image = [...files].filter(path => path.startsWith(prefix) && path.endsWith('.webp')).sort()[0];
-    const art = old?.art && files.has(old.art.slice(1)) ? old.art : image && '/' + image;
-    if (!art && !old) {
+    // Early themes have split entry layers. Use their complete launch banners.
+    // A gallery may contain endings even before the default entry art is published.
+    const art = id <= 4 ? `/content-art/${key}.webp`
+      : `/content-art/integrated-strategies/topics/${key}_update/entrykeyvisuals/rogue_kv_default/bg.webp`;
+    if (!files.has(art.slice(1))) {
+      if (old) throw Error('Lost published planner artwork for ' + key);
       console.warn('Waiting for published planner artwork for ' + key);
       continue;
     }
-    if (!art) throw Error('Lost published planner artwork for ' + key);
     const short = old && !(cnOnly && useEn) ? old.short : name.length <= 40 ? name : 'IS' + id;
     selected.push({ ...kept, id, name, short, art, focus: old?.focus ?? '50%', ...(!useEn && { cnOnly: true }) });
   }

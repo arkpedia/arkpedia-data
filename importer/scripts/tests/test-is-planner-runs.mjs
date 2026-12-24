@@ -145,6 +145,7 @@ test('season effects keep their dependencies and unresolved rules', () => {
 test('the planner theme list names exactly the seasons with stage and run records', async () => {
   const { readdirSync } = await import('node:fs');
   const { themes } = data('is-planner/themes.json');
+  const files = new Set(data('assets/public-asset-index.json').files);
   const ids = themes.map(theme => theme.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b), 'themes are in order');
   assert.equal(new Set(ids).size, ids.length, 'one entry per theme');
@@ -154,7 +155,10 @@ test('the planner theme list names exactly the seasons with stage and run record
   for (const theme of themes) {
     assert.equal(data(`is-planner/stages-${theme.id}.json`).season, theme.id);
     assert.equal(run(theme.id).season, theme.id);
-    assert.match(theme.art, /^\/content-art\/[\w./-]+\.webp$/);
+    const topic = 'rogue_' + (theme.id - 1);
+    assert.equal(theme.art, theme.id <= 4 ? `/content-art/${topic}.webp`
+      : `/content-art/integrated-strategies/topics/${topic}_update/entrykeyvisuals/rogue_kv_default/bg.webp`);
+    assert.ok(files.has(theme.art.slice(1)), theme.art);
     assert.match(theme.focus, /^\d{1,3}%$/);
     assert.ok(theme.name.trim() && theme.short.trim());
   }
@@ -204,19 +208,21 @@ test('IS7 floors, difficulties and endings follow the active client’s expansio
 test('the same IS topic promotes on Global opening day while a new CN topic stays separate', async () => {
   const { selectThemes } = await import('../sync/is-planner-themes.mjs');
   const { endingGuide } = await import('../sync/is-planner-endings.mjs');
-  const art = 'content-art/integrated-strategies/cg/pic_rogue_';
-  const images = new Set([art + '6_48.webp', art + '7_32.webp']);
-  const previous = [{ id: 7, art: '/' + art + '6_48.webp', name: 'Reviewed', short: 'Review', cnOnly: true, focus: '72%' }];
+  const art = n => `content-art/integrated-strategies/topics/rogue_${n}_update/entrykeyvisuals/rogue_kv_default/bg.webp`;
+  const ending = 'content-art/integrated-strategies/cg/pic_rogue_7_32.webp';
+  const images = new Set([art(6), art(7)]);
+  const previous = [{ id: 7, art: '/' + art(6), name: 'Reviewed', short: 'Review', cnOnly: true, focus: '72%' }];
   const en = { topics: { rogue_6: { name: 'Global', startTime: 100 } }, details: { rogue_6: {} } };
   const cn = { topics: { rogue_6: { name: '原文' }, rogue_7: { name: '新主题' } }, details: { rogue_6: {}, rogue_7: {} } };
   const before = selectThemes(en, cn, previous, images, 99);
   assert.deepEqual(before[0], previous[0]);
   const after = selectThemes(en, cn, before, images, 100);
   assert.deepEqual(after[0], { id: 7, name: 'Global', short: 'Global', focus: '72%', art: previous[0].art });
-  const lag = selectThemes(en, cn, previous, new Set([art + '6_48.webp']), 100);
+  const lag = selectThemes(en, cn, previous, new Set([art(6), ending]), 100);
   assert.deepEqual(lag, [after[0]], 'an unreleased new image must not delay a different promotion');
+  assert.throws(() => selectThemes(en, cn, after, new Set([art(6), ending]), 100), /Lost published planner artwork/);
   assert.equal(after[1].cnOnly, true);
-  assert.equal(after[1].art, '/' + art + '7_32.webp');
+  assert.equal(after[1].art, '/' + art(7));
   assert.throws(() => selectThemes({ topics: {}, details: {} }, cn, after, images, 101), /Missing published Global/);
   assert.deepEqual(endingGuide(8, { endings: { new: { id: 'new', name: 'New' } } })[0].steps, []);
 });
