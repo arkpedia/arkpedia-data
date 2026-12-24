@@ -70,6 +70,8 @@ const runs = read('runs-1');
 
 test('historical maps resolve every cell and preserve enemy stats and emergency rules', () => {
   assert.equal(theme.name, archive.title);
+  assert.equal(theme.noticeUrl, archive.noticeUrl);
+  assert.equal(theme.sourceUrl, archive.sourceUrl);
   assert.equal(theme.id, 1);
   assert.equal(book.season, 1);
   assert.deepEqual(book.difficulties.map(row => row.level), [-1, 0, 1]);
