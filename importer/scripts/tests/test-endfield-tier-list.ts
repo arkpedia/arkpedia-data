@@ -113,7 +113,9 @@ test('appends new operator, map, 1.8 patch, and character story while preserving
   ];
 
   const result = mergeEndfieldTierList({
-    data: CURRENT_DATA,
+    // Keep the simulated 1.7 -> 1.8 upgrade independent of later catalogue releases.
+    data: { ...CURRENT_DATA, dataVersion: '1.7',
+      patches: CURRENT_DATA.patches.filter((patch: { version: string }) => compareVersions(patch.version, '1.7') <= 0) },
     characterTable,
     levelDescTable,
     i18n,
