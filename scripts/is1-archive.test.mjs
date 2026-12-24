@@ -114,3 +114,15 @@ test('saved run choices use separate IDs, linked ending items and scoped effects
   assert.equal(relic(168).partial, true);
   assert.equal(runs.squads[3].partial, true);
 });
+
+test('historical icons and both ending scenes resolve by original game ID', () => {
+  const files = new Set(read('../assets/public-asset-index').files);
+  const root = '/content-art/integrated-strategies/is1/';
+  const rows = [...runs.artifacts, ...runs.squads];
+  for (const { id, icon } of rows) assert.equal(icon, root + id.slice('is1_'.length) + '.webp');
+  const scenes = runs.endings.map(row => row.art);
+  assert.deepEqual(scenes, ['common', 'common', '3'].map(key => root + 'ro_ending_' + key + '.webp'));
+  const paths = new Set([...rows.map(row => row.icon), ...scenes]);
+  assert.equal(paths.size, 192);
+  for (const path of paths) assert.ok(files.has(path.slice(1)), path);
+});

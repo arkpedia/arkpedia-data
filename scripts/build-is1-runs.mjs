@@ -22,10 +22,17 @@ function legacyEffect({ key, blackboard }) {
   return convertBuff({ key, blackboard: fields });
 }
 
+const files = new Set(JSON.parse(readFileSync(new URL('../source/data/assets/public-asset-index.json', import.meta.url))).files);
+function artwork(key) {
+  const path = 'content-art/integrated-strategies/is1/' + key + '.webp';
+  assert.ok(files.has(path), 'Missing Fungimist artwork ' + path);
+  return '/' + path;
+}
+
 function item({ id, name, usage }) {
   const rules = table.itemTable.relics[id].buffs;
   const effects = rules.map(legacyEffect).filter(Boolean);
-  const row = { id: 'is1_' + id, name, description: usage };
+  const row = { id: 'is1_' + id, name, description: usage, icon: artwork(table.itemTable.items[id].iconId) };
   if (id === 'relic_150') {
     row.description += ' The game data targets Specialists instead. This effect is excluded from calculations.';
     return row;
@@ -60,7 +67,7 @@ const routes = {
   ],
 };
 const endings = archive.endings.map(({ id, name }) => ({
-  id: 'is1_' + id, name, source,
+  id: 'is1_' + id, name, source, art: artwork(table.endings[id].backgroundId),
   steps: routes[id].map(([step]) => step),
   stepItems: routes[id].map(([how, number]) => number ? [{ id: 'is1_relic_' + number, how }] : []),
 }));

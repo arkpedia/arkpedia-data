@@ -56,7 +56,10 @@ node --test scripts/is1-archive.test.mjs
 The app loads `theme-1.json`, `stages-1.json` and `runs-1.json` separately from
 the nightly themes. Use the `is1_` prefix for saved stage and run choices.
 The archive retains original game IDs. Never pass IS1 through the permanent
-topic importer. The theme uses the existing `/content-art/rogue_0.webp`.
+topic importer. The original item `iconId` and ending `backgroundId` resolve in
+`content-art/integrated-strategies/is1/`. The first two endings share the
+same background. The image repository records the historical PRTS sources
+and checksums in `sources/is1-game-art.json`. The theme uses the existing `/content-art/rogue_0.webp`.
 
 [PRTS stage and route tables](https://prts.wiki/w/刻俄柏的灰蕈迷境) support the
 floor assignments and authored ending advice. Global records supply English
