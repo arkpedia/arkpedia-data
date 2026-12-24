@@ -151,7 +151,8 @@ const routes = {
 // Global supplies names, never the route logic. Resolve the references on every
 // import. Short descriptions cover missing records without inventing game labels.
 function globalIS7Routes(details) {
-  const item = (n, fallback) => details.items?.['rogue_6_relic_final_' + n]?.name || fallback;
+  const relic = n => details.items?.['rogue_6_relic_final_' + n];
+  const item = (n, fallback) => relic(n)?.name || fallback;
   const stage = (id, fallback) => details.stages?.['ro6_' + id]?.name || fallback;
   const scene = (id, fallback) => details.choiceScenes?.['scene_ro6_' + id + '_enter']?.title || fallback;
   const choice = (id, fallback) => {
@@ -165,7 +166,30 @@ function globalIS7Routes(details) {
   const avoid = details.endings.ro6_ending_4
     ? [beacon, item(8, 'the fourth ending’s relic')].join(' or ') : beacon;
   const zone = details.zones?.zone_6?.name || 'the extra floor';
-  return {
+  // Link only the RELIC rows that buildRuns includes in run.artifacts. The
+  // picker owns their labels, effects and icons. Route advice is per step.
+  const link = (n, how, kind) => {
+    const row = relic(n);
+    return row?.type === 'RELIC' ? { id: row.id, how, ...(kind && { kind }) } : null;
+  };
+  const scout = `At ${scene('scout', 'the tree encounter')} on Floors 2–4, choose ${choice('scout_3', 'the option to investigate the tree’s origin')} and send an operator.`;
+  const escort = `Protect the explorer for 4 minutes in ${stage('s_1', 'the escort battle')} after pressing the red button.`;
+  const excluded = [link(3, scout, 'avoid')];
+  if (details.endings.ro6_ending_4) excluded.push(link(8, escort, 'avoid'));
+  const stepItems = {
+    ro6_ending_1: [excluded, []],
+    ro6_ending_2: [[], [
+      link(1, `At ${scene('bomb1', 'the informant event')} on Floors 2–4, choose ${choice('bomb1_1', 'the first option')}.`),
+      link(2, `Buy it for 1 Ingot at a ${node('BATTLE_SHOP', 'shop')} on Floor 2 or 3.`),
+    ], [], excluded],
+    ro6_ending_3: [[], [link(3, scout)], [
+      link(4, `At ${scene('chimera2', 'the marked encounter')}, choose ${choice('chimera2_1', 'the option to give up your Ingots')} to spend all your Ingots.`, 'optional'),
+      link(6, `At ${scene('sacrifice2', 'the marked encounter')}, choose ${choice('sacrifice2_20', 'the option to restore civilization')} and give up 2 random Natives. Choose ${choice('sacrifice2_21', 'the option to await the results')}.`, 'optional'),
+      link(5, `Collect it at the marked node before the final floor. Hand it in at ${scene('end3', 'the ritual')} to reduce the boss’s damage.`, 'optional'),
+    ], []],
+    ro6_ending_4: [[], [link(7, `At ${node('FINAL', 'the exit node')} on Floor 1 or 2, pay 10 Ingots to help the explorer.`)], [link(8, escort)], []],
+  };
+  const steps = {
     ro6_ending_1: [
       `Reach the end of Floor 5 without picking up ${avoid}.`,
       `Clear ${stage('b_4', 'the default boss stage')} or its alternate version, ${stage('b_4_b', 'the alternate boss stage')}.`,
@@ -189,6 +213,9 @@ function globalIS7Routes(details) {
       `Clear Floor 5, then beat ${stage('b_7', 'the boss')} on ${details.zones?.zone_7?.name || 'the extra floor'}.`,
     ],
   };
+  return Object.fromEntries(Object.entries(steps).map(([id, text]) => [
+    id, { steps: text, stepItems: stepItems[id].map(items => items.filter(Boolean)) },
+  ]));
 }
 
 export function endingGuide(season, details, { files, cnOnly = false } = {}) {
@@ -205,9 +232,9 @@ export function endingGuide(season, details, { files, cnOnly = false } = {}) {
     if (!routes[id]) return { id, name, steps: [], source: '', ...art };
     // A theme only CN has is documented on prts.wiki first.
     const source = season === 7 ? 'https://prts.wiki/w/沉沦者的黑流树海#结局' : 'https://arknights.wiki.gg/wiki/IS' + season + '#Endings';
-    const steps = localized[id] ?? routes[id];
-    if (steps.length !== routes[id].length) throw Error('Mismatched checklist keys for ' + id);
-    return { id, name, steps, source, ...(localized[id] && { stepKeys: routes[id] }),
+    const steps = localized[id]?.steps ?? routes[id];
+    if (steps.length !== routes[id].length || (localized[id] && localized[id].stepItems.length !== steps.length)) throw Error('Mismatched checklist keys for ' + id);
+    return { id, name, steps, source, ...(localized[id] && { stepKeys: routes[id], stepItems: localized[id].stepItems }),
       ...art };
   }).sort((a, b) => a.id.localeCompare(b.id));
 }

@@ -208,9 +208,22 @@ test('IS7 floors, difficulties and endings follow the active client’s expansio
     for (const ending of runs.endings) {
       assert.ok(files.has(ending.art.slice(1)));
       assert.equal(ending.stepKeys.length, ending.steps.length);
+      assert.equal(ending.stepItems.length, ending.steps.length);
+      for (const item of ending.stepItems.flat()) {
+        assert.ok(item.how && runs.artifacts.some(row => row.id === item.id), item.id);
+        for (const field of ['name', 'icon', 'description']) assert.ok(!(field in item), field);
+      }
       assert.doesNotMatch(ending.steps.join(' '), /[【】\p{Script=Han}]/u);
     }
     const [first, second, third] = runs.endings;
+    assert.equal(first.stepItems[0][0].kind, 'avoid');
+    assert.deepEqual(second.stepItems[3], first.stepItems[0]);
+    assert.equal(third.stepItems[1][0].id, first.stepItems[0][0].id);
+    assert.equal(third.stepItems[1][0].kind, undefined);
+    assert.deepEqual(second.stepItems[1].map(item => item.id), ['rogue_6_relic_final_1', 'rogue_6_relic_final_2']);
+    assert.deepEqual(third.stepItems[2].map(item => item.kind), ['optional', 'optional', 'optional']);
+    const linked = new Set(runs.endings.flatMap(row => row.stepItems.flat().map(item => item.id)));
+    for (let n = 1; n <= (expanded ? 8 : 6); n++) assert.ok(linked.has('rogue_6_relic_final_' + n));
     assert.match(first.steps[0], /Pulsating Beacon/);
     assert.match(second.steps[1], /Terrain Model α.*I work for Maylander.*Terrain Model β/);
     assert.match(second.steps[2], /Peeking in the Box.*Prophecy.*Protect the evidence, seize those machines!/);
@@ -226,7 +239,7 @@ test('IS7 refresh resolves client labels while keeping original checklist keys a
   const { endingGuide } = await import('../sync/is-planner-endings.mjs');
   const details = {
     endings: { ro6_ending_1: { id: 'ro6_ending_1', name: 'First' } },
-    items: { rogue_6_relic_final_3: { name: 'Signal' }, rogue_6_relic_final_8: { name: 'Pact' } },
+    items: { rogue_6_relic_final_3: { name: 'Signal' }, rogue_6_relic_final_8: { name: 'Pact', id: 'rogue_6_relic_final_8', type: 'RELIC' } },
     stages: { ro6_b_4: { name: 'First battle' } },
   };
   const [original] = endingGuide(7, details, { cnOnly: true });
@@ -242,6 +255,9 @@ test('IS7 refresh resolves client labels while keeping original checklist keys a
   const [updated, fourth] = endingGuide(7, details);
   assert.deepEqual(updated.stepKeys, original.steps);
   assert.match(updated.steps[0], /Renamed or Pact/);
+  assert.deepEqual(base.stepItems[0], []);
+  assert.equal(updated.stepItems[0][0].kind, 'avoid');
+  assert.equal(fourth.stepItems[2][0].id, 'rogue_6_relic_final_8');
   assert.match(fourth.steps.at(-1), /New floor/);
   assert.doesNotMatch(fourth.steps.join(' '), /undefined|null/);
 });
