@@ -168,19 +168,21 @@ test('IS7 floors, difficulties and endings follow the active client’s expansio
   const theme = data('is-planner/themes.json').themes.find(row => row.id === 7);
   assert.ok(theme, 'IS7 remains available through Global promotion');
   const book = data('is-planner/stages-7.json');
-  assert.deepEqual(book.lateFloors, ['Source Confluence', 'What the Blind See']);
+  const [confluence, blind] = book.lateFloors;
+  assert.equal(confluence, theme.cnOnly ? 'Source Confluence' : 'Bestia Aristócrata');
+  assert.ok(blind && blind !== confluence);
   // lateFloors lists both known names even when the client only has the
   // original three endings. Check the independent node catalogue for boss 7.
   const expanded = Object.hasOwn(data('is-nodes.json'), 'isw-df_level_obt_roguelike_ro6_level_rogue6_b-7');
   if (theme.cnOnly) assert.ok(expanded, 'the CN fallback includes the fourth ending');
-  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', 'Source Confluence']) assert.ok(book.floors.includes(floor), floor);
-  assert.equal(book.floors.includes('What the Blind See'), expanded);
+  for (const floor of ['1', '2', '3', '4', '5', 'Encounter', 'Face-Off', 'Hunt', confluence]) assert.ok(book.floors.includes(floor), floor);
+  assert.equal(book.floors.includes(blind), expanded);
   assert.ok(!book.floors.includes('6'), 'IS7 has five regular floors');
   assert.deepEqual(book.difficulties.map(row => row.hpPerFloor), [0, 0, 0, 0, 0, 1, 2, 3, 5, 6, 7, 8, 10, 12, 16, 20, ...(expanded ? [25] : [])]);
   assert.deepEqual(book.difficulties.slice(0, 4).map(row => [row.hpScale, row.atkScale]), [[0.6, 0.7], [0.8, 0.8], [undefined, undefined], [0.9, 0.9]]);
   const bosses = Object.fromEntries(book.stages.filter(stage => stage.kind === 'Dreadful Foe').map(stage => [stage.id, stage.floors[0]]));
-  assert.equal(bosses.ro6_b_6, 'Source Confluence');
-  assert.equal(bosses.ro6_b_7, expanded ? 'What the Blind See' : undefined);
+  assert.equal(bosses.ro6_b_6, confluence);
+  assert.equal(bosses.ro6_b_7, expanded ? blind : undefined);
   const enemies = book.stages.flatMap(stage => stage.variants).flatMap(variant => variant.enemies);
   assert.ok(enemies.every(enemy => Number.isFinite(enemy.base.hp)), 'every IS7 enemy has stats');
   // Every layout has a stage record from the active client (stage-pipeline/lib/levelfiles.mjs, cnTopicLevels),
@@ -201,8 +203,57 @@ test('IS7 floors, difficulties and endings follow the active client’s expansio
   const runs = run(7);
   assert.deepEqual(runs.endings.map(row => row.id), ['ro6_ending_1', 'ro6_ending_2', 'ro6_ending_3', ...(expanded ? ['ro6_ending_4'] : [])]);
   assert.ok(runs.endings.every(row => row.source.startsWith('https://prts.wiki/')));
+  if (!theme.cnOnly) {
+    const files = new Set(data('assets/public-asset-index.json').files);
+    for (const ending of runs.endings) {
+      assert.ok(files.has(ending.art.slice(1)));
+      assert.equal(ending.stepKeys.length, ending.steps.length);
+      assert.doesNotMatch(ending.steps.join(' '), /[【】\p{Script=Han}]/u);
+    }
+    const [first, second, third] = runs.endings;
+    assert.match(first.steps[0], /Pulsating Beacon/);
+    assert.match(second.steps[1], /Terrain Model α.*I work for Maylander.*Terrain Model β/);
+    assert.match(second.steps[2], /Peeking in the Box.*Prophecy.*Protect the evidence, seize those machines!/);
+    assert.match(third.steps[1], /Scout.*Uncharted Tree.*Try looking into the tree's origin/);
+    assert.ok(third.steps.at(-1).includes(confluence));
+    if (expanded) assert.ok(runs.endings[3].steps.at(-1).includes(blind));
+  }
   assert.ok(runs.artifacts.every(row => row.icon), 'every IS7 relic has its picture');
   assert.equal(runs.mechanics.find(row => row.id === 'development').name, 'Game of Life');
+});
+
+test('IS7 refresh resolves client labels while keeping original checklist keys and gating expansion steps', async () => {
+  const { endingGuide } = await import('../sync/is-planner-endings.mjs');
+  const details = {
+    endings: { ro6_ending_1: { id: 'ro6_ending_1', name: 'First' } },
+    items: { rogue_6_relic_final_3: { name: 'Signal' }, rogue_6_relic_final_8: { name: 'Pact' } },
+    stages: { ro6_b_4: { name: 'First battle' } },
+  };
+  const [original] = endingGuide(7, details, { cnOnly: true });
+  assert.match(original.steps[0], /怦然信标/);
+  const [base] = endingGuide(7, details);
+  assert.deepEqual(base.stepKeys, original.steps);
+  assert.match(base.steps[0], /Signal/);
+  assert.doesNotMatch(base.steps[0], /Pact/);
+  assert.match(base.steps[1], /First battle/);
+  details.endings.ro6_ending_4 = { id: 'ro6_ending_4', name: 'Fourth' };
+  details.zones = { zone_7: { name: 'New floor' } };
+  details.items.rogue_6_relic_final_3.name = 'Renamed';
+  const [updated, fourth] = endingGuide(7, details);
+  assert.deepEqual(updated.stepKeys, original.steps);
+  assert.match(updated.steps[0], /Renamed or Pact/);
+  assert.match(fourth.steps.at(-1), /New floor/);
+  assert.doesNotMatch(fourth.steps.join(' '), /undefined|null/);
+});
+
+test('new endings use only published art and never inherit unrelated route advice', async () => {
+  const { endingGuide } = await import('../sync/is-planner-endings.mjs');
+  const details = { endings: { new: { id: 'new', name: 'New', bgId: 'pic_rogue_7_1' } } };
+  const path = 'content-art/integrated-strategies/cg/pic_rogue_7_1.webp';
+  assert.equal(endingGuide(8, details, { files: new Set() })[0].art, undefined);
+  const [ending] = endingGuide(8, details, { files: new Set([path]) });
+  assert.equal(ending.art, '/' + path);
+  assert.deepEqual(ending.steps, []);
 });
 
 test('the same IS topic promotes on Global opening day while a new CN topic stays separate', async () => {

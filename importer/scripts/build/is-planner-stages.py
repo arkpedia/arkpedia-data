@@ -95,7 +95,7 @@ def difficulties(season, topic):
     return result
 
 
-def placement(season, stage):
+def placement(season, stage, late_floors):
     """Normal stage IDs encode their zone. Boss and event indices are NOT floor numbers.
     Special pools follow the Floors and Nodes sections of the five English theme pages.
     """
@@ -105,7 +105,7 @@ def placement(season, stage):
         return 'Operation', ['Unassigned']
     _, group, index, *_ = stage['id'].split('_')
     if season == 7:
-        return placement_7(group, index, stage)
+        return placement_7(group, index, stage, late_floors)
     if group == 'n':
         # Zones 6 and 7 of IS5/6 are alternate sixth floors.
         floor = str(min(int(index), 6))
@@ -149,16 +149,16 @@ def placement(season, stage):
     raise ValueError(stage['id'])
 
 
-def placement_7(group, index, stage):
+def placement_7(group, index, stage, late_floors):
     """IS7 from prts.wiki 关卡一览/活动关卡 (沉沦者的黑流树海): five floors, two alternate sixth
     floors (O: 源流交汇处 with 畸症, i: 盲目者所见 with 熄日) and the Hunt (追猎) battles."""
-    terms = CN_TERMS[7]
+    confluence, blind = late_floors
     if group == 'n':
         number = int(index)
-        return 'Operation', [str(number) if number <= 5 else terms['confluence'] if number == 6 else terms['blind']]
+        return 'Operation', [str(number) if number <= 5 else confluence if number == 6 else blind]
     if group == 'b':
         boss = int(index)
-        floor = '3' if boss <= 3 else '5' if boss <= 5 else terms['confluence'] if boss == 6 else terms['blind']
+        floor = '3' if boss <= 3 else '5' if boss <= 5 else confluence if boss == 6 else blind
         return 'Dreadful Foe', [floor]
     if group == 'c':
         return 'Hunt', ['Hunt']
@@ -337,11 +337,16 @@ def compile_book(season, topic, levels, nodes, database, catalogue, source=None)
     # missing from the enemy handbook. Keep only the IDs in the compiled book.
     sarkaz = {}
     grouped = {}
+    late_floors = []
+    if season == 7:
+        zones = {} if cn_only else topic.get('zones', {})
+        late_floors = [zones.get(zone, {}).get('name') or CN_TERMS[7][term]
+                       for zone, term in [('zone_6', 'confluence'), ('zone_7', 'blind')]]
     tabs = [str(i) for i in range(1, 6 if season == 7 else 7)] + ['Encounter'] if season in STRENGTH else []
     for stage in topic['stages'].values():
         if stage['difficulty'] != 'NORMAL':
             continue
-        kind, floors = placement(season, stage)
+        kind, floors = placement(season, stage, late_floors)
         for key in floors:
             if key not in tabs:
                 tabs.append(key)
@@ -391,7 +396,7 @@ def compile_book(season, topic, levels, nodes, database, catalogue, source=None)
     book = dict(season=season, floors=tabs, difficulties=difficulties(season, topic), stages=list(grouped.values()))
     if season == 7:
         # Planner depth for floors without a number: the alternate sixth floors.
-        book['lateFloors'] = [CN_TERMS[7]['confluence'], CN_TERMS[7]['blind']]
+        book['lateFloors'] = late_floors
     if season == 5:
         book['enemyTagIds'] = {'sarkaz': sorted(eid for eid, tagged in sarkaz.items() if tagged)}
     return book

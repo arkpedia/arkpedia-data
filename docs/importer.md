@@ -801,6 +801,15 @@ rules are reviewed. Keep manual ending advice keyed by ending ID. New endings ca
 their official names without invented route steps. Review structural translations,
 floor placements, grade effects and route advice when new mechanics arrive.
 
+IS7 route text in `is-planner-endings.mjs` resolves relics, stages, choices,
+encounters, nodes and zones by their game IDs on each Global import. Keep the
+original CN walkthrough strings as `stepKeys` for existing saved checklists.
+Match each translated step to its original position. The fourth route and its
+relic requirements appear only when that ending is in the selected table.
+The stage book uses the same Global zone names for its alternate sixth floors.
+From IS7 onward, ending illustrations use the table’s `bgId` when published
+in the public asset index.
+
 ## Regional announcements from X and Naver
 
 The existing client-version dispatcher also checks [@ArknightsEN](https://x.com/ArknightsEN),

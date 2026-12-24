@@ -278,7 +278,7 @@ function mechanics(season, details, modules, development, item, races) {
   return controls;
 }
 
-export function buildRuns(table, season, files, races) {
+export function buildRuns(table, season, files, races, cnOnly = false) {
   const key = 'rogue_' + (season - 1);
   const details = table.details[key];
   const development = table.customizeData?.[key]?.commonDevelopment;
@@ -331,7 +331,7 @@ export function buildRuns(table, season, files, races) {
   return {
     season, squads, artifacts: items.filter(row => row.type === 'RELIC').map(item),
     mechanics: mechanics(season, details, table.modules?.[key], development, item, races),
-    endings: endingGuide(season, details),
+    endings: endingGuide(season, details, { files, cnOnly }),
   };
 }
 
@@ -349,8 +349,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const folder = new URL('is-planner/', source);
   fs.mkdirSync(folder, { recursive: true });
   console.log(fileURLToPath(folder), ref, createHash('sha256').update(raw).digest('hex'));
-  const write = (from, season) => {
-    const run = buildRuns(from, season, files, races);
+  const write = (from, season, cnOnly) => {
+    const run = buildRuns(from, season, files, races, cnOnly);
     if (!run.artifacts.length || !run.squads.length) throw Error('Incomplete IS run ' + season);
     console.log(season, run.artifacts.length, run.artifacts.filter(row => row.effects).length, run.endings.length);
     fs.writeFileSync(new URL('runs-' + season + '.json', folder), JSON.stringify(run) + '\n');
@@ -377,7 +377,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   for (const theme of themes) {
     const book = JSON.parse(fs.readFileSync(new URL('stages-' + theme.id + '.json', folder)));
     if (!book.stages?.length || !book.difficulties?.length || book.season !== theme.id) throw Error('Incomplete IS' + theme.id);
-    write(theme.cnOnly ? cn : table, theme.id);
+    write(theme.cnOnly ? cn : table, theme.id, theme.cnOnly);
   }
   if (JSON.stringify(archive.themes) !== JSON.stringify(themes)) {
     fs.writeFileSync(list, JSON.stringify({ ...archive, themes }, null, 2) + '\n');

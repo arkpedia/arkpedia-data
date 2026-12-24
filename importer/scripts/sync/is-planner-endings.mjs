@@ -122,8 +122,8 @@ const routes = {
     'Inspect the instrument at Wander into Wonderland. Clear Recorded Memory for Little Moji.',
     'At Laiqu Point choose Shuo’s form in Strategizing for Defining the World or follow the shadow for a variant of Stasis. Win the final battle.',
   ],
-  // IS7 from prts.wiki 沉沦者的黑流树海 (区域 and 结局, Dec 2026). CN-only: item, node and stage
-  // names stay in the game's Chinese until Global names them.
+  // Original CN walkthroughs from prts.wiki (Dec 2026). Keep these strings unchanged:
+  // existing checklists store the full original step text as their key.
   ro6_ending_1: [
     'Carry neither 【怦然信标】 nor 【祭日之契】 through 5F.',
     'Win 【永无安宁】 on 5F, or its Hunt version 【痛苦将息】.',
@@ -148,17 +148,66 @@ const routes = {
   ],
 };
 
-export function endingGuide(season, details) {
-  return Object.values(details.endings).map(({ id, name }) => {
+// Global supplies names, never the route logic. Resolve the references on every
+// import. Short descriptions cover missing records without inventing game labels.
+function globalIS7Routes(details) {
+  const item = (n, fallback) => details.items?.['rogue_6_relic_final_' + n]?.name || fallback;
+  const stage = (id, fallback) => details.stages?.['ro6_' + id]?.name || fallback;
+  const scene = (id, fallback) => details.choiceScenes?.['scene_ro6_' + id + '_enter']?.title || fallback;
+  const choice = (id, fallback) => {
+    const title = details.choices?.['choice_ro6_' + id]?.title;
+    return title ? '“' + title + '”' : fallback;
+  };
+  const node = (id, fallback) => details.nodeTypeData?.[id]?.name || fallback;
+  const prophecy = node('STORY', 'story');
+  const first = 'Complete ' + (details.endings.ro6_ending_1?.name || 'the first ending') + ' first.';
+  const beacon = item(3, 'the Scout route relic');
+  const avoid = details.endings.ro6_ending_4
+    ? [beacon, item(8, 'the fourth ending’s relic')].join(' or ') : beacon;
+  const zone = details.zones?.zone_6?.name || 'the extra floor';
+  return {
+    ro6_ending_1: [
+      `Reach the end of Floor 5 without picking up ${avoid}.`,
+      `Clear ${stage('b_4', 'the default boss stage')} or its alternate version, ${stage('b_4_b', 'the alternate boss stage')}.`,
+    ],
+    ro6_ending_2: [
+      first,
+      `Get ${item(1, 'the first model')} (+2 DP cost) by choosing ${choice('bomb1_1', 'the first option')} at ${scene('bomb1', 'the informant event')} on Floors 2–4, or buy ${item(2, 'the second model')} (+3 DP cost) for 1 Ingot on Floors 2–3. Having both marks the correct node on Floor 5.`,
+      `Find ${scene('end2', 'the machine encounter')} among the three ${prophecy} nodes on Floor 5. Prepare for the boss fight before you choose ${choice('end2_1', 'the option to seize the machines')} because you cannot leave afterward.`,
+      `Clear ${stage('b_5', 'the second boss stage')} without ${avoid}.`,
+    ],
+    ro6_ending_3: [
+      first,
+      `On Floors 2–4, visit a ${node('EXPEDITION', 'scouting')} node. At ${scene('scout', 'the tree encounter')}, choose ${choice('scout_3', 'the option to investigate the tree’s origin')} and send an operator. They return with 2 Hope and ${beacon} (allied HP −40%, enemy HP +20%).`,
+      `Optional • Collect ${item(4, 'the first weakening relic')}, ${item(6, 'the second weakening relic')} and ${item(5, 'the third weakening relic')} at the marked nodes before the last floor. Hand them in at the ${prophecy} node near the start of ${zone} to weaken the boss.`,
+      `Clear Floor 5, then beat ${stage('b_6', 'the boss')} on ${zone}.`,
+    ],
+    ro6_ending_4: [
+      'Finish a run after Expansion I.',
+      `On Floor 1 or 2 at ${node('FINAL', 'the exit node')}, choose ${choice('final1_8', 'the option to help the fallen explorer')} and pay 10 Ingots for ${item(7, 'the explorer’s relic')}.`,
+      `From Floor 3, use a crafted item to enter the separate area. Keep the explorer alive, then press the red button at its ${prophecy} node. Protect the explorer for 4 minutes in ${stage('s_1', 'the escort battle')} to get ${item(8, 'the fourth ending’s relic')}.`,
+      `Clear Floor 5, then beat ${stage('b_7', 'the boss')} on ${details.zones?.zone_7?.name || 'the extra floor'}.`,
+    ],
+  };
+}
+
+export function endingGuide(season, details, { files, cnOnly = false } = {}) {
+  const localized = season === 7 && !cnOnly ? globalIS7Routes(details) : {};
+  return Object.values(details.endings).map(({ id, name, bgId }) => {
     if (id === 'ro3_ending_c') return {
       id, name: name + ' · Deep Investigation',
       steps: ['Finish a Deep Investigation mission. This result is separate from the four normal routes.'],
       source: 'https://arknights.wiki.gg/wiki/Expeditioner%27s_Joklumarkar/Deep_Investigation',
     };
     // The table names the ending, but does not describe how to reach it.
-    if (!routes[id]) return { id, name, steps: [], source: '' };
+    const file = season >= 7 && bgId && 'content-art/integrated-strategies/cg/' + bgId + '.webp';
+    const art = file && files?.has(file) ? { art: '/' + file } : {};
+    if (!routes[id]) return { id, name, steps: [], source: '', ...art };
     // A theme only CN has is documented on prts.wiki first.
     const source = season === 7 ? 'https://prts.wiki/w/沉沦者的黑流树海#结局' : 'https://arknights.wiki.gg/wiki/IS' + season + '#Endings';
-    return { id, name, steps: routes[id], source };
+    const steps = localized[id] ?? routes[id];
+    if (steps.length !== routes[id].length) throw Error('Mismatched checklist keys for ' + id);
+    return { id, name, steps, source, ...(localized[id] && { stepKeys: routes[id] }),
+      ...art };
   }).sort((a, b) => a.id.localeCompare(b.id));
 }
