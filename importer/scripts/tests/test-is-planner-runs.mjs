@@ -156,9 +156,15 @@ test('the planner theme list names exactly the seasons with stage and run record
     assert.equal(data(`is-planner/stages-${theme.id}.json`).season, theme.id);
     assert.equal(run(theme.id).season, theme.id);
     const topic = 'rogue_' + (theme.id - 1);
-    assert.equal(theme.art, theme.id <= 4 ? `/content-art/${topic}.webp`
-      : `/content-art/integrated-strategies/topics/${topic}_update/entrykeyvisuals/rogue_kv_default/bg.webp`);
-    assert.ok(files.has(theme.art.slice(1)), theme.art);
+    const base = '/content-art/integrated-strategies/topics/' + topic;
+    const entry = base + '_update/entrykeyvisuals/rogue_kv_default/';
+    const expected = {
+      2: ['rg1_mode_bg1', 'rg1_mode_bg2'].map(name => base + '/modecommon/bg/' + name + '.webp'),
+      3: ['rg2_home_bg1', 'rg2_home_bg2', 'rg2_home_role'].map(name => entry + name + '.webp'),
+      4: [entry + 'rl3_home_kv_1_2.webp'],
+    }[theme.id] ?? [entry + 'bg.webp'];
+    assert.deepEqual([theme.art, theme.rightArt, theme.foreground].filter(Boolean), expected);
+    for (const path of expected) assert.ok(files.has(path.slice(1)), path);
     assert.match(theme.focus, /^\d{1,3}%$/);
     assert.ok(theme.name.trim() && theme.short.trim());
   }
