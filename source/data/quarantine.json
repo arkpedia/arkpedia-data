@@ -410,14 +410,6 @@
       "firstSeen": "2026-12-10"
     },
     {
-      "key": "client-versions:cn:mirror",
-      "stage": "client-versions",
-      "reason": "The cn client is on 26-12-23-16-37-55-81331393 (first seen 2026-12-23); yuanyan3060/ArknightsGameResource still carries 26-12-17-13-52-54-91223755, so this run's cn tables are the version before.",
-      "action": "kept-previous",
-      "overdueAfterDays": 2,
-      "firstSeen": "2026-12-23"
-    },
-    {
       "key": "shop-event:4913",
       "stage": "cn-outfit-shops",
       "reason": "No unambiguous CN schedule event for the advertised outfit sale",
@@ -724,6 +716,34 @@
       "reason": "Positional Football Championship (act1football) is a ACT_FOOTBALL activity, a type data/game-modes.json does not classify, so it is listed as an ordinary event. Say what it is there: excludedActivityTypes for a mode that closes for good, a seasonalChallenges entry, or storyActivityTypes for a story episode.",
       "action": "published-partial",
       "firstSeen": "2026-11-24"
+    },
+    {
+      "key": "official-tables:cn",
+      "stage": "official-tables",
+      "reason": "The cn tables could not be decoded from the official servers; the site reads Kengxxiao/ArknightsGameData as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-24"
+    },
+    {
+      "key": "official-tables:en",
+      "stage": "official-tables",
+      "reason": "The en tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-24"
+    },
+    {
+      "key": "official-tables:jp",
+      "stage": "official-tables",
+      "reason": "The jp tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-24"
+    },
+    {
+      "key": "official-tables:kr",
+      "stage": "official-tables",
+      "reason": "The kr tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-24"
     },
     {
       "key": "pack-art:02295a0aad7f5055933f",
@@ -1407,20 +1427,6 @@
       "reason": "/six-star-skins/Тоска - Elite 2.webp: an automatic palette, since it has no review in data/color-palette-reviews.json and no recipe in data/color-palette-features.json; review it (npm run palettes:review) or add its five feature choices",
       "action": "published-partial",
       "firstSeen": "2026-11-01"
-    },
-    {
-      "key": "stage:story-chapters",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-23"
-    },
-    {
-      "key": "stage:story-covers",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-23"
     },
     {
       "key": "stage:story-map",
