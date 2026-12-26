@@ -57,7 +57,7 @@
         "trigger": "rest-end",
         "cadence": "round",
         "targets": [
-          "other"
+          "add-on"
         ]
       }
     ],
@@ -67,7 +67,7 @@
         "trigger": "rest-end",
         "cadence": "round",
         "targets": [
-          "other"
+          "add-on"
         ]
       }
     ],
@@ -408,9 +408,18 @@
       "One-Time Stack Bonus"
     ],
     "in_game_role": "One-time",
-    "base_attribute": "<When obtained> +{showtag_value_1} stacks to [Kjerag] Alliance (upgrades each time it triggers, up to 8 stacks)",
+    "base_attribute": "<When obtained> +1 stack to [Kjerag] Alliance initially. Each trigger raises the next gain by 1, up to 8 stacks.",
     "promoted_attribute": null,
-    "stacks": [],
+    "stacks": [
+      {
+        "n": 1,
+        "trigger": "obtained",
+        "cadence": "once",
+        "targets": [
+          "Kjerag"
+        ]
+      }
+    ],
     "stacks_promoted": [],
     "spends": [],
     "provisional": true
@@ -716,7 +725,7 @@
     ],
     "role": [],
     "in_game_role": "Prep",
-    "base_attribute": "<When obtained> Gain {showtag_value_1} free Refresh(es) (upgrades after triggering 2 times, up to 3 free Refreshes)",
+    "base_attribute": "<When obtained> Gain 1 free Refresh initially. The number increases by 1 every 2 triggers, up to 3 free Refreshes.",
     "promoted_attribute": null,
     "stacks": [],
     "stacks_promoted": [],
@@ -790,7 +799,7 @@
     "role": [],
     "in_game_role": "Combat",
     "base_attribute": "<In battle> For every 2 stacks added to [Iberia] Alliance, this Operator gains +1% ATK",
-    "promoted_attribute": "<In battle> For every 1 stacks added to [Iberia] Alliance, this Operator gains +1% ATK",
+    "promoted_attribute": "<In battle> For every stack added to [Iberia] Alliance, this Operator gains +1% ATK",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [
@@ -1005,8 +1014,8 @@
     ],
     "role": [],
     "in_game_role": "Prep",
-    "base_attribute": "<When obtained> Obtain 1 piece of '灵巧涡轮手套、精准狙击镜或随身身份牌'",
-    "promoted_attribute": "<When obtained> Obtain 1 piece of '灵巧涡轮手套、精准狙击镜或随身身份牌，重复一次'",
+    "base_attribute": "<When obtained> Obtain Agile Turbo Gloves, a Precision Scope or an Identification Device.",
+    "promoted_attribute": "<When obtained> Obtain Agile Turbo Gloves, a Precision Scope or an Identification Device. Repeat once.",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [],
@@ -1232,13 +1241,13 @@
     ],
     "role": [],
     "in_game_role": "Can stack",
-    "base_attribute": "<On refresh> On the first manual refresh of a round, +3 stacks to active [Leithanien] and [Siracusa] Alliances (also works while this Operator is on Bench)",
-    "promoted_attribute": "<On refresh> On the first manual refresh of a round, +6 stacks to active [Siracusa] and [Leithanien] Alliances (also works while this Operator is on Bench)",
+    "base_attribute": "<On the first manual refresh of a round> +3 stacks to active [Leithanien] and [Siracusa] Alliances (also works while this Operator is on Bench)",
+    "promoted_attribute": "<On the first manual refresh of a round> +6 stacks to active [Siracusa] and [Leithanien] Alliances (also works while this Operator is on Bench)",
     "stacks": [
       {
         "n": 3,
-        "trigger": "unknown",
-        "cadence": "battle",
+        "trigger": "refresh",
+        "cadence": "round",
         "targets": [
           "Leithanien",
           "Siracusa"
@@ -1248,8 +1257,8 @@
     "stacks_promoted": [
       {
         "n": 6,
-        "trigger": "unknown",
-        "cadence": "battle",
+        "trigger": "refresh",
+        "cadence": "round",
         "targets": [
           "Siracusa",
           "Leithanien"
@@ -1552,8 +1561,8 @@
       "Special"
     ],
     "in_game_role": "Prep",
-    "base_attribute": "<When obtained> Obtain 1 piece of '维式重锤，小概率获得特殊维式重锤'",
-    "promoted_attribute": "<When obtained> Obtain 1 piece of '特殊维式重锤，小概率获得终极维式重锤'",
+    "base_attribute": "<When obtained> Obtain a Victorian Hammer, with a small chance of a special Victorian Hammer instead.",
+    "promoted_attribute": "<When obtained> Obtain a special Victorian Hammer, with a small chance of an Ultimate Victorian Hammer instead.",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [],
@@ -1571,8 +1580,8 @@
     ],
     "role": [],
     "in_game_role": "Prep",
-    "base_attribute": "<When obtained> Obtain 1 piece of '莱塔尼亚小鼓'",
-    "promoted_attribute": "<When obtained> Obtain 2 pieces of '莱塔尼亚小鼓'",
+    "base_attribute": "<When obtained> Obtain 1 piece of 'Leithanien Snare Drum'",
+    "promoted_attribute": "<When obtained> Obtain 2 pieces of 'Leithanien Snare Drum'",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [],
@@ -1942,8 +1951,8 @@
     ],
     "role": [],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Yan] and [Convergence] Alliances for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 16x every round)",
-    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Yan] and [Convergence] Alliances for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 32x every round)",
+    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Yan] and [Convergence] Alliances for every Operator obtained this round (Can stack up to 16x every round)",
+    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Yan] and [Convergence] Alliances for every Operator obtained this round (Can stack up to 32x every round)",
     "stacks": [
       {
         "n": 2,
@@ -2107,8 +2116,8 @@
     ],
     "role": [],
     "in_game_role": "Prep",
-    "base_attribute": "<When obtained> Obtain 1 piece of '乌萨斯呼吸器'",
-    "promoted_attribute": "<When obtained> Obtain 2 pieces of '乌萨斯呼吸器'",
+    "base_attribute": "<When obtained> Obtain 1 piece of 'Ursine Rebreather'",
+    "promoted_attribute": "<When obtained> Obtain 2 pieces of 'Ursine Rebreather'",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [],
@@ -2128,8 +2137,8 @@
       "One-Time Stack Bonus"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Siracusa] Alliance (Can stack up to 8x every round) and +1 stack to active [Marvel] Alliance (Can stack up to 4x every round) for every Refresh this round ({showtag_value_1} so far)\n<When Rest Phase ends> +1 stack to active [Marvel] Alliance for every Refresh this round ({showtag_value_1} so far) (Can stack up to 4x every round)",
-    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Siracusa] Alliance (Can stack up to 16x every round) and +2 stacks to active [Marvel] Alliance (Can stack up to 8x every round) for every Refresh this round ({showtag_value_1} so far)\n<When Rest Phase ends> +2 stacks to active [Marvel] Alliance for every Refresh this round ({showtag_value_1} so far) (Can stack up to 8x every round)",
+    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Siracusa] Alliance for every Refresh this round (Can stack up to 8x every round)\n<When Rest Phase ends> +1 stack to active [Marvel] Alliance for every Refresh this round (Can stack up to 4x every round)",
+    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Siracusa] Alliance for every Refresh this round (Can stack up to 16x every round)\n<When Rest Phase ends> +2 stacks to active [Marvel] Alliance for every Refresh this round (Can stack up to 8x every round)",
     "stacks": [
       {
         "n": 2,
@@ -2263,7 +2272,7 @@
     "role": [],
     "in_game_role": "Combat",
     "base_attribute": "<In battle> For every 2 stacks added to [Leithanien] and [Arcane] Alliances, this Operator gains +0.02 SP/s and +1% ATK",
-    "promoted_attribute": "<In battle> For every 1 stacks added to [Leithanien] and [Arcane] Alliances, this Operator gains +0.02 SP/s and +1% ATK",
+    "promoted_attribute": "<In battle> For every stack added to [Leithanien] and [Arcane] Alliances, this Operator gains +0.02 SP/s and +1% ATK",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [
@@ -2485,7 +2494,7 @@
     "stacks": [
       {
         "n": 1,
-        "trigger": "unknown",
+        "trigger": "battle-end",
         "cadence": "battle",
         "targets": [
           "Iberia",
@@ -2497,7 +2506,7 @@
     "stacks_promoted": [
       {
         "n": 2,
-        "trigger": "unknown",
+        "trigger": "battle-end",
         "cadence": "battle",
         "targets": [
           "Iberia",
@@ -2591,7 +2600,7 @@
     "stacks": [
       {
         "n": 1,
-        "trigger": "unknown",
+        "trigger": "battle-end",
         "cadence": "battle",
         "targets": [
           "own"
@@ -2602,7 +2611,7 @@
     "stacks_promoted": [
       {
         "n": 2,
-        "trigger": "unknown",
+        "trigger": "battle-end",
         "cadence": "battle",
         "targets": [
           "own"
@@ -2710,13 +2719,21 @@
       "Self Alliance Stacker"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> <When Rest Phase starts> +3 stacks to active [Foresight] Alliance",
-    "promoted_attribute": "<When Rest Phase ends> <When Rest Phase starts> +6 stacks to active [Foresight] Alliance",
+    "base_attribute": "<When Rest Phase ends> +3 stacks to active [Foresight] Alliance\n<When entering Rest Phase> +3 stacks to active [Foresight] Alliance",
+    "promoted_attribute": "<When Rest Phase ends> +6 stacks to active [Foresight] Alliance\n<When entering Rest Phase> +6 stacks to active [Foresight] Alliance",
     "stacks": [
       {
         "n": 3,
-        "trigger": "unknown",
-        "cadence": "battle",
+        "trigger": "rest-end",
+        "cadence": "round",
+        "targets": [
+          "Foresight"
+        ]
+      },
+      {
+        "n": 3,
+        "trigger": "rest-start",
+        "cadence": "round",
         "targets": [
           "Foresight"
         ]
@@ -2725,8 +2742,16 @@
     "stacks_promoted": [
       {
         "n": 6,
-        "trigger": "unknown",
-        "cadence": "battle",
+        "trigger": "rest-end",
+        "cadence": "round",
+        "targets": [
+          "Foresight"
+        ]
+      },
+      {
+        "n": 6,
+        "trigger": "rest-start",
+        "cadence": "round",
         "targets": [
           "Foresight"
         ]
@@ -2822,7 +2847,7 @@
     "role": [],
     "in_game_role": "Combat",
     "base_attribute": "<In battle> For every 2 stacks added to [Ursus] Alliance, this Operator gains +1 ASPD",
-    "promoted_attribute": "<In battle> For every 1 stacks added to [Ursus] Alliance, this Operator gains +1 ASPD",
+    "promoted_attribute": "<In battle> For every stack added to [Ursus] Alliance, this Operator gains +1 ASPD",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [
@@ -2880,25 +2905,25 @@
       "Other Alliance Stacker"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<At the start of battle> Grants the Operator 1 tile ahead '<On skill activation> +1 stack to own active Alliance(s) (Can stack up to 7x every round)'",
-    "promoted_attribute": "<At the start of battle> Grants the Operator 1 tile ahead '<On skill activation> +2 stacks to own active Alliance(s) (Can stack up to 14x every round)'",
+    "base_attribute": "<At the start of battle> Grant the Operator 1 tile ahead this attribute: <On skill activation> +1 stack to that Operator's active Alliance(s) (up to 7 stacks per round)",
+    "promoted_attribute": "<At the start of battle> Grant the Operator 1 tile ahead this attribute: <On skill activation> +2 stacks to that Operator's active Alliance(s) (up to 14 stacks per round)",
     "stacks": [
       {
         "n": 1,
-        "trigger": "unknown",
+        "trigger": "skill",
         "cadence": "battle",
         "targets": [
-          "own"
+          "ahead"
         ]
       }
     ],
     "stacks_promoted": [
       {
         "n": 2,
-        "trigger": "unknown",
+        "trigger": "skill",
         "cadence": "battle",
         "targets": [
-          "own"
+          "ahead"
         ]
       }
     ],
@@ -3014,8 +3039,8 @@
       "Self Alliance Stacker"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Arcane] Alliance for every 3 Funds spent this round ({showtag_value_1} spent so far) (Can stack up to 18x every round)",
-    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Arcane] Alliance for every 3 Funds spent this round ({showtag_value_1} spent so far) (Can stack up to 36x every round)",
+    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Arcane] Alliance for every 3 Funds spent this round (Can stack up to 18x every round)",
+    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Arcane] Alliance for every 3 Funds spent this round (Can stack up to 36x every round)",
     "stacks": [
       {
         "n": 2,
@@ -3074,8 +3099,8 @@
     ],
     "role": [],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Investor] Alliance for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 16x every round)",
-    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Investor] Alliance for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 32x every round)",
+    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Investor] Alliance for every Operator obtained this round (Can stack up to 16x every round)",
+    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Investor] Alliance for every Operator obtained this round (Can stack up to 32x every round)",
     "stacks": [
       {
         "n": 2,
@@ -3276,7 +3301,7 @@
     "role": [],
     "in_game_role": "Combat",
     "base_attribute": "<In battle> For every 2 stacks added to [Iberia] Alliance, this Operator gains +1% ATK",
-    "promoted_attribute": "<In battle> For every 1 stacks added to [Iberia] Alliance, this Operator gains +1% ATK",
+    "promoted_attribute": "<In battle> For every stack added to [Iberia] Alliance, this Operator gains +1% ATK",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [
@@ -3417,8 +3442,8 @@
       "Self-Beneficial"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<In battle> For every enemy Frozen within Attack Range, recover 1 SP and +1 stack to active [Kjerag] Alliance (Can stack up to 24x every round)\n<In battle> +1 stack to active [Kjerag] Alliance for every enemy Frozen within Attack Range (Can stack up to 24x every round)",
-    "promoted_attribute": "<In battle> For every enemy Frozen within Attack Range, recover 2 SP and +2 stacks to active [Kjerag] Alliance (Can stack up to 48x every round)\n<In battle> +2 stacks to active [Kjerag] Alliance for every enemy Frozen within Attack Range (Can stack up to 48x every round)",
+    "base_attribute": "<In battle> +1 stack to active [Kjerag] Alliance for every enemy Frozen within Attack Range (Can stack up to 24x every round) and recover 1 SP for each such enemy",
+    "promoted_attribute": "<In battle> +2 stacks to active [Kjerag] Alliance for every enemy Frozen within Attack Range (Can stack up to 48x every round) and recover 2 SP for each such enemy",
     "stacks": [
       {
         "n": 1,
@@ -3738,8 +3763,8 @@
     ],
     "role": [],
     "in_game_role": "Can stack",
-    "base_attribute": "<In battle> +1 stack to active [Ursus] Alliance for every enemy defeated within Attack Range (Can stack up to 16x every battle)，【迅捷】层数+1 (Can stack up to 8x every battle)\n<In battle> +1 stack to active [Swift] Alliance for every enemy defeated within Attack Range (Can stack up to 8x every battle)",
-    "promoted_attribute": "<In battle> +2 stacks to active [Ursus] Alliance for every enemy defeated within Attack Range (Can stack up to 32x every battle)，【迅捷】层数+2 (Can stack up to 16x every battle)\n<In battle> +2 stacks to active [Swift] Alliance for every enemy defeated within Attack Range (Can stack up to 16x every battle)",
+    "base_attribute": "<In battle> +1 stack to active [Ursus] Alliance for every enemy defeated within Attack Range (Can stack up to 16x every battle)\n<In battle> +1 stack to active [Swift] Alliance for every enemy defeated within Attack Range (Can stack up to 8x every battle)",
+    "promoted_attribute": "<In battle> +2 stacks to active [Ursus] Alliance for every enemy defeated within Attack Range (Can stack up to 32x every battle)\n<In battle> +2 stacks to active [Swift] Alliance for every enemy defeated within Attack Range (Can stack up to 16x every battle)",
     "stacks": [
       {
         "n": 1,
@@ -3955,8 +3980,8 @@
       "Self Alliance Stacker"
     ],
     "in_game_role": "Can stack",
-    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Yan] and [Arcane] Alliances for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 24x every round)",
-    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Yan] and [Arcane] Alliances for every Operator obtained this round ({showtag_value_1} so far) (Can stack up to 48x every round)",
+    "base_attribute": "<When Rest Phase ends> +2 stacks to active [Yan] and [Arcane] Alliances for every Operator obtained this round (Can stack up to 24x every round)",
+    "promoted_attribute": "<When Rest Phase ends> +4 stacks to active [Yan] and [Arcane] Alliances for every Operator obtained this round (Can stack up to 48x every round)",
     "stacks": [
       {
         "n": 2,
@@ -4480,8 +4505,8 @@
     ],
     "role": [],
     "in_game_role": "Prep",
-    "base_attribute": "<When entering Rest Phase> Obtain 1 piece of '随机装备（不高于当前调度中心等级）'",
-    "promoted_attribute": "<When entering Rest Phase> Obtain 2 pieces of '随机装备（不高于当前调度中心等级）'",
+    "base_attribute": "<When entering Rest Phase> Obtain 1 piece of random equipment at or below the current Dispatch Center level",
+    "promoted_attribute": "<When entering Rest Phase> Obtain 2 pieces of random equipment at or below the current Dispatch Center level",
     "stacks": [],
     "stacks_promoted": [],
     "spends": [],

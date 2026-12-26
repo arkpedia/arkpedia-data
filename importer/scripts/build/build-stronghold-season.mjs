@@ -15,7 +15,7 @@
  * records move to a new season on the day it opens and not before.
  *
  * CN writes the same records for the season CN plays now, beside Global's, so the site is
- * ready before Global gets it. Readers do not see them. Names come by game id wherever Global
+ * ready before Global gets it. Names come by game id wherever Global
  * has the thing (operators by charId, alliances by bond id, enemies by handbook id); every CN
  * line is put into English through importer/config/stronghold-provisional-en.json, whose
  * `official` lines are Global's own wording for the same CN line in an earlier season and
@@ -230,7 +230,10 @@ const TRIGGERS = [
   ['<When sold>', 'sold', 'once'],
   ['<When Rest Phase ends>', 'rest-end', 'round'],
   ['<When entering Rest Phase>', 'rest-start', 'round'],
+  ['<On the first manual refresh of a round>', 'refresh', 'round'],
   ['<At the start of battle>', 'battle-start', 'battle'],
+  ['<When battle ends>', 'battle-end', 'battle'],
+  ['<On skill activation>', 'skill', 'battle'],
   ['<On deployment>', 'deploy', 'battle'],
   ['<When defeated>', 'defeated', 'battle'],
   ['<In battle>', 'battle', 'battle'],
@@ -245,11 +248,13 @@ function stackTargets(text, fallback) {
   if (found.length) return found;
   if (/of self and of the Operator 1 tile behind/.test(text)) return ['own', 'behind'];
   if (/of self and of the Operator/.test(text)) return ['own', 'ahead'];
+  if (/that Operator's active Alliance/.test(text)) return ['ahead'];
   if (/of all Operators on Bench/.test(text)) return ['bench'];
   // The operator's OWN alliances, checked before the looser phrase below.
   if (/own\s+(?:active\s+)?Alliance/.test(text)) return ['own'];
   if (/most stacked/.test(text)) return ['most-stacked'];
   if (/Core Alliances/.test(text)) return ['core'];
+  if (/Add-on Alliances/.test(text)) return ['add-on'];
   if (/active Alliances?/.test(text)) return ['all-active'];
   return [fallback];
 }
@@ -311,7 +316,7 @@ export function parseStacks(text) {
 
 /** Who SPENDS stacks: "For every 3 stacks added to [Sargon] ..., this Operator gains +2% ATK". */
 export function spendsFrom(text) {
-  const m = /for every \d+ stacks? added to ([^,]*)/i.exec(text || '');
+  const m = /for every (?:\d+ )?stacks? added to ([^,]*)/i.exec(text || '');
   if (!m) return [];
   const found = [...m[1].matchAll(/\[([^\]]+)\]/g)].map(x => x[1]);
   if (found.length) return found;
@@ -412,7 +417,9 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
   const attribute = (chessId, used) => {
     const lines = [...new Set(garrisons(chessId)
       .flatMap(g => strip(gar[g].garrisonDesc).split('\n'))
-      .map(line => say(line.trim(), used))
+      // A translated compound effect can split into two clauses, one of
+      // which the game also lists on its own (e.g. the Marvel refresh).
+      .flatMap(line => say(line.trim(), used).split('\n'))
       .filter(Boolean))];
     const keep = lines.filter(line => !lines.some(other => other !== line
       && words(other).length > words(line).length
@@ -483,6 +490,10 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
         description: was.description ?? null,
         price: trap.purchasePrice ?? null,
         gameId: token,
+        // Isomorph copies the other item's alliance, even when that
+        // alliance does not appear in its description.
+        ...(season.version && trap.canGiveBond ? { can_give_bond: true } : {}),
+        ...(season.version && bondName.has(trap.giveBondId) ? { alliance: bondName.get(trap.giveBondId) } : {}),
         icon: token ? `/stronghold-items/${token}.webp` : null,
         ...marks(used),
       };
@@ -567,6 +578,20 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
   const roundsMode = season.version ? modeOf('NORMAL') : 'mode_single_normal';
   const bossRounds = Object.entries(data.battleDataDict?.[roundsMode] ?? {})
     .filter(([, list]) => Array.isArray(list) && list.some(e => e.bossId));
+  // A versioned boss can have HP for modes that do not offer it. Express
+  // has a different final round and some difficulties omit hidden bosses.
+  const roundsByBoss = new Map();
+  if (season.version) {
+    for (const [mode, rounds] of Object.entries(data.battleDataDict ?? {})) {
+      for (const [round, battles] of Object.entries(rounds)) {
+        for (const { bossId } of list(battles)) {
+          if (!bossId) continue;
+          if (!roundsByBoss.has(bossId)) roundsByBoss.set(bossId, {});
+          roundsByBoss.get(bossId)[mode] = Number(round);
+        }
+      }
+    }
+  }
   out.bosses = [];
   for (const [round, list] of bossRounds) {
     for (const entry of list) {
@@ -598,6 +623,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
             training: info.bloodPoint ?? null,
           },
         ...(blood ? { hp_by_mode: blood } : {}),
+        ...(roundsByBoss.has(entry.bossId) ? { round_by_mode: roundsByBoss.get(entry.bossId) } : {}),
       });
     }
   }
@@ -626,13 +652,17 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
     .map((m) => {
       const used = {};
       const groups = groupsOf(m.modeId);
+      const poolCount = m.modeType === 'SINGLE' ? global.constData?.specialEnemyNumSingle
+        : m.modeType === 'MULTI' ? global.constData?.specialEnemyNum : null;
       return {
         id: m.modeId,
         name: say(m.name, used),
         code: m.code ?? null,
         type: m.modeType ?? null,
         difficulty: m.modeDifficulty ?? null,
-        alliances: list(m.activeBondIdList).map(b => bondName.get(b) ?? b),
+        // Entry Protocol can still name a previous season's alliance.
+        alliances: list(m.activeBondIdList).map(b => bondName.get(b) ?? englishBonds.get(b) ?? global.bondInfoDict?.[b]?.name ?? b),
+        ...(season.version && poolCount != null ? { pool_count: poolCount } : {}),
         ...(groups.length ? { groups } : {}),
         ...marks(used),
       };
@@ -644,6 +674,7 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
     version: season.version,
     name: client === 'cn' ? (names.season?.[season.name] ?? season.name) : season.name,
     start: new Date(season.start * 1000).toISOString(),
+    ...(season.version && Number.isInteger(data.constData?.borrowCount) ? { borrowCount: data.constData.borrowCount } : {}),
     ...(client === 'cn' ? { provisional: true } : {}),
   };
 
@@ -654,14 +685,14 @@ export function buildStrongholdSeason({ client = 'en', season, tables, english =
 export const FILES = {
   alliances: ['alliance', ['alliance_type', 'effect', 'warning', 'operators_to_activate']],
   stronghold_operators: ['operator', ['tier', 'alliances', 'in_game_role', 'base_attribute', 'promoted_attribute', 'cls', 'sub', 'hits_air', 'stacks', 'stacks_promoted', 'spends']],
-  items: ['name', ['type', 'tier', 'base_effect', 'advanced_effect', 'price', 'icon']],
+  items: ['name', ['type', 'tier', 'base_effect', 'advanced_effect', 'price', 'icon', 'alliance', 'can_give_bond']],
   strategies: ['leader', ['life_points', 'effect', 'warning', 'how_to_unlock']],
   tier_costs: ['tier', ['funds', 'sell']],
   stronghold_enemies: ['group', ['description', 'enemies']],
-  bosses: [b => `${b.name} r${b.round}`, ['hidden', 'weight', 'hp', 'code']],
+  bosses: [b => `${b.name} r${b.round}`, ['hidden', 'weight', 'hp', 'code', 'hp_by_mode', 'round_by_mode']],
   tactical_decisions: ['effect_id', ['name', 'effect', 'warning', 'affects']],
   bounty_decisions: ['effect_id', ['name', 'effect', 'warning', 'pointing_stick']],
-  modes: ['id', ['name', 'alliances', 'difficulty']],
+  modes: ['id', ['name', 'alliances', 'difficulty', 'pool_count']],
 };
 
 function main(argv) {
@@ -738,7 +769,7 @@ function main(argv) {
   if (noArt.length) console.log(`  no boss portrait for: ${noArt.map(b => b.name).join(', ')}`);
   const ops = records.stronghold_operators;
   const producers = ops.filter(o => o.stacks.length);
-  const consumers = ops.filter(o => !o.stacks.length && /for every \d+ stacks added/i.test(o.base_attribute || ''));
+  const consumers = ops.filter(o => !o.stacks.length && o.spends.length);
   const unread = ops.filter(o => !o.stacks.length && !consumers.includes(o) && /stack/i.test(o.base_attribute || ''));
   console.log(`  ${producers.length} add stacks, ${consumers.length} only spend them, ${ops.length - producers.length - consumers.length} neither`);
   if (unread.length) console.log(`  says "stack" but could not be read: ${unread.map(o => o.operator).join(', ')}`);
