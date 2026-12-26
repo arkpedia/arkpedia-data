@@ -54,6 +54,10 @@ test('stack sentences in the English the records use', () => {
     [{ n: 3, trigger: 'rest-end', cadence: 'round', targets: ['Leithanien', 'Precision'] }]);
   assert.deepEqual(parseStacks('<In battle> On skill activation, +3 stacks to own active Alliance(s) (Can stack up to 6x every round)'),
     [{ n: 3, trigger: 'battle', cadence: 'battle', targets: ['own'] }]);
+  assert.deepEqual(parseStacks('<On the first manual refresh of a round> +1 stack to active Add-on Alliances'),
+    [{ n: 1, trigger: 'refresh', cadence: 'round', targets: ['add-on'] }]);
+  assert.deepEqual(parseStacks('<In battle> When defeated, summons the rightmost [Kazimierz] or [Raid] Operator on Bench and adds +6 stacks to active Alliance(s) of self and the summoned Operator'),
+    [{ n: 6, trigger: 'battle', cadence: 'battle', targets: ['own', 'summoned'] }]);
 });
 
 /** A small CN Regulation season, shaped as the client ships it. */
@@ -161,6 +165,56 @@ test('Global wording for a CN line comes from the same ids in a season both clie
   assert.deepEqual(lines, { 炎: 'Yan', '<获得时>甲': '<When obtained> A', '<售出时>乙': '<When sold> B', 红: 'Red' });
 });
 
+test('versioned equipment, borrow and pool limits, and actual rounds are read from the client', () => {
+  const season = cnSeason();
+  const { data } = season;
+  data.constData = { borrowCount: 30 };
+  data.trapChessDataDict.i1.giveBondId = 'yanShip';
+  data.trapShopChessDatas.i2 = { itemType: 'EQUIP', itemLevel: 6 };
+  data.trapChessDataDict.i2 = { charId: 'trap_1073_acarm073', canGiveBond: true, effectId: 'e_i2' };
+  data.effectInfoDataDict.e_i2 = { effectName: 'Damazti Isomorph' };
+  data.modeDataDict.mode_fast.activeBondIdList.push('oldShip');
+  data.battleDataDict.mode_fast = { 9: [{ bossId: 'boss_1' }] };
+  data.bossInfoDict.boss_1.bloodDataDict.unavailable = 100;
+  const { records } = buildStrongholdSeason({
+    season, client: 'cn',
+    tables: {
+      activity: { autoChessData: { constData: { specialEnemyNum: 3, specialEnemyNumSingle: 2 } } },
+      characters: {}, handbook: {}, ranges: {},
+    },
+    english: { activity: { activity: { AUTOCHESS_SEASON: { earlier: block({
+      bondInfoDict: { yanShip: { name: 'Yan' }, oldShip: { name: 'Historical' } },
+    }) } } } },
+  });
+  assert.equal(records.season.borrowCount, 30);
+  assert.equal(records.items[0].alliance, 'Yan');
+  assert.equal(records.items[0].can_give_bond, undefined);
+  assert.equal(records.items[1].can_give_bond, true);
+  assert.equal(records.items[1].alliance, undefined);
+  assert.deepEqual(records.modes.map(m => m.pool_count), [2, 3]);
+  assert.deepEqual(records.modes[0].alliances, ['Yan', 'Historical']);
+  assert.deepEqual(records.bosses[0].round_by_mode, { mode_normal: 14, mode_fast: 9 });
+});
+
+test('Regulation portraits cover enemy groups and hidden bosses, preferring the handbook when available', () => {
+  const season = cnSeason();
+  season.data.enemyInfoDict = { group: ['enemy_9031_acrefd'] };
+  const tables = {
+    activity: {}, characters: {}, ranges: {},
+    handbook: {
+      enemy_9035_acspider_2: { enemyIndex: 'SP29', enemyLevel: 'BOSS', name: 'Cocoon' },
+      enemy_9031_acrefd: { enemyIndex: 'SP21', name: 'Mirror Wave' },
+    },
+    levelEnemies: () => ['enemy_9035_acspider_2'],
+  };
+  const build = enemiesIndex => buildStrongholdSeason({ client: 'en', season, tables, enemiesIndex }).records;
+  const fallback = build([]);
+  assert.equal(fallback.bosses[0].icon, '/enemies-icons/OpFor Cocoon.webp');
+  assert.equal(fallback.stronghold_enemies[0].enemies[0].icon, '/enemies-icons/OpFor Mirror Wave.webp');
+  const indexed = build([{ index: 'SP29', icon: '/indexed.webp' }]);
+  assert.equal(indexed.bosses[0].icon, '/indexed.webp');
+});
+
 test('the provisional table keeps its official lines apart and every CN set row is marked', () => {
   const config = JSON.parse(fs.readFileSync('config/stronghold-provisional-en.json', 'utf8'));
   assert.ok(Object.keys(config.official).length > 1000);
@@ -171,8 +225,28 @@ test('the provisional table keeps its official lines apart and every CN set row 
   const season = JSON.parse(fs.readFileSync(`${dir}/season.json`, 'utf8'));
   assert.equal(season.client, 'cn');
   assert.equal(season.provisional, true);
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith('.json'))) {
+    const content = fs.readFileSync(`${dir}/${file}`, 'utf8');
+    assert.doesNotMatch(content, /\p{Script=Han}|\{showtag_|"untranslated": true/u, file);
+  }
+  if (season.id !== 'act3autochess' || season.version !== 'V3_1_1') return;
   const operators = JSON.parse(fs.readFileSync(`${dir}/stronghold_operators.json`, 'utf8'));
-  assert.ok(operators.every(o => !o.untranslated), 'every CN operator line has English');
+  const nearl = operators.find(o => o.operator === 'Nearl the Radiant Knight');
+  for (const stacks of [nearl.stacks, nearl.stacks_promoted]) {
+    assert.deepEqual(stacks.map(s => s.targets), [['own', 'summoned']]);
+  }
+  const santalla = operators.find(o => o.operator === 'Santalla');
+  assert.deepEqual(santalla.stacks.map(s => [s.n, s.trigger]), [[3, 'rest-end'], [3, 'rest-start']]);
+  assert.equal(santalla.promoted_attribute.split('\n').length, 2);
+  const warfarin = operators.find(o => o.operator === 'Warfarin');
+  assert.match(warfarin.base_attribute, /start of battle.*1 tile ahead.*skill activation/);
+  assert.deepEqual(warfarin.stacks, [{ n: 1, trigger: 'skill', cadence: 'battle', targets: ['ahead'] }]);
+  assert.ok(operators.flatMap(o => [...o.stacks, ...o.stacks_promoted]).every(s => s.trigger !== 'unknown'));
+  const alliances = JSON.parse(fs.readFileSync(`${dir}/alliances.json`, 'utf8'));
+  assert.deepEqual(alliances.filter(a => a.noStack).map(a => a.gameId).sort(), ['emptyShip', 'maniShip', 'soloShip', 'suntShip']);
+  const effect = id => alliances.find(a => a.gameId === id).effect;
+  assert.match(effect('kjeragShip'), /<With 6 .*every 25 seconds.*Cold/);
+  assert.match(effect('siracusaShip'), /<With 6 .*Invisibility.*3%.*Fear for 3 seconds.*10 seconds/);
 });
 
 test('the nightly builds the CN season after both table checkouts', () => {

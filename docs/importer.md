@@ -350,7 +350,7 @@ to with "Regulation" (`act3autochess`, V3_1 then the V3_1_1 expansion), dated by
 
 - **CN, nightly** (stage `stronghold-next`): `--client cn` writes CN's newest season to
   `data/gamemodes/stronghold-next/`, beside Global's, so the site is ready before Global gets it.
-  Readers do not see it. Names come by game id from the EN tables (operators by charId, then
+  This dataset stays separate from the default Global records. Names come by game id from the EN tables (operators by charId, then
   `game-account-map.json` for CN-only ones; alliances by bond id; enemies by handbook id). CN
   lines become English through `importer/config/stronghold-provisional-en.json`: its `official`
   map is Global's own wording for the same CN line in a season both clients played (regenerate it
@@ -367,14 +367,39 @@ to with "Regulation" (`act3autochess`, V3_1 then the V3_1_1 expansion), dated by
 the season they name.
 
 The hand-written `stronghold-opening.json` and `stronghold-playbook.json` may name the season they
-were written for (`"season"`); without one the app takes them to be the Alliance season's
-(`act2autochess`). It checks and shows a guide only with records of that season: records of another
-season get no guide, and none of the companion's own advice, rather than a failed export, until a
-guide for that season is written.
+were written for (`"season"`). Without one the app treats them as Alliance (`act2autochess`).
+Only show editorial advice with records of the matching season. The companion can use a
+different season's own roster, equipment and alliance data without a published guide for it.
 
-**Release day (until the Global stage is nightly):** when Global opens a new season, run
-`node scripts/build/build-stronghold-season.mjs` from `importer/` against the refreshed EN tables
-and push the result through `editorial`.
+**Regulation fixture.** The [CN client](https://github.com/Kengxxiao/ArknightsGameData/tree/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata)
+has `act3autochess/V3_1_1` from 2026-12-02 at 07:00 UTC+8. The matching
+[Global client](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda/en/gamedata)
+still has `act2autochess` as its latest season. To reproduce this pair, set `ARKPEDIA_CN` and
+`ARKPEDIA_EN` to the respective `zh_CN` and `en` directories at these commits. From `importer/`
+run `node scripts/build/build-stronghold-season.mjs --client en --now 2026-12-26` and then
+`node scripts/build/build-stronghold-season.mjs --client cn`.
+
+Versioned records include the season's `constData.borrowCount`, the equipment fields
+`alliance` and `can_give_bond` from `trapChessDataDict`, and the solo/team `pool_count` from
+`autoChessData.constData.specialEnemyNumSingle` and `specialEnemyNum`. For a boss, check
+`round_by_mode` from `battleDataDict` before using `hp_by_mode` from `bloodDataDict`.
+The client lists HP even for hidden bosses unavailable at the selected difficulty.
+Training can have a round and no HP. The legacy HP keys are retained for compatibility.
+In order of increasing difficulty, `training`, `standard`, `perilous` and `ultimate`
+correspond to Standard, Perilous, Dire and Ultimate simulations.
+
+Versioned alliances carry `noStack: true` when `bondInfoDict` disables stacking. A stack grant
+to an operator and its summon has targets `own` and `summoned`. The summoned operator's
+alliances depend on the player's bench. For the eight Regulation enemies missing from
+Global's handbook, the importer uses enemy IDs from
+[`stronghold-art.json`](https://github.com/arkpedia/arkpedia-image-assets/blob/5064e7f69064f64187de9bcb7142967498d02bea/sources/stronghold-art.json).
+The hidden bosses use the same portraits as the regular variants. An indexed Global
+portrait takes precedence when available.
+
+The provisional descriptions for variable rewards use the starting values and increments
+in `garrisonDataDict.garrison_50_a`, `garrison_74_a` and `effectBuffInfoDataDict.eff_acarm129`.
+Live counters in the CN strings refer to a player's run. The reference keeps the corresponding
+conditions and caps without inserting a fabricated current count.
 
 ## Simplified Chinese operator text
 
