@@ -115,9 +115,12 @@ export function englishNoticeSkinWindows(notices, skins, { onProblem = () => {} 
       const m = line.match(/^([^:]+?)\s+[-–—]\s+(.+)\s+for\s+(.+)$/);
       if (!m) continue;
       const [, series, outfit, operator] = m.map(fold);
-      const theirs = store.filter(skin => fold(skin.model) === operator);
+      // Global notice 5436 names the base form "Amiya (Caster)". Require the
+      // named outfit on her base client ID so her Guard and Medic sales stay separate.
+      const caster = operator === 'amiyacaster';
+      const theirs = store.filter(skin => caster ? skin.skinId?.startsWith('char_002_amiya@') : fold(skin.model) === operator);
       let matches = theirs.filter(row => fold(row.name) === outfit);
-      if (!matches.length) matches = theirs.filter(row => row.series && (series.startsWith(fold(row.series)) || fold(row.series).startsWith(series)));
+      if (!matches.length && !caster) matches = theirs.filter(row => row.series && (series.startsWith(fold(row.series)) || fold(row.series).startsWith(series)));
       if (matches.length !== 1) { problem(`Unresolved outfit: ${line}`); unresolved = true; continue; }
       skinIds.push(`${matches[0].model} / ${matches[0].name}`);
     }

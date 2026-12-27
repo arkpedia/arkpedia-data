@@ -228,6 +228,29 @@ test('My Little Pony collab outfits stay on sale after sign-in ends, across New 
   assert.deepEqual(sales[0].skinIds, ['Blemishine / Kindness and Strength', 'Lin / Knowledge and Magic', 'Narantuya / Honesty and Sincerity']);
 });
 
+test('Amiya birthday shop keeps the Caster debut separate from Guard and Medic reruns on every server', () => {
+  const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const post = read('data/official-news/global/5436.json');
+  const skins = read('data/skins.json');
+  const arrivals = ['Amiya / Rippling Moonlight', 'Ascalon / Upon Pavilions of Jade', 'Logos / Under Wings of Shadow'];
+  const returns = ['Amiya (Guard) / In A Myriad of Universes', 'Amiya (Medic) / Solo Around The World', 'Rosmontis / An Airy Dream', 'Zuo Le / Quiet Move'];
+  const sales = englishNoticeSkinWindows([post], skins, { onProblem: ({ reason }: { reason: string }) => assert.fail(reason) });
+  const { servers } = read('data/regional-schedules.json');
+  const startAt = '2026-12-23T12:30:00.000Z';
+  for (const server of ['en', 'jp', 'kr']) {
+    const shops = servers[server].skinWindows.filter((w: { startAt: string }) => w.startAt === startAt);
+    assert.equal(shops.length, 2);
+    if (server === 'en') assert.deepEqual(shops, sales);
+    for (const shop of shops) {
+      assert.equal(shop.endAt, server === 'en' ? '2027-01-20T11:00:00.000Z' : '2027-01-19T19:00:00.000Z');
+      assert.equal(shop.estimated, false);
+      assert.deepEqual(shop.skinIds, shop.newRelease ? arrivals : returns);
+    }
+  }
+  const withoutCaster = skins.filter((skin: { skinId: string }) => skin.skinId !== 'char_002_amiya@sale#21');
+  assert.deepEqual(englishNoticeSkinWindows([post], withoutCaster), [sales[1]], 'an incomplete debut lineup cannot borrow another form or suppress reruns');
+});
+
 test('separate collab sale headings distinguish new and returning outfits in the same window', () => {
   const article = JSON.parse(fs.readFileSync('data/official-news/global/2750.json', 'utf8'));
   const skins = JSON.parse(fs.readFileSync('data/skins.json', 'utf8'));
