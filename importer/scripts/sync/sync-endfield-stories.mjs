@@ -67,6 +67,7 @@ export async function syncStories({ root = process.cwd(), fetcher = fetch, dryRu
       if (!art) { waiting.push(event.id); continue; }
       if (Object.keys(art).some(key => event[key] !== art[key])) {
         Object.assign(event, art);
+        delete event.coverPath; // This event-specific cover supersedes any earlier bulletin image.
         covers.push(event.id);
       }
     }

@@ -298,6 +298,7 @@ export function stageSelection(root, value = process.env[SELECTION_ENV]) {
   if (!declared) throw new Error(`${SELECTION_ENV} needs the refresh's stage definitions (${STAGE_DEFINITIONS.join(', ')})`);
   const unknown = names.filter(name => !declared.has(name));
   if (unknown.length) throw new Error(`${SELECTION_ENV} names ${unknown.join(', ')}, which the refresh does not declare`);
+  if (names.some(name => ['event-rewards', 'global-social-news', 'community-web-events'].includes(name))) names.push('official-art');
   return new Set([...names, ...ALWAYS_SELECTED]);
 }
 function readReport(root) {

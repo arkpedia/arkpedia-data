@@ -1,4 +1,6 @@
 // Official English Endfield bulletin index. Only public listing metadata belongs in the archive.
+import { beginStaging } from '../lib/staged-art.mjs';
+import { adoptCovers, mirrorCovers } from './sync-endfield-covers.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -60,6 +62,10 @@ export async function syncEndfieldNews({ root = process.cwd(), fetcher = fetch, 
     }
   }
   const posts = entries.sort((a, b) => b.time - a.time).map(entry => entry.record);
+  // The staged-art pass picks up .cache/endfield-news-covers/ only after this stage succeeds.
+  await mirrorCovers(posts, {
+    root, fetcher, dryRun, stage: 'endfield-news', staging: dryRun ? null : beginStaging('endfield-news-covers', root),
+  });
   const text = JSON.stringify({ posts }, null, 2) + '\n';
   if (!dryRun && text !== previous) {
     const temporary = file + '.' + process.pid + '.tmp';
@@ -74,6 +80,10 @@ export async function syncEndfieldNews({ root = process.cwd(), fetcher = fetch, 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--adopt-covers')) {
+    await adoptCovers();
+    process.exit(0);
+  }
   const { posts } = await syncEndfieldNews({ dryRun: process.argv.includes('--dry-run') });
   console.log('Endfield news: ' + posts.length + ' posts, latest ' + posts[0].date);
 }

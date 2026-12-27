@@ -137,6 +137,7 @@ function localFeed(t, input) {
   write('endfield-tier-list.json', { operators: input.operators, patches: input.patches });
   write('endfield-reference.json', { weapons: input.weapons });
   const fetcher = async url => {
+    if (url.startsWith('https://web-static.hg-cdn.com/')) return new Response(Uint8Array.of(255, 216, 255));
     const id = url.match(/bulletin\/(\d+)\?/)[1];
     return Response.json({ code: 0, data: { cid: id, data: input.articles.get(id).map(line => `<p>${line.replace('&', '&amp;')}</p>`).join('') } });
   };

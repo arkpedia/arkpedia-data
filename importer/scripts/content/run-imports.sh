@@ -69,6 +69,8 @@ bash scripts/sync/refresh-stage-data.sh
 # its copy, which is all the site shows (scripts/sync/stamp-regional-art.mjs).
 stage regional-board-art --needs regional-schedules -- bash scripts/sync/publish-regional-board-art.sh
 stage regional-art-paths --needs regional-schedules -- node scripts/sync/stamp-regional-art.mjs
+# Use published board crops first, then mirror other event and community artwork.
+stage official-art -- node scripts/imports/import-official-art.mjs
 # Confirm CN limited/crossover rules after both clients and regional schedules are read.
 # Global mechanics must agree once available; JO/Orienteering retain regional rosters.
 stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/sync/sync-pull-odds.mjs

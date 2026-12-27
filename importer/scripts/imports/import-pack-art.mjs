@@ -31,14 +31,14 @@ export function imageSize(bytes) {
   return JSON.parse(result);
 }
 
-async function download(url) {
+export async function download(url, maxBytes = 8_000_000) {
   const response = await fetch(url, { headers: { 'User-Agent': 'Arkpedia-content/1.0' }, redirect: 'error', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw Error(`HTTP ${response.status}`);
   const reader = response.body.getReader(); const chunks = []; let size = 0;
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
     size += value.length;
-    if (size > 8_000_000) { await reader.cancel(); throw Error('Artwork exceeds the download limit'); }
+    if (size > maxBytes) { await reader.cancel(); throw Error('Artwork exceeds the download limit'); }
     chunks.push(value);
   }
   return Buffer.concat(chunks);

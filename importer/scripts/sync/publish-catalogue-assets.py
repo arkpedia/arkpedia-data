@@ -230,6 +230,11 @@ def destination(target):
     if SKIN_FOLDER.fullmatch(folder) and target.endswith('.webp'):
         return 'skin', None
     policy = FOLDERS.get(folder)
+    if re.fullmatch(r'content-art/official-[a-f0-9]{24}\.webp', target):
+        # Keep text legible on tall, full-page official announcements.
+        policy = Folder((2000, 8192), quality=86, method=4)
+    if re.fullmatch(r'content-art/endfield-[a-f0-9]{64}-thumb\.webp', target):
+        policy = Folder((640, 640), quality=85, method=6)
     if not policy or not target.endswith(policy.extension):
         raise ValueError(f'Unexpected asset destination: {target}')
     return 'image', policy

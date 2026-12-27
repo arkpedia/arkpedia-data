@@ -99,6 +99,15 @@ and café announcements win over X. If a site moves or its rules disagree
 internally, keep the last verified row for review. A dated website campaign
 rule takes precedence over a social reminder.
 
+The `official-art` stage follows the regional board sync and also runs on a
+targeted refresh of `community-web-events`, `event-rewards` or `global-social-news`.
+It keeps the campaign and announcement links, adopts indexed board crops and
+guide panels, and stages other illustrations under `content-art/`. The URL
+hash includes crop parameters. Until publication, pending fields preserve
+source URLs for retry while reader fields contain only available pictures.
+After publication the adoption pass restores the original gallery order.
+Manual edits to social launch guides still override generated versions.
+
 For [Wishes in Pages](https://happy-birthday-2026-amiya.arknights.global/),
 the Global, [JP](https://happy-birthday-amiya-2026.arknights.jp/) and
 [KR](https://happy-birthday-2026-amiya.arknights.kr/) campaigns independently
@@ -422,6 +431,14 @@ A new post does not wait for the night. The ten-minute dispatcher
 (`importer/scripts/content/client-version-dispatch.mjs`) compares the first page of the
 feed with the published index and starts an import of `endfield-news`,
 `endfield-events` and `endfield-stories` when a post is missing, at most once an hour.
+
+Endfield bulletin, banner, issue and briefing pictures share the staged-art pipeline.
+The news and events importers stage missing WebPs under `content-art/endfield-<sha256 of source URL>`
+with a separate `-thumb` preview. The official `cover` remains for provenance and older clients.
+The new reader uses `coverPath` only after both files appear in the pinned asset index.
+A failed download leaves the cover pending in quarantine for retry. To adopt an already
+published pair without refetching the feed, run `npm run endfield-news:refresh -- --adopt-covers`
+from `importer/`. This reconciles the news and calendar records together.
 
 ## Endfield version broadcasts
 

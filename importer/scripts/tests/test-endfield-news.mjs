@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { adoptCovers } from '../sync/sync-endfield-covers.mjs';
 import { FILE, syncEndfieldNews } from '../sync/sync-endfield-news.mjs';
 
 const cover = 'https://web-static.hg-cdn.com/upload/image/20261123/sample.PNG';
@@ -20,6 +21,7 @@ function fixture(t) {
   const run = (alter = () => {}, dryRun = false) => syncEndfieldNews({
     root, dryRun,
     fetcher: async (url, options) => {
+      if (url === cover) return new Response(Uint8Array.of(255, 216, 255));
       const page = Number(new URL(url).searchParams.get('page'));
       assert.equal(url, 'https://web-news.gryphline.com/api/bulletin?lang=en-us&code=arknights_endfield_official&page=' + page + '&pageSize=20');
       assert.equal(options.redirect, 'error');
@@ -29,7 +31,7 @@ function fixture(t) {
       return (page === 2 && alter(payload)) || Response.json(payload);
     },
   });
-  return { file, rows, run, saved: () => fs.readFileSync(file, 'utf8') };
+  return { root, file, rows, run, saved: () => fs.readFileSync(file, 'utf8') };
 }
 
 test('English news preserves leading zeroes and missing art, and sorts by seconds before projecting to UTC days', async t => {
@@ -89,4 +91,35 @@ test('an empty bulletin feed cannot create a new snapshot', async t => {
   rows.length = 0;
   await assert.rejects(run(), /Incomplete or inconsistent/);
   assert.equal(fs.existsSync(file), false);
+});
+
+test('one source stages once per size, with both sizes required for adoption across news and events', async t => {
+  const { root, run, saved } = fixture(t);
+  const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  await run();
+  const { files } = read('.cache/endfield-news-covers/staged.json');
+  const targets = Object.keys(files);
+  assert.equal(targets.length, 2);
+  assert.ok(targets.every(target => files[target].source === cover));
+  const full = targets.find(target => !target.endsWith('-thumb.webp'));
+  assert.match(full, /^content-art\/endfield-[a-f0-9]{64}\.webp$/);
+  assert.equal(JSON.parse(saved()).posts[0].coverPath, undefined);
+  const index = path.join(root, 'data/assets/external-asset-index.json');
+  fs.mkdirSync(path.dirname(index));
+  fs.writeFileSync(path.join(root, 'data/endfield-events.json'), JSON.stringify({ versions: [{ cover, entries: [{ cover }] }] }));
+  fs.writeFileSync(index, JSON.stringify({ files: [full] }));
+  await adoptCovers(root);
+  assert.equal(JSON.parse(saved()).posts[0].coverPath, undefined);
+  fs.writeFileSync(index, JSON.stringify({ files: targets }));
+  await adoptCovers(root);
+  const version = read('data/endfield-events.json').versions[0];
+  for (const row of [...JSON.parse(saved()).posts.slice(0, -1), version, ...version.entries]) {
+    assert.equal(row.coverPath, '/' + full);
+    assert.equal(row.cover, cover);
+  }
+  assert.equal(read('data/quarantine.json').entries.length, 0);
+  const adopted = saved();
+  await run();
+  assert.equal(saved(), adopted);
+  assert.ok(!fs.existsSync(path.join(root, '.cache/endfield-news-covers/staged.json')));
 });

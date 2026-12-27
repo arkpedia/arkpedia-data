@@ -45,7 +45,7 @@ function cnTiming(root, modeId) {
 }
 
 // An editorial edit to the generated mode or its window relinquishes ownership permanently.
-const fingerprint = (detail, global) => createHash('sha256').update(JSON.stringify([detail, global])).digest('hex');
+export const fingerprint = (detail, global) => createHash('sha256').update(JSON.stringify([detail, global])).digest('hex');
 const primaryOf = sources => sources.find(s => s.label === 'Official trailer') ?? sources[0];
 
 function adoptWebsiteTime(event, launch, article, report) {

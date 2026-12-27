@@ -14,6 +14,8 @@
 // version's end before its maintenance is announced: the Sanity Supply event is cut short on the
 // Americas / Europe server at the hour maintenance begins (17:00), and that end is marked
 // `expected` until a maintenance notice confirms it.
+import { beginStaging } from '../lib/staged-art.mjs';
+import { adoptCovers, mirrorCovers } from './sync-endfield-covers.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -381,6 +383,10 @@ export async function syncEndfieldEvents({ root = process.cwd(), fetcher = fetch
       }
     }
   }
+  // The staged-art pass picks up .cache/endfield-events-covers/ only after this stage succeeds.
+  await mirrorCovers(calendar.versions.flatMap(version => [version, ...version.entries]), {
+    root, fetcher, dryRun, stage: 'endfield-events', staging: dryRun ? null : beginStaging('endfield-events-covers', root),
+  });
   const text = JSON.stringify(calendar, null, 1) + '\n';
   if (!dryRun && text !== previous) {
     const temporary = `${file}.${process.pid}.tmp`;
@@ -391,6 +397,10 @@ export async function syncEndfieldEvents({ root = process.cwd(), fetcher = fetch
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--adopt-covers')) {
+    await adoptCovers();
+    process.exit(0);
+  }
   const { versions, next } = await syncEndfieldEvents({ dryRun: process.argv.includes('--dry-run') });
   for (const version of versions) console.log(`Endfield ${version.version}: ${version.entries.length} entries, until ${version.end ?? 'unknown'}${version.endExpected ? ' (expected)' : ''}`);
   if (next) console.log(`Next: ${next.title}, ${next.start}`);
