@@ -813,6 +813,48 @@ The stage book uses the same Global zone names for its alternate sixth floors.
 From IS7 onward, ending illustrations use the table’s `bgId` when published
 in the public asset index.
 
+### IS7 decision guide
+
+The separate `is7-guide` stage runs after `is-planner` and `official-names`.
+It joins the EN, JP and KR clients’ `rogue_6` records at the same
+`ArknightsAssets/ArknightsGamedata` pin. Replay it from `importer/` with
+`node scripts/sync/is7-guide.mjs` using those stages’ caches, or pass the three
+pinned `roguelike_topic_table.json` paths in EN, JP, KR order. A missing
+translation fails this stage and preserves the previous guide.
+
+Each `_enter` scene and its choices share an exact event family identifier.
+The client does not supply the complete branch graph. The guide includes
+possible follow-ups and variants, excluding hidden options and the generic
+Leave action. An encounter groups matching localized titles and backgrounds
+under one representative opening description. Repeated choices with matching
+display fields share one row. Additional IDs are preserved in `variantIds`.
+The game’s description supplies the visible effect, including any uncertainty.
+Only split complete cost or prerequisite clauses where all clients agree on
+a boundary. The color of a phrase alone does not establish an effect.
+
+Keep reviewed tactics and route links in `is7-guide.mjs`. A route's `step`
+is the zero-based position in `runs-7.json`. The model choice at Informant is
+an alternative, and the Beacon choice blocks the first two endings.
+Collectible links can be rewards, payments or prerequisites. Review advice
+against the EN battle loading tips, development tree, stage variants and
+enemy handbook when the client changes. Before publishing, verify encounter
+backgrounds and node icons in the pinned image asset manifest.
+
+The optional `floor2` section combines two independent sources.
+[Community Floor 2 candidates](../importer/config/is7-floor2/README.md) give
+ten charts with bottom-left origin, cell number `x + 5 * y`, an entry point
+and two possible exits. Use only the listed nodes and undirected edges.
+Candidates 9 and 10 share a start. Preserve the attribution and both rights
+notices in `floor2.source`. These layouts still need Global confirmation.
+
+The pinned Global `modules.rogue_6.scrap` data supplies movement Artifacts.
+Resolve names and icons from `details.rogue_6.items` using the same IDs.
+Their uses, Energy cost, target tags, random flag and displacement masks come
+from `moveScrapData` and `moveScrapRangeData`. Offsets are [dx, dy], excluding
+the origin. A null mask means full-map range subject to the target restriction.
+Expiration and post-move Energy gains come from the EN descriptions.
+Keep this inventory separate from the run’s RELIC Collectibles.
+
 ## Regional announcements from X and Naver
 
 The existing client-version dispatcher also checks [@ArknightsEN](https://x.com/ArknightsEN),

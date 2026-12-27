@@ -229,6 +229,8 @@ stage staged-art -- bash scripts/sync/publish-catalogue-assets.sh --staged
 stage endfield-stories -- npm run endfield-stories:refresh
 # Rebuild stages, runs and the list together after staged-art has refreshed map paths.
 stage is-planner --needs upstream-en,upstream-cn,simulator-tables,is-nodes,enemy-records -- node scripts/sync/is-planner-runs.mjs .cache/upstream/en-gamedata/en/gamedata/excel/roguelike_topic_table.json .cache/upstream/cn-resource/gamedata/excel/roguelike_topic_table.json --with-stages
+# Keep the multilingual decision guide separate so a regional outage leaves only the guide unchanged.
+stage is7-guide --needs is-planner,official-names -- node scripts/sync/is7-guide.mjs
 # The palette game's five swatches for every Base and Elite 2 artwork, read from
 # arkpedia-skin-assets at the commit data/assets/revisions.json pins once staged-art,
 # the last stage that moves the pins (its assets:update re-pins every asset repository),
