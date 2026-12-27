@@ -74,6 +74,8 @@ stage official-art -- node scripts/imports/import-official-art.mjs
 # Confirm CN limited/crossover rules after both clients and regional schedules are read.
 # Global mechanics must agree once available; JO/Orienteering retain regional rosters.
 stage cn-pull-odds --needs catalogue,upstream-cn,upstream-en -- node scripts/sync/sync-pull-odds.mjs
+# Keep special-mode recruits out of the collectible operator directories.
+stage temporary-operators --needs upstream-en -- node scripts/sync/sync-temporary-operators.mjs
 # Shadow mode, publishing nothing: the CN, Global, JP and KR game tables decoded from the
 # official servers ourselves (arkprts + flatc), compared by content with the mirror copies
 # this run read (scripts/imports/shadow-official-tables.py). After the stage refresh, which

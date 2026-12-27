@@ -385,6 +385,35 @@ guide for that season is written.
 `node scripts/build/build-stronghold-season.mjs` from `importer/` against the refreshed EN tables
 and push the result through `editorial`.
 
+## Temporary operators
+
+The `temporary-operators` stage reads the pinned Global checkout after `upstream-en`.
+Run `node scripts/sync/sync-temporary-operators.mjs [path-to-en-excel]` from `importer/`.
+Its only output is `source/data/temporary-operators.json`, keyed by character ID within
+an array. Never merge it into `operators-*star/` or ownership and recruitment pools.
+
+The initial Global pin is `ArknightsAssets/ArknightsGamedata@40b8daff438a09f3b560b807a8b1c69f16545fda`.
+Under `en/gamedata/excel/`, the stage joins non-obtainable `character_table` rows to
+`roguelike_topic_table` character items and single-class ticket extras, or to
+`activity_table` Stronghold Protocol shop backups. The ticket classes are search
+aliases for a reserve, which retains its actual profession. Other appearances include
+Icebreaker Games temporary lists and Positional Football Championship NPCs.
+Records only in the predefined list do not establish recruitment. Review changed
+membership against `operator-import-report.json` exclusions and check portrait and
+skill coverage before admitting a new form.
+
+Each phase carries its base attribute keyframes at level 1 and the level cap,
+before buffs, and its deployment range ID. Branches come from `uniequip_table`.
+Every rank from `skill_table` and visible talent stage without potential is available
+for the detail page. The summary uses the final rank, where zero duration means
+the table has no positive timer. Event rules may use other levels or skills.
+The regular skill range builder resolves `range_table` grids and forward extensions
+per rank. Keep these in each temporary record, since the normal range catalogue
+is keyed by operator name and the two Touch kits differ.
+Read dossier fields from `handbook_info_table.handbookDict` only for matching IDs.
+The original five named Integrated Strategies recruits have a profile and files.
+A duplicate name in another mode does not establish that it shares an archive.
+
 ## Simplified Chinese operator text
 
 The record and story stages pair Global operators against the English tables. They count

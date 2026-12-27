@@ -5,6 +5,7 @@ What `source/data/` holds. Game records live only in this repository; the Arkped
 | Area | Files/folders |
 | --- | --- |
 | Operators | `operators-*star/`, `operator-forms.json`, `operator-voice-lines.json`, `skill-ranges.json`, `skill-timings.json` |
+| Temporary operators | `temporary-operators.json` (Integrated Strategies recruits and Stronghold Protocol backups, outside the collectible roster) |
 | Stages | `stages/`, `stage-geometry/`, `stage-conditional/`, `stages-content.json`, `supply-stages.json` (derived from `stages/`), stage indexes and legends |
 | Enemies | `enemies/`, `enemy_appearances.json`, `enemy-stage-appearances.json` |
 | Events and banners | `events/`, `headhunting_banners.json`, content windows and rotations |

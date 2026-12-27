@@ -74,6 +74,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = process.cwd();
 const EN = process.env.ARKPEDIA_EN || path.join(ROOT, '.cache/upstream/en-gamedata/en/gamedata');
@@ -88,14 +89,6 @@ function readTable(name) {
     `${name} not found. Run \`npm run stages:refresh\` to sync the gamedata, or fetch it to .cache/${name}.`,
   );
 }
-
-const skillTable = readTable('skill_table.json');
-const charTable = readTable('character_table.json');
-const rangeTable = readTable('range_table.json');
-/* Amiya's Guard and Medic forms are not in character_table -- the game keeps its class
-   forms in their own table, shaped the same way. Without this the two operator records
-   would match no character at all and the run would fail rather than skip them. */
-const patchTable = readTable('char_patch_table.json');
 
 /**
  * The CN tables, for the operators global has not shipped yet.
@@ -241,7 +234,7 @@ function extendForward(cells, n) {
 
 /** How many computed extensions matched a grid the game itself names, which is the
  *  only free check on the geometry above. Reported at the end of a run. */
-const extendCheck = { named: 0, computed: 0 };
+const rangeCounts = () => ({ named: 0, computed: 0, changes: 0, unchanged: 0, offSite: 0, fromCn: 0 });
 function namedEquivalent(cells, tables) {
   const key = (list) => [...list].map(([r, c]) => `${r},${c}`).sort().join(' ');
   const want = key(cells);
@@ -308,14 +301,6 @@ const KNOWN_NAME_DRIFT = new Set([
   'Zima the Raging Tide S2',
 ]);
 
-const operators = siteOperators();
-const out = {};
-const problems = [];
-let changes = 0;
-let unchanged = 0;
-let offSite = 0;
-let fromCn = 0;
-
 /**
  * One operator, from whichever gamedata has it.
  *
@@ -325,7 +310,9 @@ let fromCn = 0;
  * back to the skill COUNT -- weaker, and the only structural signal left that the two
  * lists still line up.
  */
-function collect(charId, character, tables, source) {
+export function operatorSkillRanges(record, character, tables, source = 'en', counts = rangeCounts()) {
+  const out = {};
+  const problems = [];
   const phaseRanges = (character.phases || []).map((p) => p.rangeId).filter(Boolean);
   const skills = character.skills || [];
 
@@ -357,10 +344,9 @@ function collect(charId, character, tables, source) {
        skills whose range matches the E2 phase but not the E0 one, which would alter what
        the site shows for reasons that have nothing to do with per-level ranges. An
        extension can never equal the range it extends, so it has nothing to skip. */
-    if (rangeId && phaseRanges.includes(rangeId)) { unchanged += 1; continue; }
+    if (rangeId && phaseRanges.includes(rangeId)) { counts.unchanged += 1; continue; }
 
-    const record = operators.get(charId);
-    if (!record) { offSite += 1; continue; }
+    if (!record) { counts.offSite += 1; continue; }
 
     const baseId = phaseRanges[phaseRanges.length - 1];
     const baseRange = baseId ? croppedRange(baseId, tables.ranges) : null;
@@ -392,8 +378,8 @@ function collect(charId, character, tables, source) {
         const raw = (baseEntry?.grids || []).map((g) => [g.row ?? 0, g.col ?? 0]);
         if (!raw.some(([r, c]) => r === 0 && c === 0)) raw.push([0, 0]);
         const moved = extendForward(raw, n);
-        extendCheck.computed += 1;
-        if (namedEquivalent(moved, tables.ranges)) extendCheck.named += 1;
+        counts.computed += 1;
+        if (namedEquivalent(moved, tables.ranges)) counts.named += 1;
         grid = raw.length ? cropCells(moved) : null;
       } else {
         grid = croppedRange(id, tables.ranges);
@@ -470,7 +456,7 @@ function collect(charId, character, tables, source) {
       continue;
     }
 
-    (out[record.name] ||= {})[String(i + 1)] = {
+    out[String(i + 1)] = {
       skillName: list[i]?.name ?? null,
       /* The range it replaces, so the page can show what changed rather than only what
          it becomes. Null for an operator with no phase range at all. */
@@ -487,68 +473,95 @@ function collect(charId, character, tables, source) {
          range throughout, which is all but four of them. */
       changesAt,
     };
-    changes += 1;
-    if (source === 'cn') fromCn += 1;
+    counts.changes += 1;
+    if (source === 'cn') counts.fromCn += 1;
   }
+  if (problems.length) throw new Error(problems.join('\n'));
+  return Object.keys(out).length ? out : null;
 }
 
-for (const [charId, character] of Object.entries(charTable)) {
-  collect(charId, character, { skillTable, ranges: [rangeTable] }, 'en');
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const skillTable = readTable('skill_table.json');
+  const charTable = readTable('character_table.json');
+  const rangeTable = readTable('range_table.json');
+  /* Amiya's Guard and Medic forms are not in character_table -- the game keeps its class
+     forms in their own table, shaped the same way. Without this the two operator records
+     would match no character at all and the run would fail rather than skip them. */
+  const patchTable = readTable('char_patch_table.json');
 
-/* Then Amiya's class forms, out of char_patch_table. Global has them, the EN skill_table
-   names their skills in English, and their phases and skills are shaped exactly like a
-   character_table entry -- so they go through as an EN source, name guard and all.
-   Amiya (Guard) S2 widens 1-1 to x-2 and Amiya (Medic) S1 turns 3-3 into x-1. */
-const patchChars = patchTable.patchChars || {};
-const notInChars = [...operators.keys()].filter((charId) => !charTable[charId]);
-const patchBefore = changes;
-for (const charId of notInChars.filter((c) => patchChars[c])) {
-  collect(charId, patchChars[charId], { skillTable, ranges: [rangeTable] }, 'en');
-}
-const fromPatch = changes - patchBefore;
-
-/* Then the operators only CN has. Driven off our own records rather than off the CN
-   table, which holds thousands of characters the site will never carry. */
-const cnOnly = notInChars.filter((charId) => !patchChars[charId]);
-if (cnOnly.length) {
-  const t = cn();
-  const tables = { skillTable: t.skillTable, ranges: [t.rangeTable, rangeTable] };
-  for (const charId of cnOnly) {
-    const character = t.charTable[charId];
-    if (!character) {
-      problems.push(
-        `${operators.get(charId).name} (${charId}) is in neither gamedata, so its skill ranges cannot be read`,
-      );
-      continue;
+  const operators = siteOperators();
+  const out = {};
+  const problems = [];
+  const counts = rangeCounts();
+  function collect(charId, character, tables, source) {
+    const record = operators.get(charId);
+    try {
+      const changes = operatorSkillRanges(record, character, tables, source, counts);
+      if (changes) out[record.name] = changes;
+    } catch (error) {
+      problems.push(error.message);
     }
-    collect(charId, character, tables, 'cn');
   }
+
+  for (const [charId, character] of Object.entries(charTable)) {
+    collect(charId, character, { skillTable, ranges: [rangeTable] }, 'en');
+  }
+
+  /* Then Amiya's class forms, out of char_patch_table. Global has them, the EN skill_table
+     names their skills in English, and their phases and skills are shaped exactly like a
+     character_table entry -- so they go through as an EN source, name guard and all.
+     Amiya (Guard) S2 widens 1-1 to x-2 and Amiya (Medic) S1 turns 3-3 into x-1. */
+  const patchChars = patchTable.patchChars || {};
+  const notInChars = [...operators.keys()].filter((charId) => !charTable[charId]);
+  const patchBefore = counts.changes;
+  for (const charId of notInChars.filter((c) => patchChars[c])) {
+    collect(charId, patchChars[charId], { skillTable, ranges: [rangeTable] }, 'en');
+  }
+  const fromPatch = counts.changes - patchBefore;
+
+  /* Then the operators only CN has. Driven off our own records rather than off the CN
+     table, which holds thousands of characters the site will never carry. */
+  const cnOnly = notInChars.filter((charId) => !patchChars[charId]);
+  if (cnOnly.length) {
+    const t = cn();
+    const tables = { skillTable: t.skillTable, ranges: [t.rangeTable, rangeTable] };
+    for (const charId of cnOnly) {
+      const character = t.charTable[charId];
+      if (!character) {
+        problems.push(
+          `${operators.get(charId).name} (${charId}) is in neither gamedata, so its skill ranges cannot be read`,
+        );
+        continue;
+      }
+      collect(charId, character, tables, 'cn');
+    }
+  }
+
+  const { changes, unchanged, offSite, fromCn } = counts;
+  if (problems.length) {
+    console.error('\n[skill-ranges] the gamedata and our records disagree:');
+    for (const p of problems) console.error(`  ${p}`);
+    console.error('\nA rangeId missing from range_table means the grid cannot be drawn at all.');
+    console.error('A name disagreement means the skill lists may have diverged in order. Check');
+    console.error('the two lists side by side. If the order is fine and only the wording changed,');
+    console.error('add the slot to KNOWN_NAME_DRIFT above with a line saying why.');
+    console.error('For a CN-only operator there is no English name to compare, so the message');
+    console.error('names the two skill counts instead. Check our record against the CN table.');
+    process.exit(1);
+  }
+
+  fs.writeFileSync(
+    path.join(ROOT, 'data/skill-ranges.json'),
+    `${JSON.stringify(out, null, 2)}\n`,
+  );
+
+  console.log(`  ${changes} skills change their operator's range, across ${Object.keys(out).length} operators`);
+  console.log(
+    `  ${counts.computed} of those grids were computed by extending the operator's own range forward, `
+    + `${counts.named} of which land exactly on a grid the game itself names`,
+  );
+  console.log(`  ${unchanged} skills set a rangeId that matches the operator's own range, so nothing changes`);
+  console.log(`  ${offSite} belong to tokens, summons or operators outside the collectible roster`);
+  console.log(`  ${fromCn} of them come from the CN gamedata, for operators global has not shipped yet`);
+  console.log(`  ${fromPatch} come from char_patch_table, which is where Amiya's class forms live`);
 }
-
-if (problems.length) {
-  console.error('\n[skill-ranges] the gamedata and our records disagree:');
-  for (const p of problems) console.error(`  ${p}`);
-  console.error('\nA rangeId missing from range_table means the grid cannot be drawn at all.');
-  console.error('A name disagreement means the skill lists may have diverged in order. Check');
-  console.error('the two lists side by side. If the order is fine and only the wording changed,');
-  console.error('add the slot to KNOWN_NAME_DRIFT above with a line saying why.');
-  console.error('For a CN-only operator there is no English name to compare, so the message');
-  console.error('names the two skill counts instead. Check our record against the CN table.');
-  process.exit(1);
-}
-
-fs.writeFileSync(
-  path.join(ROOT, 'data/skill-ranges.json'),
-  `${JSON.stringify(out, null, 2)}\n`,
-);
-
-console.log(`  ${changes} skills change their operator's range, across ${Object.keys(out).length} operators`);
-console.log(
-  `  ${extendCheck.computed} of those grids were computed by extending the operator's own range forward, `
-  + `${extendCheck.named} of which land exactly on a grid the game itself names`,
-);
-console.log(`  ${unchanged} skills set a rangeId that matches the operator's own range, so nothing changes`);
-console.log(`  ${offSite} belong to tokens, summons or IS characters the site has no page for`);
-console.log(`  ${fromCn} of them come from the CN gamedata, for operators global has not shipped yet`);
-console.log(`  ${fromPatch} come from char_patch_table, which is where Amiya's class forms live`);
