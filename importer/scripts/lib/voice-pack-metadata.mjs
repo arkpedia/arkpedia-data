@@ -34,8 +34,14 @@ export function actorAliases(cn, globalTables) {
   return aliases;
 }
 
-export function normalizeVoicePack(pack, aliases) {
-  const recording = pack.audioTemplate?.match(/arkpedia-voice-(japanese|english|mandarin|korean)\//)?.[1];
+// The first four Team Rainbow operators speak English in the Japanese voice directory.
+// Keep the clip URLs intact and use the spoken language for both labels and actor aliases.
+const englishLinkage = new Set(['char_456_ash', 'char_457_blitz', 'char_458_rfrost', 'char_459_tachak']);
+
+export function normalizeVoicePack(pack, aliases, wordKey) {
+  const recording = pack.id === 'linkage' && englishLinkage.has(wordKey)
+    ? 'english'
+    : pack.audioTemplate?.match(/arkpedia-voice-(japanese|english|mandarin|korean)\//)?.[1];
   const language = { japanese: ['JP', 'Japanese'], english: ['EN', 'English'], mandarin: ['CN_MANDARIN', 'Mandarin'], korean: ['KR', 'Korean'] }[recording];
   const type = { jp: 'JP', en: 'EN', cn: 'CN_MANDARIN', kr: 'KR', cn_topolect: 'CN_TOPOLECT', spa: 'SPA', ita: 'ITA', ger: 'GER', rus: 'RUS', fre: 'FRE' }[pack.id]
     ?? (pack.id === 'linkage' ? language?.[0] : null);

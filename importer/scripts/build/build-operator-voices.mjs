@@ -383,7 +383,7 @@ async function outfitVoiceSet({ id, label, skinIds }, operatorLines) {
     skinIds,
     textLocale: enWords.length || supplementalEnWords.length ? 'en' : 'zh-CN',
     lines: recorded.map(line => ({ ...line, title: englishVoiceTitle(line.id, line.title, titles) })),
-    packs: packs.map(pack => normalizeVoicePack(pack, aliases)),
+    packs: packs.map(pack => normalizeVoicePack(pack, aliases, id)),
   };
 }
 
@@ -422,7 +422,7 @@ for (const charId of [...operatorIds()].sort()) {
   operators[charId] = {
     textLocale: enWords.length || supplementalEnWords.length || fallback.length ? 'en' : 'zh-CN',
     lines: ownLines,
-    packs: packs.map(pack => normalizeVoicePack(pack, aliases)),
+    packs: packs.map(pack => normalizeVoicePack(pack, aliases, charId)),
     // Only where an outfit has a voice of its own, so every other operator reads as before.
     ...(skinVoices.length ? { skinVoices } : {}),
   };

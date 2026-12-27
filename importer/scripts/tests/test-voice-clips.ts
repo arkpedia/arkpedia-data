@@ -1,6 +1,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('Team Rainbow speaks English even when the collaboration clips are in the Japanese directory', t => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'voice-packs-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const fixture = (name: string, data: unknown) => {
+    const file = join(dir, name + '.json');
+    fs.writeFileSync(file, JSON.stringify(data));
+    return file;
+  };
+  const first = ['char_456_ash', 'char_457_blitz', 'char_458_rfrost', 'char_459_tachak'];
+  const second = ['char_4123_ela', 'char_4124_iana', 'char_4125_rdoc', 'char_4126_fuze'];
+  const japanese = 'char_4142_laios';
+  const mandarin = 'char_4019_ncdeer';
+  const ids = [...first, ...second, japanese, mandarin];
+  const empty = fixture('empty', {});
+  const output = join(dir, 'voices.json');
+  execFileSync(process.execPath, ['scripts/build/build-operator-voices.mjs'], { env: {
+    ...process.env, ARKPEDIA_TLVR_DIR: dir, ARKPEDIA_VOICE_OUTPUT: output,
+    ARKPEDIA_EN_CHARWORDS: fixture('words', {
+      charWords: ids.map(charId => ({ charId, wordKey: charId, voiceId: 'CN_001' })),
+      voiceLangDict: Object.fromEntries(ids.map(id => [id, { dict: { LINKAGE: { cvName: ['Actor'] } } }])),
+    }),
+    ARKPEDIA_EN_SUPPLEMENTAL_CHARWORDS: empty, ARKPEDIA_CN_CHARWORDS: empty,
+    ARKPEDIA_EN_SKINS: empty, ARKPEDIA_CN_SKINS: empty, ARKPEDIA_VOICE_INDEX: empty,
+    ARKPEDIA_VOICE_ASSET_INDEX: fixture('folders', {
+      voice: [...first, japanese], voice_en: second, voice_cn: [mandarin],
+    }),
+  } });
+  const { operators } = JSON.parse(fs.readFileSync(output, 'utf8'));
+  const source = JSON.parse(fs.readFileSync('data/operator-voice-lines.json', 'utf8')).operators;
+  for (const id of ids) {
+    const label = id === japanese ? 'Japanese' : id === mandarin ? 'Mandarin' : 'English';
+    const pack = operators[id].packs[0];
+    assert.equal(pack.label, label, id);
+    assert.equal(pack.id, 'linkage');
+    assert.equal(source[id].packs[0].label, label, id);
+    const repo = first.includes(id) ? 'japanese' : label.toLowerCase();
+    assert.ok(pack.audioTemplate.includes(`/arkpedia-voice-${repo}/main/current/${id}/`), id);
+  }
+});
 
 /* The import's asset-revisions stage adopts the day's pins and checks the files at them
    (update-asset-revisions.mjs runs check-published-assets.mjs). The voice lines are rebuilt
