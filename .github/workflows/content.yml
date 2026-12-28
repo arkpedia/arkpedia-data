@@ -2,6 +2,12 @@ name: Content release
 on:
   push:
     branches: [main, refresh/content]
+    # A change confined to the asset dispatch itself must not promote a new data SHA.
+    paths-ignore:
+      - .github/workflows/content.yml
+      - scripts/event-media-pin.mjs
+      - scripts/event-media-pin.test.mjs
+      - tools/asset-publisher/README.md
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,6 +18,11 @@ on:
         type: string
       animation_revision:
         description: 'Optional full arkpedia-l2d-assets commit to mirror without changing the live data pointer'
+        required: false
+        type: string
+        default: ''
+      image_revision:
+        description: 'Full arkpedia-image-assets commit to mirror alone. Leave revision and animation_revision blank.'
         required: false
         type: string
         default: ''
@@ -112,6 +123,9 @@ jobs:
       - name: Select the validated immutable release
         env:
           REVISION: ${{ inputs.revision }}
+          IMAGE_REVISION: ${{ inputs.image_revision }}
+          ANIMATION_REVISION: ${{ inputs.animation_revision }}
+          UNIFIED_ASSETS: ${{ vars.ARKPEDIA_UNIFIED_ASSETS }}
         run: |
           set -euo pipefail
           revision="${REVISION:-$GITHUB_SHA}"
@@ -119,6 +133,10 @@ jobs:
           git merge-base --is-ancestor "$revision" origin/main
           git checkout --detach "$revision"
           node scripts/validate-release.mjs
+          if [ -n "$IMAGE_REVISION" ]; then
+            node "$RUNNER_TEMP/event-media-tools/event-media-pin.mjs" "$RUNNER_TEMP/asset-pins.json"
+            exit 0
+          fi
           # Copy small compiled payloads first, including the current live snapshot
           # during initial migration. Readers keep that pointer until all media completes.
           node --input-type=module - "$revision" <<'JS'
@@ -167,7 +185,7 @@ jobs:
         if: vars.ARKPEDIA_UNIFIED_ASSETS == 'true'
         run: node "$RUNNER_TEMP/arkpedia-asset-publisher/unified-assets.mjs" --apply --pins="$RUNNER_TEMP/asset-pins.json" --cache="$RUNNER_TOOL_CACHE/arkpedia-public-git" --max-new-bytes="$NATIVE_NEW_BYTES" --max-total-bytes="$NATIVE_TOTAL_BYTES" --report="$RUNNER_TEMP/native-assets-receipts.json"
         env:
-          ARKPEDIA_NATIVE_MEDIA_REUSE: ${{ inputs.animation_revision && 'true' || vars.ARKPEDIA_NATIVE_MEDIA_REUSE }}
+          ARKPEDIA_NATIVE_MEDIA_REUSE: ${{ (inputs.animation_revision || inputs.image_revision) && 'true' || vars.ARKPEDIA_NATIVE_MEDIA_REUSE }}
           ARKPEDIA_NATIVE_MEDIA_FILE_REUSE: ${{ vars.ARKPEDIA_NATIVE_MEDIA_FILE_REUSE }}
           ARKPEDIA_R2_ACCOUNT_ID: '1ff51c10571eaa9934bc451e1bfdb361'
           ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID: ${{ secrets.ARKPEDIA_NATIVE_R2_ACCESS_KEY_ID }}
@@ -183,7 +201,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.animation_revision
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.animation_revision && !inputs.image_revision
     needs: [validate, mirror]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -250,7 +268,7 @@ jobs:
   # live release pointer. Each batch takes and releases the publisher lease itself; published revisions are
   # skipped on later releases, and no batch starts after 20 minutes, so a large backlog finishes over runs.
   simulator_art:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.ARKPEDIA_UNIFIED_ASSETS == 'true' && !inputs.animation_revision
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.ARKPEDIA_UNIFIED_ASSETS == 'true' && !inputs.animation_revision && !inputs.image_revision
     needs: [validate, mirror, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 45
