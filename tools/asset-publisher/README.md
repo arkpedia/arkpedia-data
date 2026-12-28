@@ -111,7 +111,23 @@ Its optional publisher uses the same two switches as the main mirror. SD and
 L2D models always stay in complete bundles on version 1 maps.
 The app's `docs/development/unified-asset-storage.md` has the full description.
 
-## Event media before a site Preview
+## Images before a content release
+
+Dispatch **Content release** (`content.yml`) on `main` with only `image_revision`
+set to a reviewed 40-character lowercase commit SHA from `arkpedia-image-assets`.
+Leave `revision` and `animation_revision` blank. The job validates the current
+release and sends only the image pin to unified storage. It requires unified
+publication and uses the existing lease, byte limits, native reuse checks and
+receipt verification. Check the receipt and public image URLs before adopting
+the revision. Both image and animation dispatches skip the live pointer,
+editorial sync and simulator backfill.
+
+Pushes confined to `content.yml`, the event media pin helper, its test and this
+README skip publication. A push that includes source or release changes still
+runs the normal workflow. The heartbeat may flag a tooling-only main commit
+after one hour until the next content release.
+
+## Event animations before a content release
 
 The existing Content release owner accepts an optional `animation_revision`: a
 full immutable `arkpedia-l2d-assets` commit. This uses the same unified publisher,
