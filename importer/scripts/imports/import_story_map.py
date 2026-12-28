@@ -4,6 +4,7 @@ into data/story-map.json, for the Story page (pages/story.tsx) to draw with ever
 into Timo's Arknights Story Reader.
 
     python3 scripts/imports/import_story_map.py
+    python3 scripts/imports/import_story_map.py --manga-only
 
 THE BOARD is a public Canva whiteboard (BOARD). Its view page carries the whole board as data,
 in the JSON it boots from (`window['bootstrap'] = JSON.parse('...')`): every picture, text, line
@@ -36,11 +37,14 @@ it is, placed or not, and one the site drops is kept too. What the site says of 
 its latest chapter, when it was last updated) is refreshed every run; the title, link and place
 are a person's to change. `onBoard` names the board picture a comic
 already is (the Rhine Lab volume), which the page then does not draw twice. Each cover is staged
-like the board's pictures, as story-map/<id>.webp.
+like the board's pictures, as story-map/<id>.webp. The reader metadata for those same
+IDs goes to data/story-manga.json. --manga-only refreshes that file from the existing
+map without touching the board, its placement data or any artwork.
 """
 from published_assets import published_assets
 from quarantine import report
 from staged_art import Staging
+from story_manga import comic_id, comic_url, refresh_reader
 import io
 import json
 import math
@@ -310,16 +314,6 @@ class Reader:
 
 
 COMICS = 'https://www.arknights.global/api/resource/comic/list?index=1&size=999'
-COMIC_PAGE = 'https://www.arknights.global/comic'
-
-
-def comic_id(name):
-    return 'manga-' + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
-
-
-def comic_url(name):
-    """The comic's page on the Global site, at its first chapter (the site's own link shape)."""
-    return f'{COMIC_PAGE}?name={urllib.parse.quote(name, safe="")}&chapter=1'
 
 
 def blurb(html):
@@ -336,19 +330,23 @@ def manga(previous, published, staging, alerts):
     kept = {item['id']: item for item in previous}
     order = [item['id'] for item in previous]
     try:
-        rows = json.loads(fetch(COMICS))['data']['rows']
-        if not isinstance(rows, list):
-            raise ValueError(f'the comic list answered {type(rows).__name__}, not a list')
+        response = json.loads(fetch(COMICS))
+        rows = response['data']['rows']
+        if (response['code'] != 0 or not isinstance(rows, list) or not rows
+                or response['data']['count'] != len(rows)):
+            raise ValueError('incomplete comic catalogue')
     except Exception as exc:  # noqa: BLE001 -- the comic list is enrichment, never a gate
         print(f'  the official comic list could not be read: {exc}', file=sys.stderr)
         alerts.append({'key': 'story-map-manga', 'action': 'published-partial', 'sourceRef': COMICS,
                        'reason': 'The official comic list could not be read; the story map keeps the manga it already had.'})
         rows = []
+    listed = set()
     for row in rows:
         name = (row.get('name') or '').strip()
         if not name:
             continue
         mid = comic_id(name)
+        listed.add(mid)
         if mid not in kept:
             kept[mid] = {'id': mid, 'title': name, 'url': comic_url(name), 'section': None}
             order.append(mid)
@@ -357,9 +355,9 @@ def manga(previous, published, staging, alerts):
         # The flat cover the site's comic list shows (smallImage); bigImage is a mock-up of a book.
         item['cover'] = row.get('smallImage') or row.get('bigImage') or item.get('cover')
         item['description'] = blurb(row.get('comicDescribe'))
-        if isinstance(row.get('latestChapter'), int) and row['latestChapter'] > 0:
+        if type(row.get('latestChapter')) is int and row['latestChapter'] >= (item.get('chapters') or 1):
             item['chapters'] = row['latestChapter']
-            item['latestUrl'] = f'{COMIC_PAGE}?name={urllib.parse.quote(name, safe="")}&chapter={row["latestChapter"]}'
+            item['latestUrl'] = comic_url(name, row['latestChapter'])
         if isinstance(row.get('updateTime'), (int, float)) and row['updateTime'] > 0:
             item['updated'] = time.strftime('%Y-%m-%d', time.gmtime(row['updateTime'] / 1000))
     staged = 0
@@ -376,7 +374,10 @@ def manga(previous, published, staging, alerts):
             except Exception as exc:  # noqa: BLE001
                 print(f'  cover of {item["title"]}: {exc}', file=sys.stderr)
         item['image'] = target if target in published else None
-    return [kept[mid] for mid in order], staged
+    comics = [kept[mid] for mid in order]
+    if listed:
+        refresh_reader([item for item in comics if item['id'] in listed], fetch, root, alerts)
+    return comics, staged
 
 
 def main():
@@ -464,4 +465,10 @@ def main():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--manga-only']:
+        with open(OUT, encoding='utf-8') as f:
+            comics = json.load(f)['manga']
+        alerts = []
+        refresh_reader(comics, fetch, root, alerts)
+        sys.exit(1 if alerts else 0)
     sys.exit(main())

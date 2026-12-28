@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image, ImageDraw
 
@@ -188,7 +189,14 @@ class ImportTests(unittest.TestCase):
             if '/covers/' in url:
                 return covers[url.rsplit('/', 1)[1][:-4]][1]
             if url == story.COMICS:
-                return json.dumps({'data': {'rows': self.comics}}).encode()
+                return json.dumps({'code': 0, 'data': {'count': len(self.comics or []), 'rows': self.comics}}).encode()
+            if '/api/resource/comic/details?' in url:
+                name = parse_qs(urlsplit(url).query)['name'][0]
+                count = next(row['latestChapter'] for row in self.comics if row['name'] == name)
+                rows = [{'name': name, 'chapter': n, 'detailsName': f'Part {n}', 'read': 'right',
+                         'detailsContent': [f'https://webusstatic.yo-star.com/web-cms-test/upload/content/2026/07/22/{n}.png']}
+                        for n in range(1, count + 1)]
+                return json.dumps({'code': 0, 'data': {'count': count, 'rows': rows}}).encode()
             if url.startswith('https://covers.example/'):
                 return art(77)
             if url.endswith('json/catalog.en.json'):
@@ -254,6 +262,8 @@ class ImportTests(unittest.TestCase):
         comics = {c['id']: c for c in json.loads(self.out.read_text())['manga']}
         sui = comics['manga-sui-s-daily-slices-time-for-reunion']
         self.assertIsNone(sui['section'])
+        reader = self.root/'data/story-manga.json'
+        self.assertEqual(set(json.loads(reader.read_text())['series']), set(comics))
         self.assertEqual(sui['url'], 'https://www.arknights.global/comic?name=Sui%27s%20Daily%20Slices%3A%20Time%20for%20Reunion&chapter=1')
         self.assertEqual((sui['description'], sui['chapters'], sui['updated']), ('Dishes, people, and time aplenty.', 1, '2026-07-22'))
         self.assertEqual(comics['manga-operations-preparation-detachment-a1']['latestUrl'][-11:], '&chapter=13')
@@ -269,16 +279,22 @@ class ImportTests(unittest.TestCase):
         story.main()
         comics = {c['id']: c for c in json.loads(self.out.read_text())['manga']}
         self.assertEqual((comics['manga-sui-s-daily-slices-time-for-reunion']['section'], comics['manga-sui-s-daily-slices-time-for-reunion']['chapters']), ('Sui', 2))
+        chapters = json.loads(reader.read_text())['series'][sui['id']]['chapters']
+        self.assertEqual([c['number'] for c in chapters], [1, 2])
         self.assertIn('manga-operations-preparation-detachment-a1', comics, 'a comic the site drops is kept')
+        self.assertIn('manga-operations-preparation-detachment-a1', json.loads(reader.read_text())['series'])
 
     def test_an_unreadable_comic_list_keeps_the_manga_and_says_so(self):
         story.main()
         before = json.loads(self.out.read_text())['manga']
-        self.comics = None
-        self.reports.clear()
-        story.main()
-        self.assertEqual([c['id'] for c in json.loads(self.out.read_text())['manga']], [c['id'] for c in before])
-        self.assertIn('story-map-manga', self.alerts())
+        reader = self.root/'data/story-manga.json'
+        previous = reader.read_bytes()
+        for self.comics in (None, []):
+            self.reports.clear()
+            story.main()
+            self.assertEqual([c['id'] for c in json.loads(self.out.read_text())['manga']], [c['id'] for c in before])
+            self.assertIn('story-map-manga', self.alerts())
+            self.assertEqual(reader.read_bytes(), previous)
 
 
 if __name__ == '__main__':

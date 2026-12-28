@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import { importIS7, putNativeRogue } from '../lib/native-rogue.mjs';
+
+const fresh = () => ({ entries: [{ id: 'rogue_5', category: 'rogue' }, { id: 'sandbox', category: 'sandbox' }], chapters: {} });
+const table = {
+  topics: { rogue_6: { name: 'The Black Flow of the Drowning Seekers', startTime: 1 } },
+  details: { rogue_6: {
+    monthSquad: {
+      month_team_1: { teamName: 'Fearless', chatId: 'chat1', startTime: 0 },
+      month_team_2: { startTime: 10 },
+    },
+    archiveComp: {
+      endbook: { endbook: { first: {
+        title: 'Reboot', avgId: 'Obt/Roguelike/RO6/level_rogue6_ending_1',
+        clientEndbookItemDatas: [{ endbookName: 'A Glowing Sapling', textId: 'Obt/Rogue/rogue_6/Endbook/endbook_rogue_6_1_1' }],
+      } } },
+      chat: { chat: { chat1: { chatItemList: [1,3,5].map((floor, i) => ({ floor, chatStoryId: 'Obt/Rogue/rogue_6/MonthRecord/month_record_rogue_6_1_' + (i + 1) })) } } },
+    },
+  } },
+};
+const read = row => ({ path: row.storyTxt });
+
+test('IS7 keeps paired script paths and native indices, with one group per released monthly squad', () => {
+  const library = fresh();
+  const output = importIS7(library, table, read, 2000);
+  assert.deepEqual(library.entries.map(e => e.id), ['rogue_5', 'rogue_6', 'rogue_6_month_team_1', 'sandbox']);
+  assert.equal(library.entries[2].title, table.topics.rogue_6.name + ' · M1 - Fearless');
+  assert.deepEqual(output.get('rogue_6').sections.map(s => s.path), [
+    'obt/roguelike/ro6/level_rogue6_entry', 'obt/roguelike/ro6/level_rogue6_ending_1', 'obt/rogue/rogue_6/endbook/endbook_rogue_6_1_1',
+  ]);
+  assert.deepEqual(library.chapters.rogue_6, [[0,'','Prologue',''],[1,'','Reboot',''],[2,'','Reboot - A Glowing Sapling','']]);
+  assert.deepEqual(library.chapters.rogue_6_month_team_1.map(row => row[2]), ['Floor 1','Floor 3','Floor 5']);
+  const previous = structuredClone(library);
+  importIS7(library, table, read, 2000);
+  assert.deepEqual(library, previous);
+  const refresh = fresh();
+  refresh.entries.splice(1, 0, { id: 'rogue_6', category: 'rogue' });
+  for (const entry of previous.entries.filter(e => e.from === 'tables')) putNativeRogue(refresh, entry, previous.chapters[entry.id]);
+  assert.deepEqual(refresh, previous);
+});
+
+test('incomplete updates fail before the reader writes out a partial story', () => {
+  assert.throws(() => importIS7(fresh(), table, row => row.storyName === 'Prologue' ? undefined : read(row), 2000), /Missing English/);
+  const library = fresh();
+  importIS7(library, table, read, 2000);
+  const partial = structuredClone(table);
+  partial.details.rogue_6.archiveComp.chat.chat.chat1.chatItemList.pop();
+  assert.throws(() => importIS7(library, partial, read, 2000), /Missing IS7 sections/);
+});
+
+test('the shipped story groups point to all available native episodes in English archive order', () => {
+  const json = file => JSON.parse(fs.readFileSync('data/' + file + '.json', 'utf8'));
+  const { entries } = json('story-library');
+  const { chapters } = json('story-chapters');
+  const { ids } = json('story-reader/index');
+  for (const id of ['rogue_6', 'rogue_6_month_team_1']) {
+    assert.equal(ids.filter(key => key === id).length, 1);
+    assert.deepEqual(entries.filter(e => e.id === id).map(e => e.url), ['/story/read?chapter=' + id]);
+    const { sections } = json('story-reader/' + id);
+    assert.deepEqual(chapters[id], sections.map((s, i) => [i, s.code, s.title, s.tag]));
+    assert.ok(sections.every(s => s.text.trim()));
+  }
+  assert.deepEqual([0,1,5,9,12].map(i => chapters.rogue_6[i][2]), ['Prologue','Reboot','Reshape','Reconcile','Reconcile - The Greatest Manor']);
+  assert.deepEqual(chapters.rogue_6_month_team_1.map(row => row[2]), ['Floor 1','Floor 3','Floor 5']);
+});
+
+test('the IS7 opening keeps the agent in dialogue and both silent appearances on the existing sound timeline', () => {
+  const [opening] = JSON.parse(fs.readFileSync('data/story-reader/rogue_6.json', 'utf8')).sections;
+  const text = opening.text.split('\n');
+  const row = text.findIndex(line => line.endsWith('...Hm?'));
+  assert.ok(row > 0);
+  assert.ok(text[row - 1].startsWith('[name="Maylander Agent"]'));
+  assert.equal(opening.frames[row - 1].m, 'avg_npc_2046_1$1.png');
+  assert.ok(opening.frames[row].m.startsWith('avg_npc_1663_1/'));
+  const cues = opening.cues[row];
+  assert.deepEqual(cues.filter(cue => cue.kind === 'tableau'), [
+    { kind:'tableau', at:1, duration:1.5, m:'avg_4229_aphris_1/avg_4229_aphris_1#9$1.png' },
+    { kind:'tableau', at:4, duration:2.5, l:'avg_npc_1271_1$1.png', r:'avg_npc_1272_1$1.png' },
+  ]);
+  assert.deepEqual(cues.filter(cue => cue.key === 'd_gen_soldiersrun').map(cue => cue.at), [4, 6.5]);
+});
