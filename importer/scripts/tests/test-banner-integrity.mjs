@@ -90,6 +90,22 @@ test('two successive CN + EN imports keep Joint Operation timing only, then an E
     assert.equal(current.banner_image, null);
     assert.equal(globalBannerPreview(current).global_window.startAt, '2027-02-01T11:00:00.000Z');
   }
+  // A wiki Global date also links the pool when only the catalogue stage
+  // runs. Verify the intermediate result before recurring-banners can fix it.
+  let dated = [];
+  for (let i = 0; i < 2; i++) {
+    const calendar = reconcileCalendars({ banners: dated, events: [], operators, cn, en, now,
+      bannerRows: [{ ...row[0], start: '2027/02/01' }], eventRows: [], announced: { events: [], banners: [] } });
+    dated = calendar.banners;
+    const linked = dated.find(b => b.globalPoolId === 'NORM_EN_TEST_24');
+    assert.equal(linked.globalLineupPending, true);
+    assert.equal(linked.global_date_estimated, false);
+    assert.equal(linked.lineupSource, 'pending');
+    assert.deepEqual(linked.six_stars, []);
+    assert.deepEqual(linked.five_stars, []);
+    assert.equal(linked.banner_image, null);
+    assert.deepEqual(calendar.media, []);
+  }
   const notice = { url: 'https://www.arknights.global/news/99999', lines: [
     '02 TARGETED OPERATOR HEADHUNTING OPEN: JOINT OPERATION',
     'DURATION: February 1, 2027, 04:00 – February 15, 2027, 03:59 (UTC-7)',

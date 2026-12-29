@@ -911,9 +911,26 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
   }
   // Pool ids first, so every step below finds a record by its pool.
   const linked = { cn: 0, global: 0 }, undecided = new Set();
+  // Catalogue-only imports can link a forecast before recurring-banners has
+  // checked EN choices. A date confirms timing only, even when the wiki has
+  // already moved the row onto its Global page.
+  const linkGlobal = (banner, pool) => {
+    if (!banner.globalPoolId && GLOBAL_ART_KINDS.has(banner.pull_type)
+      && !(banner.lineupSource === 'announcement' && savedGlobalBannerNotice(banner, pool))) {
+      Object.assign(banner, { globalLineupPending: true, lineupSource: 'pending', banner_image: null,
+        six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [] });
+      delete banner.announcedLineup;
+    }
+    if (banner.globalLineupPending || banner.global_date_estimated) banner.global_date_estimated = false;
+    banner.globalPoolId = pool.gachaPoolId;
+  };
   for (const [region, tables] of [['cn', cn], ['global', en]]) {
     const result = linkPools(nextBanners, list(tables.gacha?.gachaPoolClient), region);
-    for (const { index, poolId } of result.links) { nextBanners[index][POOL_REGIONS[region].id] = poolId; linked[region]++; }
+    for (const { index, poolId } of result.links) {
+      if (region === 'global') linkGlobal(nextBanners[index], tables.gacha.gachaPoolClient.find(p => p.gachaPoolId === poolId));
+      else nextBanners[index].cnPoolId = poolId;
+      linked[region]++;
+    }
     quarantine.push(...poolQuarantine(result, region, nowSeconds));
     // A CN pool no record holds is published from the client below, unless a record
     // might be it: that would be a second, Chinese-named record of the same banner.
@@ -1054,7 +1071,7 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
       // Existing Global titles are stable application keys, including rerun/edition suffixes. A
       // pool whose name is not its banner's own still gives the record its id and Global window.
       if (namesItsBanner(pool) && !banner.global_date && fold(banner.name)!==fold(officialName)) { rename(banner,officialName); banner.nameStatus='en-official'; }
-      banner.globalPoolId = pool.gachaPoolId;
+      linkGlobal(banner, pool);
       banner.global_date = `${serverDay(pool.openTime,SERVER_TIME.en.offset)}–${serverDay(pool.endTime,SERVER_TIME.en.offset)}`;
       const savedNotice = savedGlobalBannerNotice(banner, pool);
       if (!savedNotice) {
