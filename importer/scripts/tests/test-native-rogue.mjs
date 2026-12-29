@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
-import { putNative } from '../lib/native-story.mjs';
+import { putNative } from '../lib/story-reader-catalogue.mjs';
 import { importNativeRogue } from '../lib/native-rogue.mjs';
 
 const fresh = () => ({ entries: [{ id: 'rogue_5', category: 'rogue' }, { id: 'sandbox', category: 'sandbox' }], chapters: {} });

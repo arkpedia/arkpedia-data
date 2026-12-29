@@ -1,29 +1,5 @@
 import { chapterSections, timoEntries } from './timo-chapters.mjs';
 
-const row = (storyTxt, storyName) => ({ storyTxt, storyName });
-
-/** Keep script paths paired with the same labels and order for both readers. */
-export function rogueStoryGroups(id, topic, detail, hasScript) {
-  const number = /_(\d+)/.exec(id)?.[1];
-  const rows = [];
-  const prologue = `obt/roguelike/ro${number}/level_rogue${number}_entry`;
-  if (hasScript(prologue)) rows.push(row(prologue, 'Prologue'));
-  const endbook = detail.archiveComp?.endbook?.endbook ?? {};
-  if (!Object.keys(endbook).length) {
-    for (const [key, ending] of Object.entries(detail.endings ?? {})) rows.push(row(`obt/roguelike/ro${number}/level_rogue${number}_ending_${key.split('_').at(-1)}`, ending.name));
-  } else for (const book of Object.values(endbook)) {
-    rows.push(row(book.avgId?.toLowerCase(), book.title));
-    for (const part of Object.values(book.clientEndbookItemDatas ?? {})) rows.push(row(part.textId?.toLowerCase(), `${book.title} - ${part.endbookName}`));
-  }
-  const groups = [{ id, title: topic.name, rows }];
-  Object.entries(detail.monthSquad ?? {}).forEach(([key, squad], index) => {
-    const chat = detail.archiveComp?.chat?.chat?.[squad.chatId];
-    const rows = Object.values(chat?.clientChatItemData ?? chat?.chatItemList ?? {}).map(part => row(part.chatStoryId?.toLowerCase(), `Floor ${part.chatFloor ?? part.floor}`));
-    groups.push({ id: `${id}_${key}`, title: `${topic.name} · M${index + 1} - ${squad.teamName}`, rows, startTime: squad.startTime });
-  });
-  return groups;
-}
-
 /** Timo's public catalog.js category rules, read as data; no remote code is executed.
  * Keep the library independent of the community board and retain the reader's group IDs. */
 export function timoLibrary(catalog) {
@@ -34,6 +10,7 @@ export function timoLibrary(catalog) {
   const seen = new Set();
   const ops = catalog.ops ?? {};
   const shortNames = Object.fromEntries(Object.entries(ops).map(([id, pair]) => [id.split('_').slice(2).join('_'), pair[0] || pair[1] || id]));
+  const row = (storyTxt, storyName) => ({ storyTxt, storyName });
   function add(id, category, title, rows) {
     if (seen.has(id)) throw new Error(`Duplicate reader group: ${id}`);
     seen.add(id);
@@ -64,9 +41,24 @@ export function timoLibrary(catalog) {
     add('rogue_0', 'rogue', catalog.rogue.legacy || "Ceobe's Fungimist", ['Prologue', 'Dust of Dreams', 'Perplexed Traveler', 'Return to the Wilds'].map((title, i) => row(`activities/act12d6/level_act12d6_${i ? `ending_${i}` : 'entry'}`, title)));
     const keys = new Set((catalog.storyKeys ?? []).map(key => key.toLowerCase()));
     for (const [id, topic] of Object.entries(catalog.rogue.topics ?? {})) {
-      for (const group of rogueStoryGroups(id, topic, catalog.rogue.details?.[id] ?? {}, key => keys.has(key))) {
-        add(group.id, 'rogue', group.title, group.rows);
+      const number = /_(\d+)/.exec(id)?.[1];
+      const detail = catalog.rogue.details?.[id] ?? {};
+      const rows = [];
+      const prologue = `obt/roguelike/ro${number}/level_rogue${number}_entry`;
+      if (keys.has(prologue)) rows.push(row(prologue, 'Prologue'));
+      const endbook = detail.archiveComp?.endbook?.endbook ?? {};
+      if (!Object.keys(endbook).length) {
+        for (const [key, ending] of Object.entries(detail.endings ?? {})) rows.push(row(`obt/roguelike/ro${number}/level_rogue${number}_ending_${key.split('_').at(-1)}`, ending.name));
+      } else for (const book of Object.values(endbook)) {
+        rows.push(row(book.avgId?.toLowerCase(), book.title));
+        for (const part of Object.values(book.clientEndbookItemDatas ?? {})) rows.push(row(part.textId?.toLowerCase(), `${book.title} - ${part.endbookName}`));
       }
+      add(id, 'rogue', topic.name, rows);
+      Object.entries(detail.monthSquad ?? {}).forEach(([key, squad], index) => {
+        const chat = detail.archiveComp?.chat?.chat?.[squad.chatId];
+        const rows = Object.values(chat?.clientChatItemData ?? chat?.chatItemList ?? {}).map(part => row(part.chatStoryId?.toLowerCase(), `Floor ${part.chatFloor ?? part.floor}`));
+        add(`${id}_${key}`, 'rogue', `${topic.name} · M${index + 1} - ${squad.teamName}`, rows);
+      });
     }
   }
   for (const [id, info] of Object.entries(catalog.sandbox?.basicInfo ?? {})) {

@@ -34,7 +34,7 @@ is past the published tables and its mirror already carries the new version, and
 application's content watcher compiles it as soon as it sees it.
 
 **Some stages, by hand.** `import.yml` with `stages: story-map` (comma-separated; the admin's
-story map refresh starts it this way) includes `story-manga`, with `staged-art`, which publishes
+story map refresh starts it this way) includes `story-board` and `story-manga`, with `staged-art`, which publishes
 the art they staged, and `completeness`, the release's gate. Every other record stays as last
 published, the stages it passed over keep their quarantine holds, and the run is named
 "Import stages: story-map" so the admin can find it. Its commit says "patch", with the stages in
@@ -178,10 +178,12 @@ or shortened series keep their previous chapters and are reported in quarantine.
 A new series can appear without a map section or a cover. Editorial links and
 placement remain intact, including Rhine Lab's existing `onBoard` picture.
 
-Covers stage in `.cache/story-manga/` for publication under `story-map/`.
-The staged-art publisher uses `--manga-only --adopt` to attach verified artwork
-without fetching a second catalogue. The board importer uses `--board-only`.
-Selecting `story-map` in the workflow still runs both stages.
+Selecting `story-map` runs both the `story-board` and `story-manga` stages.
+Selecting `story-manga` alone skips the board. In either case `story-map`
+collects cover art under the shared publisher's existing `.cache/story-map/`
+directory. Its `--stage-art` step includes board images only if this run's
+`story-board` succeeded. The publisher sets `ARKPEDIA_ART_ADOPTION=1` to attach
+verified images without fetching either catalogue again.
 
 Use the [official viewer](https://www.arknights.global/comic-detail?name=Rhodes%20Island%27s%20Records%20Of%20Originium%20-%20Rhine%20Lab&chapter=1)
 chapter number for links. A title such as Episode 0 can mean chapter 1, and

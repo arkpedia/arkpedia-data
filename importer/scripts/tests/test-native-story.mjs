@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { importReview, mergeRows, nativeCatalogue } from '../lib/native-story.mjs';
+import { importReview, mergeRows, nativeCatalogue } from '../lib/story-reader-catalogue.mjs';
 import fs from 'node:fs';
 import { chapterSections } from '../lib/timo-chapters.mjs';
 import { stageSelection } from '../content/run-stage.mjs';
@@ -92,7 +92,9 @@ test('an incomplete newcomer waits, a missing published script aborts before wri
 
 test('manual map refresh still includes independent manga, and reader selection obtains pinned EN', () => {
   assert.ok(stageSelection(process.cwd(), 'story-map').has('story-manga'));
-  assert.ok(!stageSelection(process.cwd(), 'story-manga').has('story-map'));
+  assert.ok(stageSelection(process.cwd(), 'story-map').has('story-board'));
+  const manga = stageSelection(process.cwd(), 'story-manga');
+  assert.ok(manga.has('story-map') && !manga.has('story-board'));
   const selected = stageSelection(process.cwd(), 'story-reader');
   assert.ok(selected.has('upstream-en') && selected.has('pin-upstream'));
 });

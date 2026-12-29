@@ -11,6 +11,7 @@ import random
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -234,11 +235,13 @@ class ImportTests(unittest.TestCase):
         self.assertIsNone(self.pictures()['M00']['image'])
         staged = json.loads((self.root/'.cache/story-map/staged.json').read_text())['files']
         self.assertIn('story-map/M00.webp', staged)
+        self.assertIn('story-map/manga-operations-preparation-detachment-a1.webp', staged)
         self.assertIn('story-map-art:M00', self.alerts())
         self.published = {f'story-map/M{i:02d}.webp' for i in range(14)} | {
             f'story-map/{story.comic_id(c["name"])}.webp' for c in self.comics}
         self.reports.clear()
-        story.main()
+        with patch.dict(os.environ, ARKPEDIA_ART_ADOPTION='1'):
+            story.main()
         self.assertEqual(self.pictures()['M00']['image'], 'story-map/M00.webp')
         self.assertFalse(any(key.startswith('story-map-art:') for key in self.alerts()))
 
@@ -269,7 +272,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual((sui['description'], sui['chapters'], sui['updated']), ('Dishes, people, and time aplenty.', 1, '2026-07-22'))
         self.assertEqual(comics['manga-operations-preparation-detachment-a1']['latestUrl'][-11:], '&chapter=13')
         self.assertEqual(sui['cover'], CDN + 'sui.png', 'the flat cover, not the book mock-up')
-        self.assertIn('story-map/manga-sui-s-daily-slices-time-for-reunion.webp', json.loads((self.root/'.cache/story-manga/staged.json').read_text())['files'])
+        self.assertIn('story-map/manga-sui-s-daily-slices-time-for-reunion.webp', json.loads((self.root/'.cache/story-map/staged.json').read_text())['files'])
         # A person places one; the site then adds a chapter and drops the other.
         record = json.loads(self.out.read_text())
         for comic in record['manga']:
@@ -304,6 +307,12 @@ class ImportTests(unittest.TestCase):
             story.main(['--board-only'])
         story.fetch = fetch
         story.main(['--manga-only'])
+        (self.root/'data/stage-report.json').write_text(json.dumps({'stages': [
+            {'stage': 'story-board', 'status': 'failed'}, {'stage': 'story-manga', 'status': 'ok'}]}))
+        story.main(['--stage-art'])
+        staged = json.loads((self.root/'.cache/story-map/staged.json').read_text())['files']
+        self.assertEqual(len(staged), 2)
+        self.assertTrue(all(path.startswith('story-map/manga-') for path in staged))
         saved = json.loads(self.out.read_text())
         comics = saved.pop('manga')
         self.assertEqual(saved, board)
@@ -313,7 +322,8 @@ class ImportTests(unittest.TestCase):
         self.assertIsNone(comics[0]['image'])
         self.published = {f'story-map/{c["id"]}.webp' for c in comics}
         calls.clear()
-        story.main(['--manga-only', '--adopt'])
+        with patch.dict(os.environ, ARKPEDIA_ART_ADOPTION='1'):
+            story.main()
         self.assertEqual(calls, [])
         self.assertEqual({c['image'] for c in json.loads(self.out.read_text())['manga']}, self.published)
 

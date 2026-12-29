@@ -6,7 +6,7 @@ into Timo's Arknights Story Reader.
     python3 scripts/imports/import_story_map.py
     python3 scripts/imports/import_story_map.py --board-only
     python3 scripts/imports/import_story_map.py --manga-only
-    python3 scripts/imports/import_story_map.py --manga-only --adopt
+    python3 scripts/imports/import_story_map.py --stage-art
 
 THE BOARD is a public Canva whiteboard (BOARD). Its view page carries the whole board as data,
 in the JSON it boots from (`window['bootstrap'] = JSON.parse('...')`): every picture, text, line
@@ -39,9 +39,9 @@ it is, placed or not, and one the site drops is kept too. What the site says of 
 its latest chapter, when it was last updated) is refreshed every run; the title, link and place
 are a person's to change. `onBoard` names the board picture a comic
 already is (the Rhine Lab volume), which the page then does not draw twice. Each cover is staged
-in .cache/story-manga/ for publication as story-map/<id>.webp. The reader metadata for those same
+in .cache/story-map/ for publication as story-map/<id>.webp. The reader metadata for those same
 IDs goes to data/story-manga.json. --manga-only discovers comics and updates both
-files without reading the board. --adopt only links covers published by staged-art.
+files without reading the board. Adoption links published art without refetching either source.
 """
 from published_assets import published_assets
 from quarantine import report
@@ -349,7 +349,7 @@ def manga(previous, alerts):
     candidates = []
     for name, row in zip(names, rows):
         mid = comic_id(name)
-        item = kept.get(mid, {'id': mid, 'title': name, 'url': comic_url(name), 'section': None}).copy()
+        item = kept.get(mid, {'id': mid, 'title': name, 'url': comic_url(name), 'section': None, 'image': None}).copy()
         count = row.get('latestChapter')
         if type(count) is not int or not (item.get('chapters') or 1) <= count < 10000:
             alerts.append({'key': f'story-manga:{mid}', 'sourceRef': COMICS,
@@ -373,10 +373,9 @@ def manga(previous, alerts):
     return list(kept.values())
 
 
-def manga_covers(comics, adopt):
+def manga_covers(comics, staging):
     """Adopting published covers must never fetch a second, possibly different, catalogue."""
     published = published_assets()
-    staging = None if adopt else Staging('story-manga', root)
     alerts = []
     for item in comics:
         mid = item['id']
@@ -392,8 +391,6 @@ def manga_covers(comics, adopt):
                 print(f'  cover of {item["title"]}: {exc}', file=sys.stderr)
         alerts.append({'key': f'story-map-art:{mid}', 'action': 'published-partial', 'sourceRef': COMICS,
                        'reason': f'The manga cover {target} is not published yet. The shelf shows the title alone.'})
-    if staging:
-        staging.commit()
     report('story-manga-art', alerts)
 
 
@@ -403,19 +400,46 @@ def write_map(record):
     pending.replace(OUT)
 
 
-def refresh_manga(adopt=False):
+def refresh_manga():
     with open(OUT, encoding='utf-8') as f:
         record = json.load(f)
-    previous = record['manga']
-    comics = [item.copy() for item in previous]
-    if not adopt:
-        alerts = []
-        comics = manga(comics, alerts)
-        report('story-manga', alerts)
-    manga_covers(comics, adopt)
-    if comics != previous:
+    alerts = []
+    comics = manga(record['manga'], alerts)
+    report('story-manga', alerts)
+    if comics != record['manga']:
         record['manga'] = comics
         write_map(record)
+
+
+def refresh_art(*, board=False, adopt=False):
+    # Both producers use the publisher's story-map kind. Only carry forward
+    # a sidecar the board stage completed in this run. A failed board import
+    # must neither block a new manga cover nor publish stale cached pictures.
+    staging = None
+    if not adopt:
+        sidecar = Path(root)/'.cache/story-map/staged.json'
+        files = json.loads(sidecar.read_text())['files'] if board and sidecar.exists() else {}
+        staging = Staging('story-map', root)
+        staging.files.update(files)
+    with open(OUT, encoding='utf-8') as f:
+        record = json.load(f)
+    if adopt:
+        published = published_assets()
+        alerts = []
+        for item in record['elements']:
+            if item.get('type') != 'picture':
+                continue
+            target = f"{FOLDER}/{item['id']}.webp"
+            if target in published:
+                item['image'] = target
+            else:
+                alerts.append({'key': f"story-map-art:{item['id']}", 'action': 'published-partial',
+                               'sourceRef': BOARD, 'reason': f'The board picture {target} is still unpublished.'})
+        report('story-map-art', alerts)
+    manga_covers(record['manga'], staging)
+    if staging:
+        staging.commit()
+    write_map(record)
 
 
 def refresh_board():
@@ -493,7 +517,8 @@ def refresh_board():
     pictures = [e for e in elements if e['type'] == 'picture']
     print(f'{len(elements)} board elements, {len(pictures)} pictures ({sum(1 for p in pictures if (p.get("link") or {}).get("url"))} linked, '
           f'{linked} newly), {staged} staged in .cache/{FOLDER}/ -> data/story-map.json')
-    report('story-map', alerts)
+    report('story-map', [alert for alert in alerts if alert['key'].startswith('story-map:')])
+    report('story-map-art', [alert for alert in alerts if alert['key'].startswith('story-map-art:')])
 
 
 def main(args=()):
@@ -501,14 +526,21 @@ def main(args=()):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--board-only', action='store_true')
     mode.add_argument('--manga-only', action='store_true')
-    parser.add_argument('--adopt', action='store_true')
+    mode.add_argument('--stage-art', action='store_true')
     options = parser.parse_args(args)
-    if options.adopt and not options.manga_only:
-        parser.error('--adopt requires --manga-only')
-    if not options.manga_only:
-        refresh_board()
-    if not options.board_only:
-        refresh_manga(options.adopt)
+    if os.environ.get('ARKPEDIA_ART_ADOPTION') == '1':
+        return refresh_art(adopt=True)
+    if options.stage_art:
+        stages = json.loads((Path(root)/'data/stage-report.json').read_text())['stages']
+        status = {row['stage']: row['status'] for row in stages}
+        return refresh_art(board=status.get('story-board') == 'ok')
+    if options.board_only:
+        return refresh_board()
+    if options.manga_only:
+        return refresh_manga()
+    refresh_board()
+    refresh_manga()
+    refresh_art(board=True)
 
 
 if __name__ == '__main__':

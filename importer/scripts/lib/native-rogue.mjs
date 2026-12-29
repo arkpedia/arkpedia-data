@@ -1,5 +1,26 @@
-import { mergeRows, putNative } from './native-story.mjs';
-import { rogueStoryGroups } from './timo-library.mjs';
+import { mergeRows, putNative } from './story-reader-catalogue.mjs';
+
+// The English game archive exposes script paths and squad opening dates.
+// The external reader's section labels alone do not identify a script.
+function* nativeGroups(theme, topic, detail) {
+  const number = theme.slice(6);
+  const episode = (key, storyName) => ({ storyTxt: key?.toLowerCase(), storyName });
+  const rows = [episode(`obt/roguelike/ro${number}/level_rogue${number}_entry`, 'Prologue')];
+  for (const book of Object.values(detail.archiveComp.endbook.endbook)) {
+    rows.push(episode(book.avgId, book.title));
+    for (const part of Object.values(book.clientEndbookItemDatas ?? {})) {
+      rows.push(episode(part.textId, `${book.title} - ${part.endbookName}`));
+    }
+  }
+  yield { id: theme, title: topic.name, rows };
+  let month = 0;
+  for (const [key, squad] of Object.entries(detail.monthSquad ?? {})) {
+    const chat = detail.archiveComp.chat?.chat?.[squad.chatId];
+    const parts = Object.values(chat?.clientChatItemData ?? chat?.chatItemList ?? {});
+    yield { id: `${theme}_${key}`, title: `${topic.name} · M${++month} - ${squad.teamName}`, startTime: squad.startTime,
+      rows: parts.map(part => episode(part.chatStoryId, `Floor ${part.chatFloor ?? part.floor}`)) };
+  }
+}
 
 // IS7 was the first season imported as native chapters. Leave older seasons
 // with their published catalogue, and discover later Global seasons by ID.
@@ -11,7 +32,7 @@ export function importNativeRogue(library, table, readEpisode, now = Date.now(),
     const detail = table.details[theme];
     if (!Object.keys(detail?.archiveComp?.endbook?.endbook ?? {}).length ||
         (theme === 'rogue_6' && !detail.monthSquad?.month_team_1)) throw Error('Incomplete English IS archive: ' + theme);
-    for (const { id, title, rows, startTime } of rogueStoryGroups(theme, topic, detail, () => true)) {
+    for (const { id, title, rows, startTime } of nativeGroups(theme, topic, detail)) {
       if (startTime * 1000 > now) continue;
       if (!/^rogue_\d+(?:_month_team_\d+)?$/.test(id) || !rows.length) throw Error('Invalid IS story group: ' + id);
       if (rows.length < (library.chapters[id]?.length ?? 0)) throw Error('Missing IS sections in ' + id);

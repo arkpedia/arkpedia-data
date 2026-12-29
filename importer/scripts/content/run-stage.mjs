@@ -301,7 +301,8 @@ export function stageSelection(root, value = process.env[SELECTION_ENV]) {
   if (names.some(name => ['event-rewards', 'global-social-news', 'community-web-events'].includes(name))) names.push('official-art');
   // Keep the admin's existing map refresh comprehensive. The reader needs a
   // pinned checkout even on a fresh runner that selects just that stage.
-  if (names.includes('story-map') && declared.has('story-manga')) names.push('story-manga');
+  if (names.includes('story-map') && declared.has('story-board')) names.push('story-board', 'story-manga');
+  else if (names.includes('story-board') || names.includes('story-manga')) names.push('story-map');
   if (names.includes('story-reader')) names.push('pin-upstream', 'upstream-en');
   return new Set([...names, ...ALWAYS_SELECTED]);
 }

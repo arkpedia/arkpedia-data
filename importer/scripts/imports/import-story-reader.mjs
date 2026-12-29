@@ -2,7 +2,7 @@
  * The application joins these records to the reader's published section indices, never storySort.
  * Art inventory from assets/dyn/avg in ArknightsAssets/ArknightsAssets2 at the recorded tree SHA.
  */
-import { importReview, nativeCatalogue } from '../lib/native-story.mjs';
+import { importReview, nativeCatalogue } from '../lib/story-reader-catalogue.mjs';
 import { beginStage, defaultNow } from '../lib/quarantine.mjs';
 import { loadStoryArt } from './story-art.mjs';
 import { importNativeRogue } from '../lib/native-rogue.mjs';
