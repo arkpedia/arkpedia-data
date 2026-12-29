@@ -62,6 +62,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeEntities, leftoverEntity, newsSections, parseNoticeWindow, parsePacks, parseLoginDays, parseSelectorTickets, postEventName, postWindow } from './official-news.mjs';
 import { reviewedGlobalEvent } from '../lib/regional-event-notices.mjs';
+import { globalStorePacks, shopArt } from './global-store-packs.mjs';
 import { eventTitle, eventWindow, isRerun } from '../lib/event-records.mjs';
 import { cnTables } from '../content/pin-upstream.mjs';
 import { cnPackGroups, applyCnPacks, cnFreeRollGroups, applyCnFreeRolls, cnFreeTicketGroups, applyCnFreeTickets, cnOperatorTranslator } from './cn-packs.mjs';
@@ -313,6 +314,73 @@ function tableGroups(events, tables, { startOf, match, name, region, claims = []
 /** Which kinds a rerun takes from its original run until its own appear: what a rerun repeats. */
 const RERUN_REPEATS = new Set(['missions', 'first-clear', 'furniture-set']);
 
+// USD prices from Global notice artwork, scoped to each sale since names recur.
+const GLOBAL_PACK_USD_CENTS = {
+  'https://www.arknights.global/news/5338': {
+    'Deterministic Chaos Headhunting Pack': 99,
+    'Deterministic Chaos Headhunting Bundle': 899,
+    'Genetic Genesis Pack': 999,
+    'Comprehensive Skill Training Pack': 1499,
+    'Sunken Paradise Pack': 2599,
+    'Caster Chip Pack': 499,
+    'Integrated Strategies Data Pack': 499,
+    'Integrated Strategies Data Box': 999,
+  },
+  'https://www.arknights.global/news/5332': {
+    'Genuine Friendship Pack': 1199,
+    'Friendship Knights Pack': 199,
+    'Magic Guardian Pack': 199,
+  },
+  // https://arknights.wiki.gg/wiki/Store/Packs. The free and paid card
+  // have identical shop names, so keep the price without guessing the ID.
+  'https://www.arknights.global/news/4980': { 'ID Info Update Card Pack': 499 },
+};
+
+// The Global client's shop recommendations are display windows, not sale clocks.
+// Compare the inclusive calendar dates in UTC-7 and keep the announcement's exact
+// start and end. For example, tag_1119 stays on display later on its last day.
+const globalDay = seconds => Math.floor((seconds - 7 * 3600) / 86400);
+function globalShopOffers(shop) {
+  const offers = [];
+  for (const row of shop?.recommendList ?? []) {
+    const gift = row.templateParam?.normalGiftParam;
+    for (const group of row.groupList ?? []) for (const item of group.dataList ?? []) {
+      if (item.cmd !== 'GIFTPACKAGE' || !/^GP_Once_\d+$/.test(item.param1)) continue;
+      const good = shop.shopGPDataDict?.[item.param1];
+      if (good?.goodId !== item.param1 || good.condTrigPackageType !== 'NONE') continue;
+      if (gift && (gift.goodId !== good.goodId || gift.giftPackageName !== good.displayName)) continue;
+      offers.push({
+        name: good.displayName, goodId: good.goodId, price: gift?.price, limit: gift?.availCount,
+        first: globalDay(gift?.showStartTs ?? row.startDatetime),
+        last: globalDay(gift?.showEndTs ?? row.endDatetime),
+      });
+    }
+  }
+  return offers;
+}
+
+function globalPackMetadata(offers, pack, url) {
+  const metadata = {};
+  const reviewed = GLOBAL_PACK_USD_CENTS[url]?.[pack.name];
+  if (Number.isInteger(reviewed)) metadata.priceUsdCents = reviewed;
+  // The two ID card variants have byte-identical sprites but ambiguous IDs.
+  if (url === 'https://www.arknights.global/news/4980' && pack.name === 'ID Info Update Card Pack') metadata.art = shopArt('once-437');
+  // Include all dated sales open at the first catalogue release or later.
+  if (!pack.start || !pack.end || pack.end < '2026-12-28' || /\(Free\)$/i.test(pack.name)) return metadata;
+  const first = globalDay(Date.parse(pack.start) / 1000);
+  const last = globalDay(Date.parse(pack.end) / 1000 - 1);
+  const matches = offers.filter(offer => offer.name === pack.name && offer.first === first && offer.last === last);
+  if (matches.length !== 1) return metadata;
+  const { goodId, price, limit } = matches[0];
+  metadata.goodId = goodId;
+  // Only reference the verified Global art set. Future offers can still use
+  // announcement art until their shop sprites are staged.
+  if (/^GP_Once_(45[89]|46[0-8])$/.test(goodId)) metadata.art = shopArt(`once-${goodId.slice(8)}`);
+  if (Number.isSafeInteger(price) && price > 0) metadata.priceUsdCents ??= price;
+  if (!pack.limit && Number.isInteger(limit) && limit > 1) metadata.limit = limit;
+  return metadata;
+}
+
 /**
  * @param cn the CN tables ({ activity, stages, items, building, characters, skins }), or null: an
  *   event Global has not had yet is built from them, in the CN client's words where Global has no
@@ -351,6 +419,7 @@ export function globalRewardPosts(events, posts) {
 export function buildEventRewards(events, tables, posts, cn) {
   if (!Array.isArray(posts) || cn === undefined) throw new Error('buildEventRewards needs the posts ([] for none) and the CN tables (null for none)');
   const announced = globalRewardPosts(events, posts);
+  const offers = globalShopOffers(tables.shop);
   const name = rewardNamer(tables);
   const sectionStart = (section, publishTime) => {
     const line = section.lines.map(l => l.match(/^DURATION:\s*(.*)$/)).find(Boolean);
@@ -487,7 +556,10 @@ export function buildEventRewards(events, tables, posts, cn) {
         continue;
       }
       if (/PACK/.test(section.title)) {
-        const packs = parsePacks(section, post.publishTime).map(pack => ({ ...pack, contents: pack.contents.map(item => ({ ...item, kind: kindOf(item.name) })) }));
+        const packs = parsePacks(section, post.publishTime).map(pack => {
+          const contents = pack.contents.map(item => ({ ...item, kind: kindOf(item.name) }));
+          return { ...pack, contents, ...globalPackMetadata(offers, pack, post.url) };
+        });
         // "LIMITED-TIME PACKS AVAILABLE" twice: one list.
         const same = sameGroup('packs', section.title);
         if (same) {
@@ -743,7 +815,9 @@ async function main() {
       displayMeta: read('display_meta_table.json'), charms: read('charm_table.json'),
     };
   };
-  const en = tablesIn(path.join(process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata', 'en', 'gamedata', 'excel'));
+  const enExcel = path.join(process.env.ARKPEDIA_EN || '.cache/upstream/en-gamedata', 'en', 'gamedata', 'excel');
+  const en = tablesIn(enExcel);
+  en.shop = JSON.parse(fs.readFileSync(path.join(enExcel, 'shop_client_table.json'), 'utf8'));
   const cn = tablesIn(path.join(process.env.ARKPEDIA_CN || '.cache/upstream/cn-resource', 'gamedata', 'excel'));
   const events = fs.readdirSync(path.join(root, 'data/events')).filter(file => /^events_\d+\.json$/.test(file))
     .flatMap(file => JSON.parse(fs.readFileSync(path.join(root, 'data/events', file), 'utf8')));
@@ -813,7 +887,8 @@ async function main() {
   }
   const storeNames = storeNameTranslations(events, cn, en);
   const storeFurniture = storeFurnitureNames(events, cn, en);
-  const out = { storeFurniture, about: 'Rewards the game tables and official announcements list for each event beyond its store: the Global tables, the CN ones for an event Global has not had yet, and a rerun its original run\'s until its own appear (scripts/build/build-event-rewards.mjs). Generated every refresh: do not edit.', storeNames, events: rewards };
+  const storePacks = globalStorePacks(en.shop, posts);
+  const out = { storeFurniture, about: 'Rewards the game tables and official announcements list for each event beyond its store: the Global tables, the CN ones for an event Global has not had yet, and a rerun its original run\'s until its own appear (scripts/build/build-event-rewards.mjs). Generated every refresh: do not edit.', storeNames, storePacks, events: rewards };
   const text = `${JSON.stringify(out, null, 1)}\n`;
   assertEventRewards(rewards, text);
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);

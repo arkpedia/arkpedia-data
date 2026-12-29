@@ -915,6 +915,56 @@ The hourly official-news check can start an import when Global announces an even
 
 Only unambiguous sections from the confirming Global post and Yostar’s image host are accepted. Bad images preserve the previous files. Missing announcement art can still be supplied by the image repository’s daily English-upload fallback. Source hashes make repeated runs idempotent. Publication races retry from the new repository head; failed adoption is reported as a failed import stage and retried on the next import.
 
+### Global cash packs
+
+`event-rewards` matches dated Global offers available on or after December 28,
+2026 to the pinned EN `shop_client_table.json`. A unique
+`GIFTPACKAGE` recommendation must reference a one-time `shopGPDataDict` entry
+with the same display name and the same two inclusive UTC-7 calendar dates.
+The announcement defines the sale times. For example, the Deterministic Chaos
+recommendation stays on display after the announced 03:59 cutoff.
+
+The matched pack carries the game's `goodId` for account purchase checks.
+`normalGiftParam` supplies the price in cents and purchase limit if the notice
+has no reviewed value. Some recommendations only link to an image. Reviewed
+USD prices from the official sale artwork are scoped to the specific post and
+pack name in `build-event-rewards.mjs`. Unmatched offers keep their announced
+contents and dates without a guessed product ID or price.
+
+The same file includes `storePacks` for ongoing Global cash offers. The
+[standing store list](https://arknights.wiki.gg/wiki/Store/Packs) supplies
+prices and contents missing from the EN table. Official notices override it.
+Global posts [299](https://www.arknights.global/news/299) and
+[1695](https://www.arknights.global/news/1695) retired Starter Advanced and
+Weekly Growth. [291](https://www.arknights.global/news/291) specifies three
+monthly purchases each for Funding and Battle Record. The account-specific
+windows follow [4814](https://www.arknights.global/news/4814) and
+[4164](https://www.arknights.global/news/4164).
+
+`global-store-packs.mjs` checks each reviewed standing product against the
+shop table. It refreshes `goodIds` for monthly products by exact English
+name, leaving the current group to the account import. New standing products
+require reviewed contents and prices. The catalogue distinguishes 30-day
+cards and login rewards from immediate currency. Free packs and level
+exchanges remain outside the cash catalogue.
+
+The six [Global Originium tiers](https://arknights.wiki.gg/wiki/Store#Originium)
+use `period: "topup"`. Each tier contains base Originite Prime only.
+`firstBonus` and `repeatBonus` are additional units. The $0.99 tier gives
+three units on first purchase and one thereafter. The live cash catalogue
+supplies product IDs at import time. Global notices such as
+[2371](https://www.arknights.global/news/2371) supply the latest
+`bonusResetAt` and, when announced, `nextBonusResetAt`. The importer reads
+the exact UTC-7 instant without projecting a future anniversary.
+
+The `art` paths reference Global shop sprites in
+`arkpedia-image-assets/content-art/shop-packs/`. Publish those assets before
+shipping the catalogue. For new offers only add paths for confirmed sprites.
+`artKey` can link back to a dated announcement sheet in `event-pack-art` when
+the same offer appears there. The [Starter Special Headhunting Pack
+sheet](https://webusstatic.yo-star.com/web-cms-test/upload/content/2026/10/09/NW0UhXYJ.jpg)
+in Global post 4814 confirms its $25.99 price.
+
 ### CN event packs
 
 `event-rewards` reads paid offer sections from cached official CN announcements as well
