@@ -54,7 +54,12 @@
     "story-map": {
       "stage": "story-map",
       "folders": ["story-map"],
-      "adopt": ["python3", "scripts/imports/import_story_map.py"]
+      "adopt": ["python3", "scripts/imports/import_story_map.py", "--board-only"]
+    },
+    "story-manga": {
+      "stage": "story-manga",
+      "folders": ["story-map"],
+      "adopt": ["python3", "scripts/imports/import_story_map.py", "--manga-only", "--adopt"]
     },
     "story-covers": {
       "stage": "story-covers",

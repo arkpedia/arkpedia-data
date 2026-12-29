@@ -54,7 +54,7 @@ stage upstream-cn-art --timeout-minutes 20 -- node scripts/content/cn-tables.mjs
 # tables, levels/ for the maps, the waves and the enemy configurations.
 stage upstream-en --invariant --timeout-minutes 20 -- bash scripts/lib/upstream.sh \
   en-gamedata https://github.com/ArknightsAssets/ArknightsGamedata.git default \
-  en/gamedata/excel en/gamedata/levels
+  en/gamedata/excel en/gamedata/levels en/gamedata/story
 
 # The stage simulator's enemy tables (data/simulator/raw/ and their receipt), byte-exact from the
 # pinned EN checkout, for arkpedia-stage-simulator to read from this repository.
@@ -112,6 +112,7 @@ stage base-formulas -- node scripts/imports/import-base-formulas.mjs
 
 # Story groups: the acts and the 13 side-story lines.
 stage story-groups --needs stage-dataset -- node scripts/build/build-story-groups.mjs
+stage story-reader --needs upstream-en -- node scripts/imports/import-story-reader.mjs
 
 # Annihilation rotation and SSS seasons.
 stage mode-rotations --needs stage-dataset -- node scripts/build/build-mode-rotations.mjs
@@ -126,7 +127,9 @@ stage nation-marks --needs stage-dataset -- python3 scripts/imports/import-natio
 # The Arknights Story Map, the community whiteboard the Story page draws (data/story-map.json),
 # with each story a link into Timo's story reader. Reads no game data, so it needs no stage.
 # A new picture is staged in .cache/story-map/ for the staged-art stage.
-stage story-map -- python3 scripts/imports/import_story_map.py
+stage story-map -- python3 scripts/imports/import_story_map.py --board-only
+# The official Global manga catalogue is independent of the community board.
+stage story-manga -- python3 scripts/imports/import_story_map.py --manga-only
 # Each of the map's chapters, section by section, as Timo's story reader numbers them, for the Story
 # page's complete library and chapter popups: read from the reader's catalogue as data,
 # independently of the map, so a failed canvas import cannot block new stories.

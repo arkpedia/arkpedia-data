@@ -4,6 +4,9 @@ into data/story-map.json, for the Story page (pages/story.tsx) to draw with ever
 into Timo's Arknights Story Reader.
 
     python3 scripts/imports/import_story_map.py
+    python3 scripts/imports/import_story_map.py --board-only
+    python3 scripts/imports/import_story_map.py --manga-only
+    python3 scripts/imports/import_story_map.py --manga-only --adopt
 
 THE BOARD is a public Canva whiteboard (BOARD). Its view page carries the whole board as data,
 in the JSON it boots from (`window['bootstrap'] = JSON.parse('...')`): every picture, text, line
@@ -36,11 +39,15 @@ it is, placed or not, and one the site drops is kept too. What the site says of 
 its latest chapter, when it was last updated) is refreshed every run; the title, link and place
 are a person's to change. `onBoard` names the board picture a comic
 already is (the Rhine Lab volume), which the page then does not draw twice. Each cover is staged
-like the board's pictures, as story-map/<id>.webp.
+in .cache/story-manga/ for publication as story-map/<id>.webp. The reader metadata for those same
+IDs goes to data/story-manga.json. --manga-only discovers comics and updates both
+files without reading the board. --adopt only links covers published by staged-art.
 """
 from published_assets import published_assets
 from quarantine import report
 from staged_art import Staging
+from story_manga import IMAGE, comic_id, comic_url, refresh_reader
+import argparse
 import io
 import json
 import math
@@ -51,6 +58,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 import certifi
 from PIL import Image
@@ -310,16 +318,6 @@ class Reader:
 
 
 COMICS = 'https://www.arknights.global/api/resource/comic/list?index=1&size=999'
-COMIC_PAGE = 'https://www.arknights.global/comic'
-
-
-def comic_id(name):
-    return 'manga-' + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
-
-
-def comic_url(name):
-    """The comic's page on the Global site, at its first chapter (the site's own link shape)."""
-    return f'{COMIC_PAGE}?name={urllib.parse.quote(name, safe="")}&chapter=1'
 
 
 def blurb(html):
@@ -330,56 +328,97 @@ def blurb(html):
     return re.sub(r'\s+', ' ', text).strip()
 
 
-def manga(previous, published, staging, alerts):
-    """The map's manga: every one kept as it was, then each comic the official list has that the
-    map does not, unplaced. Returns them in order, and how many covers were staged."""
+def manga(previous, alerts):
+    """Only update a shelf entry after verifying its complete chapter and page lists."""
     kept = {item['id']: item for item in previous}
-    order = [item['id'] for item in previous]
     try:
-        rows = json.loads(fetch(COMICS))['data']['rows']
-        if not isinstance(rows, list):
-            raise ValueError(f'the comic list answered {type(rows).__name__}, not a list')
-    except Exception as exc:  # noqa: BLE001 -- the comic list is enrichment, never a gate
+        response = json.loads(fetch(COMICS))
+        rows = response['data']['rows']
+        if (response['code'] != 0 or not isinstance(rows, list) or not rows
+                or response['data']['count'] != len(rows)):
+            raise ValueError('incomplete comic catalogue')
+        names = [row['name'].strip() for row in rows]
+        if not all(names) or len({comic_id(name) for name in names}) != len(rows):
+            raise ValueError('missing or ambiguous comic IDs')
+    except Exception as exc:  # noqa: BLE001 -- preserve the last good catalogue
         print(f'  the official comic list could not be read: {exc}', file=sys.stderr)
-        alerts.append({'key': 'story-map-manga', 'action': 'published-partial', 'sourceRef': COMICS,
-                       'reason': 'The official comic list could not be read; the story map keeps the manga it already had.'})
-        rows = []
-    for row in rows:
-        name = (row.get('name') or '').strip()
-        if not name:
-            continue
+        alerts.append({'key': 'story-map-manga', 'action': 'kept-previous', 'sourceRef': COMICS,
+                       'reason': 'The official comic list could not be verified. The last good catalogue stays.'})
+        return previous
+
+    candidates = []
+    for name, row in zip(names, rows):
         mid = comic_id(name)
-        if mid not in kept:
-            kept[mid] = {'id': mid, 'title': name, 'url': comic_url(name), 'section': None}
-            order.append(mid)
-            print(f'  new manga, not yet categorized: {name}')
-        item = kept[mid]
-        # The flat cover the site's comic list shows (smallImage); bigImage is a mock-up of a book.
-        item['cover'] = row.get('smallImage') or row.get('bigImage') or item.get('cover')
-        item['description'] = blurb(row.get('comicDescribe'))
-        if isinstance(row.get('latestChapter'), int) and row['latestChapter'] > 0:
-            item['chapters'] = row['latestChapter']
-            item['latestUrl'] = f'{COMIC_PAGE}?name={urllib.parse.quote(name, safe="")}&chapter={row["latestChapter"]}'
-        if isinstance(row.get('updateTime'), (int, float)) and row['updateTime'] > 0:
+        item = kept.get(mid, {'id': mid, 'title': name, 'url': comic_url(name), 'section': None}).copy()
+        count = row.get('latestChapter')
+        if type(count) is not int or not (item.get('chapters') or 1) <= count < 10000:
+            alerts.append({'key': f'story-manga:{mid}', 'sourceRef': COMICS,
+                           'action': 'kept-previous' if mid in kept else 'omitted-new',
+                           'reason': 'The official manga chapter count is missing, invalid or decreased.'})
+            continue
+        # The flat cover (smallImage) may be wrapped in a one-element array by the CMS.
+        cover = row.get('smallImage') or row.get('bigImage')
+        if isinstance(cover, list) and cover:
+            cover = cover[0]
+        if isinstance(cover, str) and IMAGE.fullmatch(cover):
+            item['cover'] = cover
+        if isinstance(row.get('comicDescribe'), str):
+            item['description'] = blurb(row['comicDescribe'])
+        item['chapters'] = count
+        item['latestUrl'] = comic_url(name, count)
+        if isinstance(row.get('updateTime'), (int, float)) and 0 < row['updateTime'] < 253402300800000:
             item['updated'] = time.strftime('%Y-%m-%d', time.gmtime(row['updateTime'] / 1000))
-    staged = 0
-    for mid in order:
-        item = kept[mid]
+        candidates.append(item)
+    kept.update(refresh_reader(candidates, fetch, root, alerts))
+    return list(kept.values())
+
+
+def manga_covers(comics, adopt):
+    """Adopting published covers must never fetch a second, possibly different, catalogue."""
+    published = published_assets()
+    staging = None if adopt else Staging('story-manga', root)
+    alerts = []
+    for item in comics:
+        mid = item['id']
         target = f'{FOLDER}/{mid}.webp'
-        if target not in published and item.get('cover'):
-            try:
-                staging.stage(target, fetch(item['cover'], 90), source=item['cover'])
-                staged += 1
-                alerts.append({'key': f'story-map-art:{mid}', 'action': 'published-partial', 'sourceRef': item['cover'],
-                               'reason': f'The cover of {item["title"]} is staged, but no run has published it as {target} yet; '
-                                         'the story map shows its title alone until one does.'})
-            except Exception as exc:  # noqa: BLE001
-                print(f'  cover of {item["title"]}: {exc}', file=sys.stderr)
         item['image'] = target if target in published else None
-    return [kept[mid] for mid in order], staged
+        if item['image']:
+            continue
+        cover = item.get('cover')
+        if staging and isinstance(cover, str) and IMAGE.fullmatch(cover):
+            try:
+                staging.stage(target, fetch(cover, 90), source=cover)
+            except Exception as exc:  # noqa: BLE001 -- the reader works without a cover
+                print(f'  cover of {item["title"]}: {exc}', file=sys.stderr)
+        alerts.append({'key': f'story-map-art:{mid}', 'action': 'published-partial', 'sourceRef': COMICS,
+                       'reason': f'The manga cover {target} is not published yet. The shelf shows the title alone.'})
+    if staging:
+        staging.commit()
+    report('story-manga-art', alerts)
 
 
-def main():
+def write_map(record):
+    pending = Path(OUT).with_suffix('.json.tmp')
+    pending.write_text(json.dumps(record, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    pending.replace(OUT)
+
+
+def refresh_manga(adopt=False):
+    with open(OUT, encoding='utf-8') as f:
+        record = json.load(f)
+    previous = record['manga']
+    comics = [item.copy() for item in previous]
+    if not adopt:
+        alerts = []
+        comics = manga(comics, alerts)
+        report('story-manga', alerts)
+    manga_covers(comics, adopt)
+    if comics != previous:
+        record['manga'] = comics
+        write_map(record)
+
+
+def refresh_board():
     previous = {}
     previous_manga = []
     if os.path.exists(OUT):
@@ -437,9 +476,6 @@ def main():
                            'reason': f'A picture on the Arknights Story Map ({target}) matches no story in the reader clearly; '
                                      'it is drawn without a link until data/story-map.json in arkpedia-data gives it one.'})
 
-    comics, staged_covers = manga(previous_manga, published, staging, alerts)
-    staged += staged_covers
-
     xs = [v for e in elements for v in ((e['x1'], e['x2']) if e['type'] == 'line' else (e['x'], e['x'] + e['width']))]
     ys = [v for e in elements for v in ((e['y1'], e['y2']) if e['type'] == 'line' else (e['y'], e['y'] + e['height']))]
     margin = 40
@@ -450,18 +486,30 @@ def main():
         'bounds': {'x': round(min(xs) - margin, 1), 'y': round(min(ys) - margin, 1),
                    'width': round(max(xs) - min(xs) + 2 * margin, 1), 'height': round(max(ys) - min(ys) + 2 * margin, 1)},
         'elements': elements,
-        'manga': comics,
+        'manga': previous_manga,
     }
     staging.commit()
-    with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(record, f, ensure_ascii=False, separators=(',', ':'))
-        f.write('\n')
+    write_map(record)
     pictures = [e for e in elements if e['type'] == 'picture']
     print(f'{len(elements)} board elements, {len(pictures)} pictures ({sum(1 for p in pictures if (p.get("link") or {}).get("url"))} linked, '
           f'{linked} newly), {staged} staged in .cache/{FOLDER}/ -> data/story-map.json')
     report('story-map', alerts)
-    return 0
+
+
+def main(args=()):
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--board-only', action='store_true')
+    mode.add_argument('--manga-only', action='store_true')
+    parser.add_argument('--adopt', action='store_true')
+    options = parser.parse_args(args)
+    if options.adopt and not options.manga_only:
+        parser.error('--adopt requires --manga-only')
+    if not options.manga_only:
+        refresh_board()
+    if not options.board_only:
+        refresh_manga(options.adopt)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main(sys.argv[1:])

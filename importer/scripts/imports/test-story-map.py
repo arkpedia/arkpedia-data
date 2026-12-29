@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image, ImageDraw
 
@@ -19,6 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import import_story_map as story  # noqa: E402
 
+CDN = 'https://webusstatic.yo-star.com/web-cms-test/upload/content/2026/07/22/'
 BOARD_HTML = "<html><head><meta property=\"og:title\" content=\"Arknights Story Map\"></head><script>window['bootstrap'] = JSON.parse('{boot}');</script></html>"
 
 
@@ -188,15 +190,22 @@ class ImportTests(unittest.TestCase):
             if '/covers/' in url:
                 return covers[url.rsplit('/', 1)[1][:-4]][1]
             if url == story.COMICS:
-                return json.dumps({'data': {'rows': self.comics}}).encode()
-            if url.startswith('https://covers.example/'):
+                return json.dumps({'code': 0, 'data': {'count': len(self.comics or []), 'rows': self.comics}}).encode()
+            if '/api/resource/comic/details?' in url:
+                name = parse_qs(urlsplit(url).query)['name'][0]
+                count = next(row['latestChapter'] for row in self.comics if row['name'] == name)
+                rows = [{'name': name, 'chapter': n, 'detailsName': f'Part {n}', 'read': 'right',
+                         'detailsContent': [f'https://webusstatic.yo-star.com/web-cms-test/upload/content/2026/07/22/{n}.png']}
+                        for n in range(1, count + 1)]
+                return json.dumps({'code': 0, 'data': {'count': count, 'rows': rows}}).encode()
+            if url in (CDN + 'a1.png', CDN + 'sui.png'):
                 return art(77)
             if url.endswith('json/catalog.en.json'):
                 return json.dumps({'review': {'act1side': {'name': 'Grani and the Knights\' Treasure'}}}).encode()
             raise AssertionError(url)
         story.fetch = fetch
-        self.comics = [{'name': "Sui's Daily Slices: Time for Reunion", 'smallImage': 'https://covers.example/sui.png', 'bigImage': 'https://covers.example/book.png', 'comicDescribe': '<p>Dishes, people, and time&nbsp;aplenty.</p>', 'latestChapter': 1, 'updateTime': 1784688256532},
-                       {'name': 'Operations Preparation Detachment A1', 'bigImage': 'https://covers.example/a1.png', 'comicDescribe': 'Columbia', 'latestChapter': 13, 'updateTime': 1758103823597}]
+        self.comics = [{'name': "Sui's Daily Slices: Time for Reunion", 'smallImage': [CDN + 'sui.png'], 'bigImage': CDN + 'book.png', 'comicDescribe': '<p>Dishes, people, and time&nbsp;aplenty.</p>', 'latestChapter': 1, 'updateTime': 1784688256532},
+                       {'name': 'Operations Preparation Detachment A1', 'bigImage': CDN + 'a1.png', 'comicDescribe': 'Columbia', 'latestChapter': 13, 'updateTime': 1758103823597}]
         self.cwd = os.getcwd()
         os.chdir(self.root)
 
@@ -254,11 +263,13 @@ class ImportTests(unittest.TestCase):
         comics = {c['id']: c for c in json.loads(self.out.read_text())['manga']}
         sui = comics['manga-sui-s-daily-slices-time-for-reunion']
         self.assertIsNone(sui['section'])
+        reader = self.root/'data/story-manga.json'
+        self.assertEqual(set(json.loads(reader.read_text())['series']), set(comics))
         self.assertEqual(sui['url'], 'https://www.arknights.global/comic?name=Sui%27s%20Daily%20Slices%3A%20Time%20for%20Reunion&chapter=1')
         self.assertEqual((sui['description'], sui['chapters'], sui['updated']), ('Dishes, people, and time aplenty.', 1, '2026-07-22'))
         self.assertEqual(comics['manga-operations-preparation-detachment-a1']['latestUrl'][-11:], '&chapter=13')
-        self.assertEqual(sui['cover'], 'https://covers.example/sui.png', 'the flat cover, not the book mock-up')
-        self.assertIn('story-map/manga-sui-s-daily-slices-time-for-reunion.webp', json.loads((self.root/'.cache/story-map/staged.json').read_text())['files'])
+        self.assertEqual(sui['cover'], CDN + 'sui.png', 'the flat cover, not the book mock-up')
+        self.assertIn('story-map/manga-sui-s-daily-slices-time-for-reunion.webp', json.loads((self.root/'.cache/story-manga/staged.json').read_text())['files'])
         # A person places one; the site then adds a chapter and drops the other.
         record = json.loads(self.out.read_text())
         for comic in record['manga']:
@@ -269,16 +280,101 @@ class ImportTests(unittest.TestCase):
         story.main()
         comics = {c['id']: c for c in json.loads(self.out.read_text())['manga']}
         self.assertEqual((comics['manga-sui-s-daily-slices-time-for-reunion']['section'], comics['manga-sui-s-daily-slices-time-for-reunion']['chapters']), ('Sui', 2))
+        chapters = json.loads(reader.read_text())['series'][sui['id']]['chapters']
+        self.assertEqual([c['number'] for c in chapters], [1, 2])
         self.assertIn('manga-operations-preparation-detachment-a1', comics, 'a comic the site drops is kept')
+        self.assertIn('manga-operations-preparation-detachment-a1', json.loads(reader.read_text())['series'])
+
+    def test_independent_refresh_discovers_series_and_rechecks_page_links_without_board(self):
+        story.main(['--board-only'])
+        reader = self.root/'data/story-manga.json'
+        self.assertFalse(reader.exists())
+        board = json.loads(self.out.read_text())
+        self.assertEqual(board.pop('manga'), [])
+        original = story.fetch
+        calls = []
+
+        def fetch(url, timeout=60):
+            calls.append(url)
+            data = original(url, timeout)
+            return data.replace(b'/1.png', b'/corrected.png') if '/comic/details?' in url else data
+
+        story.fetch = lambda url, timeout=60: b'<html>Access denied</html>'
+        with self.assertRaisesRegex(ValueError, 'no longer boots'):
+            story.main(['--board-only'])
+        story.fetch = fetch
+        story.main(['--manga-only'])
+        saved = json.loads(self.out.read_text())
+        comics = saved.pop('manga')
+        self.assertEqual(saved, board)
+        self.assertEqual(len(comics), 2)
+        self.assertNotIn(story.BOARD, calls)
+        self.assertEqual(len(calls), 5)  # catalogue, two detail lists and two covers
+        self.assertIsNone(comics[0]['image'])
+        self.published = {f'story-map/{c["id"]}.webp' for c in comics}
+        calls.clear()
+        story.main(['--manga-only', '--adopt'])
+        self.assertEqual(calls, [])
+        self.assertEqual({c['image'] for c in json.loads(self.out.read_text())['manga']}, self.published)
+
+        first = comics[0]['id']
+        self.assertEqual(json.loads(reader.read_text())['series'][first]['chapters'][0]['pages'], [CDN + 'corrected.png'])
+        story.fetch = original
+        story.main(['--manga-only'])
+        self.assertEqual(json.loads(reader.read_text())['series'][first]['chapters'][0]['pages'], [CDN + '1.png'])
+        before = (self.out.read_bytes(), reader.read_bytes())
+        story.main(['--manga-only'])
+        self.assertEqual(before, (self.out.read_bytes(), reader.read_bytes()))
+
+    def test_failed_details_never_create_dead_shelf_links_or_overstate_chapter_counts(self):
+        story.main()
+        reader = self.root/'data/story-manga.json'
+        series = json.loads(reader.read_text())['series']
+        saved = json.loads(self.out.read_text())
+        first = saved['manga'][0]
+        first.update(section='Sui', title='Reviewed', onBoard='M00')
+        self.out.write_text(json.dumps(saved))
+        self.comics[0].update(latestChapter=2, comicDescribe='Changed')
+        self.comics[1]['latestChapter'] = 14
+        self.comics.append({'name': 'New', 'latestChapter': 1})
+        original = story.fetch
+
+        def offline(url, timeout=60):
+            if '/comic/details?' in url and 'Operations' not in url:
+                raise TimeoutError('offline')
+            return original(url, timeout)
+
+        story.fetch = offline
+        story.main(['--manga-only'])
+        first_after, second = json.loads(self.out.read_text())['manga']
+        self.assertEqual(first_after, first)
+        self.assertEqual(second['chapters'], 14)
+        updated = json.loads(reader.read_text())['series']
+        self.assertEqual(updated[first['id']], series[first['id']])
+        self.assertEqual(len(updated[second['id']]['chapters']), 14)
+        self.assertNotIn('manga-new', updated)
+        self.assertIn('story-manga:manga-new', self.alerts())
+        self.assertIn('story-manga:' + first['id'], self.alerts())
+
+        story.fetch = original
+        story.main(['--manga-only'])
+        recovered = json.loads(self.out.read_text())['manga']
+        self.assertEqual([comic['chapters'] for comic in recovered], [2, 14, 1])
+        for key in ('id', 'url', 'section', 'onBoard', 'title'):
+            self.assertEqual(recovered[0][key], first[key])
+        self.assertIsNone(recovered[2]['section'])
 
     def test_an_unreadable_comic_list_keeps_the_manga_and_says_so(self):
         story.main()
         before = json.loads(self.out.read_text())['manga']
-        self.comics = None
-        self.reports.clear()
-        story.main()
-        self.assertEqual([c['id'] for c in json.loads(self.out.read_text())['manga']], [c['id'] for c in before])
-        self.assertIn('story-map-manga', self.alerts())
+        reader = self.root/'data/story-manga.json'
+        previous = reader.read_bytes()
+        for self.comics in (None, [], [None], [self.comics[0], self.comics[0]]):
+            self.reports.clear()
+            story.main()
+            self.assertEqual([c['id'] for c in json.loads(self.out.read_text())['manga']], [c['id'] for c in before])
+            self.assertIn('story-map-manga', self.alerts())
+            self.assertEqual(reader.read_bytes(), previous)
 
 
 if __name__ == '__main__':

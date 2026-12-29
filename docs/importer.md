@@ -34,7 +34,7 @@ is past the published tables and its mirror already carries the new version, and
 application's content watcher compiles it as soon as it sees it.
 
 **Some stages, by hand.** `import.yml` with `stages: story-map` (comma-separated; the admin's
-story map refresh starts it this way) runs only those stages, with `staged-art`, which publishes
+story map refresh starts it this way) includes `story-manga`, with `staged-art`, which publishes
 the art they staged, and `completeness`, the release's gate. Every other record stays as last
 published, the stages it passed over keep their quarantine holds, and the run is named
 "Import stages: story-map" so the admin can find it. Its commit says "patch", with the stages in
@@ -76,6 +76,119 @@ preserve that announced lineup.
 Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a step that fails has
 its changes put back and costs only its own records. `run-imports.sh` and
 `scripts/sync/refresh-stage-data.sh` list the steps.
+
+## Global story reader
+
+From `importer/`, run `node scripts/imports/import-story-reader.mjs` with the
+English [game data](https://github.com/ArknightsAssets/ArknightsGamedata/tree/e8da5de2b4534c13faa4f69a8785fc62ad2dfda9/en/gamedata)
+in `.cache/upstream/en-gamedata` or set `ARKPEDIA_EN` to its checkout.
+
+Every nightly or patch import runs `story-reader` against the pinned English
+tables and scripts. Selecting just `story-reader` also selects `pin-upstream` and
+`upstream-en`. The stage reads `story_review_table.json` and its archive metadata
+independently of the map and Timo's catalogue. It adds released main chapters,
+side stories, vignettes and obtainable operators' records. Main chapters using
+`startTime: -1` open at `startShowTime`. Events use `startTime`. Records require
+a Global operator release. The app still handles module entries and external
+catalogue content such as Reclamation Algorithm and side content.
+
+A new group with English dialogue gets its scripts, library link and section
+numbers in one import. Missing scripts hold new groups in quarantine and a
+missing previously published script fails the stage, retaining the previous
+snapshot. Video-only rows have no transcript. When existing chapters gain
+sections, script paths preserve the old indices, including gaps and repeated
+titles. New sections get unused numbers.
+
+The live app refreshes `story-library.json` and `story-chapters.json` for the
+external reader. Leave those files untouched. The native importer starts with
+that catalogue and restores its own published section numbers for each ID in
+`story-reader/index.json` before reconciling new scripts. A native compiler
+must use `story-reader-library.json` and `story-reader-chapters.json` together,
+preserving new external entries added by the app's later table refresh.
+To check discovery and bookmark preservation, run
+`node --test scripts/tests/test-native-story.mjs`.
+
+The reviewed chronology keeps the scene evidence in `source` and any
+additional dating citation in `sourceRef`.
+
+The reader uses the pinned English AVG directory listings for illustrations.
+A verified update to the bundled inventory is stored in
+`data/story-reader/art.json`. An unavailable or shortened listing keeps the
+last good art revision. A story may arrive before its artwork. The curated
+chronology and NPC roster stay separate from automatic chapter discovery.
+
+### Integrated Strategies
+
+The stage reads `excel/roguelike_topic_table.json` for IS7 (`rogue_6`) and later
+Global seasons, including newly opened monthly records. For IS7,
+the opening and each ending come from `story/obt/roguelike/ro6`. The archive
+pairs each ending with its endbook parts and each monthly squad with its floor
+records from `story/obt/rogue/rogue_6`. These native groups own their section
+indices in `story-reader-chapters.json`. Their `story-reader-library.json` entries link to
+the local reader and carry `from: "tables"`, so a catalogue refresh can
+preserve them. Run `node --test scripts/tests/test-native-rogue.mjs`.
+
+The opening also uses the [PRTS character index](https://torappu.prts.wiki/assets/avg/character.json)
+and [Data Link revision 456811](https://prts.wiki/index.php?oldid=456811).
+The three `avg_npc_` keys numbered 2046, 1271 and 1272 each have one image,
+so their `_1#1$1` selection maps to `_1$1.png`. The agent appears on dialogue
+frames. Two silent appearances between lines use `tableau` cues at the script's
+explicit delays, ending at the corresponding slot clear. These cues leave
+transcript lines, speaker counts and audio times unchanged.
+
+## NPC archive
+
+The `story-reader` stage writes `source/data/story-npcs.json` alongside its
+English scripts. From `importer/`, run `node scripts/imports/import-story-reader.mjs`
+with the pinned EN checkout at `ARKPEDIA_EN` or `.cache/upstream/en-gamedata`.
+Run `node --test scripts/tests/test-story-npcs.mjs` to check the sources.
+
+- `scripts/imports/story-npc-cast.json` is the reviewed roster. Each key identifies an
+  NPC icon in the asset index, with explicit paths for additional handbook characters.
+  `roles` maps an exact English speaker label to its confirmed chapters. For example,
+  the two speakers called Mio have separate chapter lists. `focus` additionally
+  requires a particular visible speaker portrait when a name is shared within a
+  chapter. Leave uncertain or silent roles unlinked.
+- Check a portrait against the named speaker's focused `Character` or `CharSlot`
+  in the pinned EN script, then against the character's icon. Use the exact filename
+  in `story-characters.json`, retaining its expression and pose. For alternate art
+  outside the AVG inventory, record the verified source and image dimensions in
+  `story-npc-art.json`. `sha256` describes the inspected file at the pinned
+  game resource revision. Leave the artwork list empty when an NPC only has
+  an icon. Wiki links may only be used as citations.
+- Text comes from the English NPC handbook entry, an explicitly matched visible
+  enemy handbook ID, or a Siracusa character card. Enemy descriptions refer to
+  that encounter. Omit profiles without a verified source. An operator sharing a
+  name does not establish a match.
+
+The app joins the roster to the final readable sections after parsing. Counts and
+links refer to confirmed English dialogue in this reader. A character can have
+art and no reader dialogue. Keep the chapter-scoped roles separate from the
+People graph and link back only for an unambiguous graph label.
+
+## English manga
+
+The nightly and patch imports run `story-manga` independently of the community
+board. From `importer/`, run `python3 scripts/imports/import_story_map.py --manga-only`
+to refresh the [Global comics catalogue](https://www.arknights.global/api/resource/comic/list?index=1&size=999)
+and request one `comic/details` response per series. The shelf in
+`source/data/story-map.json` and reader in `source/data/story-manga.json`
+advance together after verifying all chapters and ordered page URLs. Incomplete
+or shortened series keep their previous chapters and are reported in quarantine.
+A new series can appear without a map section or a cover. Editorial links and
+placement remain intact, including Rhine Lab's existing `onBoard` picture.
+
+Covers stage in `.cache/story-manga/` for publication under `story-map/`.
+The staged-art publisher uses `--manga-only --adopt` to attach verified artwork
+without fetching a second catalogue. The board importer uses `--board-only`.
+Selecting `story-map` in the workflow still runs both stages.
+
+Use the [official viewer](https://www.arknights.global/comic-detail?name=Rhodes%20Island%27s%20Records%20Of%20Originium%20-%20Rhine%20Lab&chapter=1)
+chapter number for links. A title such as Episode 0 can mean chapter 1, and
+the feed can list newer chapters first. Within each chapter, `pages` preserves
+the exact order of `detailsContent`. The viewer's `read` value `right` means
+right-to-left and `left` means left-to-right. Page art and chapter thumbnails
+stay on the publisher's CDN.
 
 ## Community web events
 
