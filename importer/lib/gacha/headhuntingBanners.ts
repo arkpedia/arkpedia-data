@@ -61,7 +61,7 @@ export interface HeadhuntingBanner {
   rate_up_six_stars?: string[]; // Limited banners only: the remaining "off-banner rate-up" 6-stars
   five_stars: string[];
   four_stars?: string[]; // featured 4-stars -- 50% chance when a 4-star is rolled, shared 50% among everyone else
-  pull_type: 'featured' | 'limited' | 'special' | 'standard' | 'kernel' | 'orienteering' | 'joint' | 'celebration' | 'unknown';
+  pull_type: 'featured' | 'limited' | 'special' | 'standard' | 'kernel' | 'orienteering' | 'joint' | 'celebration' | 'stronghold' | 'unknown';
   year: number | string;
   linked_event: string | null; // computed once at scrape time against the per-year event records
 }

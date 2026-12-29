@@ -2,6 +2,10 @@
 # Publish the new import, preserving the last branch on a rejected update.
 set -euo pipefail
 
+# The publishing step runs even after a stage failure. Check the final tree
+# before moving any remote ref, including the temporary replacement branch.
+node importer/scripts/content/banner-integrity.mjs --import
+
 ref=refs/heads/imports
 remote=$(git ls-remote origin "$ref")
 previous=${remote%%$'\t'*}

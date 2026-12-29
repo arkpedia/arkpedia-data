@@ -177,9 +177,9 @@ test('a Standard pool with no wiki row takes its lineup from its art, and a wiki
   const standard = result.banners.find((banner) => banner.globalPoolId === 'standard_2');
   assert.deepEqual([standard.name, standard.six_stars, standard.five_stars, standard.lineupSource], ['Standard Pool #176 (Global)', ['Six B', 'Six A'], ['Five C', 'Five A', 'Five B'], 'client-art']);
   assert.deepEqual([result.quarantine, result.wantsArt], [[], []]);
-  // The next day nothing is read again, and nothing changes.
+  // Recheck active client art in the absence of a wiki row without clearing confirmed names.
   const nextDay = reconcileRecurringBanners({ banners: result.banners, gachaTable: later, characters, wikiRows, roster, now: october + 86400000 });
-  assert.deepEqual([nextDay.changed, nextDay.wantsArt, nextDay.quarantine], [false, [], []]);
+  assert.deepEqual([nextDay.changed, nextDay.wantsArt, nextDay.quarantine], [false, ['standard_2'], []]);
   // The wiki's row arrives agreeing, in its own order: still nothing to report.
   const row = (operators) => ({ type: 'standard', number: 176, start: '2026/09/25', end: '2026/10/09', operators });
   const agreeing = reconcileRecurringBanners({ banners: result.banners, gachaTable: later, characters, wikiRows: [...wikiRows, row(['Six A', 'Five A', 'Six B', 'Five B', 'Five C'])], roster, now: october });
@@ -214,4 +214,17 @@ test('art not out yet leaves the lineup pending, and art that cannot be read is 
     artLineups: new Map([['standard_2', { sixStars: ['Six A', 'Six B'], fiveStars: ['Five A', 'Five B', 'Five C'] }]]), now: october + 2 * 86400000 });
   const standard = filled.banners.find((banner) => banner.globalPoolId === 'standard_2');
   assert.deepEqual([standard.six_stars, standard.five_stars, standard.lineupSource, filled.changed, filled.quarantine], [['Six A', 'Six B'], ['Five A', 'Five B', 'Five C'], 'client-art', true, []]);
+});
+
+test('existing wrong names are repaired by EN Kernel IDs and a fresh read of active Standard art', () => {
+  const initial = reconcileRecurringBanners({ banners: [], gachaTable, characters, wikiRows, roster }).banners;
+  const [standard, kernel] = initial;
+  standard.lineupSource = 'client-art';
+  standard.six_stars[0] = 'Six D';
+  kernel.six_stars[0] = 'Six A';
+  const artLineups = new Map([['standard', { sixStars: ['Six A', 'Six B'], fiveStars: ['Five A', 'Five B', 'Five C'] }]]);
+  const run = banners => reconcileRecurringBanners({ banners, gachaTable, characters, wikiRows: [], roster, artLineups, now: Date.parse('2026-09-16') });
+  const corrected = run(initial);
+  assert.deepEqual(corrected.banners.map(b => b.six_stars), [['Six A', 'Six B'], ['Six C', 'Six D']]);
+  assert.equal(run(corrected.banners).changed, false);
 });

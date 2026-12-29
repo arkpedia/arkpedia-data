@@ -15,8 +15,8 @@ import { serverDay, SERVER_TIME } from '../../lib/time/servers.mjs';
  *   - the wiki's yearly banner page: a "kernel locating" row gives the banner its number.
  *     Without one the banner takes the number after the last recorded one.
  * A banner is found again by its pool, else by its Global days, so the client takes over the
- * record the announcement made. Banners from the bulk import (no lineupSource) are history and
- * are only ever linked to their pool, never rewritten.
+ * record the announcement made. Check historical choices against the same EN client IDs,
+ * retaining the dates and ordering of reviewed records when the sets agree.
  */
 import { newsSections, parseNoticeWindow } from '../build/official-news.mjs';
 import { savedGlobalBannerNotice } from './global-client-banners.mjs';
@@ -69,6 +69,7 @@ function clientLineup(pool, characters) {
 function checkLineup(lineup, roster, recordName) {
   const six = lineup.six.map(name => recordName(name) ?? name), five = lineup.five.map(name => recordName(name) ?? name);
   const wrong = [...six.filter(name => roster.get(name) !== 6), ...five.filter(name => roster.get(name) !== 5)];
+  if (new Set([...six, ...five]).size !== six.length + five.length) return { problem: 'names a duplicate operator' };
   if (!six.length || !five.length) return { problem: 'names no 6-star or no 5-star operators' };
   if (wrong.length) return { problem: `names ${wrong.join(', ')}, which no operator record of that rarity matches` };
   return { six, five };
@@ -96,13 +97,15 @@ export function reconcileKernelLocating({ banners, gachaTable, characters, notic
   /** Publishes `lineup` on `banner` from `source`, unless a better source already did. */
   const RANK = { pending: 0, wiki: 1, announcement: 2, client: 3 };
   const setLineup = (banner, lineup, source, sourceRef) => {
-    if ((RANK[banner.lineupSource] ?? -1) >= RANK[source] && banner.six_stars?.length) return;
+    if (source !== 'client' && (RANK[banner.lineupSource] ?? -1) >= RANK[source] && banner.six_stars?.length) return;
     const checked = checkLineup(lineup, roster, recordName);
     if (checked.problem) {
       quarantine.push({ key: `banner:${banner.name}`, action: 'published-partial', sourceRef,
         reason: `${banner.name} is published without its operators: the ${source === 'announcement' ? 'announcement' : source} ${checked.problem}.` });
       return;
     }
+    const same = (values, names) => values?.length === names.length && names.every(name => values.includes(name));
+    if (same(banner.six_stars, checked.six) && same(banner.five_stars, checked.five) && (!banner.lineupSource || banner.lineupSource === source)) return;
     Object.assign(banner, { six_stars: checked.six, five_stars: checked.five, lineupSource: source });
     changed = true;
   };
@@ -140,8 +143,10 @@ export function reconcileKernelLocating({ banners, gachaTable, characters, notic
       banner = create(wikiNumber(pool.openTime) ?? nextNumber(), pool.openTime, pool.endTime, window);
     }
     if (!banner.globalPoolId) { banner.globalPoolId = pool.gachaPoolId; changed = true; }
-    // History from the bulk import keeps its record; only what this importer added follows the client.
-    if (!banner.lineupSource) continue;
+    const historical = !banner.lineupSource;
+    const lineup = clientLineup(pool, characters);
+    if (lineup) setLineup(banner, lineup, 'client', clientSource);
+    if (historical || pool.endTime < nowSeconds) continue;
     // By where the timing came from, not the address: the client's carries the commit each
     // run pins, and rewriting it every night would make every night a new release.
     const fromClient = /\/ArknightsGamedata\/[^/]+\/en\/gamedata\/excel\/gacha_table\.json$/.test(banner.global_window?.timingSource ?? '');
@@ -150,8 +155,6 @@ export function reconcileKernelLocating({ banners, gachaTable, characters, notic
       if (banner.globalScheduleStatus === 'announced') banner.globalScheduleStatus = 'datamined';
       changed = true;
     }
-    const lineup = clientLineup(pool, characters);
-    if (lineup) setLineup(banner, lineup, 'client', clientSource);
   }
 
   // Then the announcements for windows the client does not carry yet.
@@ -170,7 +173,7 @@ export function reconcileKernelLocating({ banners, gachaTable, characters, notic
 
   // A wiki row names an operator lineup too: the last resort for a banner still pending.
   for (const banner of banners) {
-    if (banner.lineupSource !== 'pending') continue;
+    if (!isLocating(banner) || banner.lineupSource !== 'pending') continue;
     const row = rows.find(cell => Number(cell.no) === numberOf(banner.name));
     const split = names => String(names ?? '').split(',').map(name => name.trim()).filter(Boolean);
     if (row) setLineup(banner, { six: split(row.operators1), five: split(row.operators2) }, 'wiki', null);

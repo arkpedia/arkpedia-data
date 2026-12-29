@@ -1,12 +1,12 @@
 import { serverDay, SERVER_TIME } from '../../lib/time/servers.mjs';
 /** EN client reconciliation, independent of wiki availability and forecast dates.
- * Mutates records; existing pool IDs and historical lineups remain stable. */
+ * Mutates records, preserving pool IDs and historical windows. */
 import { newsSections, parseNoticeWindow } from '../build/official-news.mjs';
 const days = pool => `${serverDay(pool.openTime, SERVER_TIME.en.offset)}–${serverDay(pool.endTime, SERVER_TIME.en.offset)}`;
 const bare = name => String(name ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+rerun\s*$/i, '')
   .normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 const ordinal = banner => /^Orienteering #?(\d+)$/.exec(banner.name)?.[1];
-const jointOrdinal = banner => /^(?:\[jo\]\s*)?Joint Operation\s+#?(\d+)$/i.exec(banner.name)?.[1];
+export const jointOrdinal = banner => /^(?:\[jo\]\s*)?Joint Operation\s+#?(\d+)$/i.exec(banner.name)?.[1];
 const valid = pool => Number.isSafeInteger(pool.openTime) && Number.isSafeInteger(pool.endTime)
   && pool.openTime > 0 && pool.endTime > pool.openTime;
 const recent = (pool, now) => pool.endTime * 1000 >= now;
@@ -26,24 +26,82 @@ export function savedGlobalBannerNotice(banner, pool) {
 
 export function globalBannerNotices(posts) {
   return [...posts].sort((a, b) => (a.publishTime ?? 0) - (b.publishTime ?? 0)).flatMap(post => newsSections(post.lines ?? []).flatMap(section => {
-    const title = /^(?:LIMITED|LIMITED-TIME|SPECIAL|STANDARD) HEADHUNTING(?: OPEN)?\s*[–—-]\s*(.+)$/i.exec(section.title);
+    const heading = section.title.replace(/^\[[^\]]*\]\s+/, '').replaceAll('：', ':');
+    const title = /^(?:LIMITED|LIMITED-TIME|SPECIAL|STANDARD|EXCLUSIVE) HEADHUNTING(?: (OPEN|RERUN))?\s*[:–—-]\s*(.+?)(?: OPEN)?$/i.exec(heading);
     const locating = section.title === 'KERNEL LOCATING OPEN';
-    const joint = /^TARGETED OPERATOR HEADHUNTING(?: OPEN)?\s*[:–—-]\s*JOINT OPERATION$/i.test(section.title);
-    const durationLine = section.lines.find(line => /^D\s*URATION:/i.test(line))?.replace(/^D\s*URATION:/i, 'DURATION:');
+    const joint = /^TARGETED OPERATOR HEADHUNTING(?: OPEN)?\s*[:–—-]\s*JOINT OPERATION$/i.test(heading);
+    // A rate-up list can follow DETAILS on the same line. Contract exchange
+    // prices elsewhere in the section are not a second list of rate-ups.
+    const lines = section.lines.flatMap(line => line.replaceAll('：', ':').split(/\s+(?=★{4,6}\s*:)/))
+      .filter(line => !/Headhunting Data Contracts?\)/i.test(line));
+    const durationLine = lines.find(line => /^D\s*URATION:/i.test(line))?.replace(/^D\s*URATION:/i, 'DURATION:');
     const duration = (title || locating || joint) && parseNoticeWindow(durationLine, post.publishTime);
     if (!duration) return [];
     if (joint || title) {
       const splitStars = pattern => {
-        const line = section.lines.find(entry => pattern.test(entry));
-        return line ? pattern.exec(line)[1].split(/\s*\/\s*/).map(name => name.trim()).filter(Boolean) : [];
+        const line = lines.find(entry => pattern.test(entry));
+        return line ? pattern.exec(line)[1].split(/\s*\/\s*/).map(name => name.replace(/\s*(?:\[Limited\]|\(Limited\)|\(\d+% in [456][★*] Operators\))/ig, '').trim()).filter(Boolean) : [];
       };
       const six = splitStars(/^(?:★{6}|\*{6}|6★|6\*)\s*(?:\([^)]*\))?\s*:\s*(.+)$/i);
       const five = splitStars(/^(?:★{5}|\*{5}|5★|5\*)\s*(?:\([^)]*\))?\s*:\s*(.+)$/i);
       if (joint) return [{ name: 'Joint Operation', kind: 'JOINT', ...duration, six, five, source: post.url }];
-      if (six.length === 1 && five.length === 2) return [{ name: title[1], kind: null, ...duration, six, five, source: post.url }];
+      const four = splitStars(/^(?:★{4}|\*{4}|4★|4\*)\s*(?:\([^)]*\))?\s*:\s*(.+)$/i);
+      const name = title[1] === 'RERUN' ? `${title[2]} Rerun` : title[2];
+      return [{ name, kind: null, ...duration, six, five, four, source: post.url }];
     }
-    return [{ name: title?.[1], kind: locating ? 'FESCLASSIC' : null, ...duration, source: post.url }];
+    return [{ name: undefined, kind: 'FESCLASSIC', ...duration, source: post.url }];
   }));
+}
+
+/** Match a run by both EN server days and its name (or the Joint Operation kind).
+ * Historical corrections never move a window, invent a returning boost or infer
+ * that a shorter notice, such as Saileach's, withdrew a recorded operator. */
+export function noticeLineupChanges(banners, notices, operators) {
+  const changes = [];
+  const byName = new Map();
+  for (const op of operators) {
+    for (const name of [op.name, ...(op.aliases ?? [])]) {
+      const key = bare(name);
+      byName.set(key, byName.has(key) && byName.get(key) !== op ? null : op);
+    }
+  }
+  const resolve = (names, rarity) => {
+    const found = names.map(name => byName.get(bare(name)) ?? byName.get(bare(name.split(/\s+/).reverse().join(' '))));
+    return found.every(op => op?.rarity === rarity) && new Set(found).size === names.length
+      ? found.map(op => op.name) : null;
+  };
+  const same = (a, b) => a?.length === b.length && b.every(name => a.includes(name));
+  const latest = new Map();
+  for (const notice of notices) {
+    if (!notice.name) continue;
+    const window = days({ openTime: Date.parse(notice.startAt) / 1000, endTime: Date.parse(notice.endAt) / 1000 - 1 });
+    const matches = banners.filter(b => b.global_date === window && !b.global_date_estimated
+      && (notice.kind === 'JOINT' ? b.pull_type === 'joint'
+        : ['featured', 'limited'].includes(b.pull_type) && [b.name, ...(b.aliases ?? [])].some(name => bare(name) === bare(notice.name))));
+    if (matches.length === 1) latest.set(matches[0], notice);
+  }
+  for (const [banner, notice] of latest) {
+    const six = resolve(notice.six, 6), five = resolve(notice.five, 5), four = resolve(notice.four ?? [], 4);
+    const conflict = reason => changes.push({ banner, reason, source: notice.source });
+    if (!six?.length || !five?.length || !four) {
+      if (!banner.globalLineupPending) conflict('Incomplete, repeated or unknown operators in the EN notice');
+      continue;
+    }
+    const patch = {};
+    if (notice.kind === 'JOINT') {
+      if (six.length !== 4 || five.length !== 6) { conflict('Incomplete EN Joint Operation roster'); continue; }
+      if (!same(banner.six_stars, six)) patch.six_stars = six;
+    } else {
+      if (!same(banner.six_stars, six) || banner.five_stars?.length !== five.length || (four.length && banner.four_stars?.length !== four.length)) {
+        conflict('EN notice differs in headliner or tier size');
+        continue;
+      }
+      if (four.length && banner.four_stars?.length === four.length && !same(banner.four_stars, four)) patch.four_stars = four;
+    }
+    if (!same(banner.five_stars, five)) patch.five_stars = five;
+    if (Object.keys(patch).length) changes.push({ banner, patch, source: notice.source });
+  }
+  return changes;
 }
 
 export function reconcileGlobalClientBanners({ banners, gachaTable, operators, clientSource, posts = [], now = Date.now() }) {
@@ -53,14 +111,22 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
   const roster = new Map(operators.map(op => [op.internalName, op]));
   const report = (pool, reason) => quarantine.push({ key: `banner:${pool.gachaPoolId}`, action: 'kept-previous', sourceRef: clientSource, reason });
   const special = pools.filter(pool => pool.gachaRuleType === 'SPECIAL').sort((a, b) => a.openTime - b.openTime);
+  const kernelCelebrations = pools.filter(pool => pool.gachaRuleType === 'CLASSIC_ATTAIN');
   const jointPools = pools.filter(pool => pool.gachaRuleType === 'NORMAL' && pool.gachaPoolName?.trim() === 'Joint Operation').sort((a, b) => a.openTime - b.openTime);
 
   for (const pool of pools) {
-    if (!recent(pool, now)) continue;
+    if (!recent(pool, now) && !banners.some(b => b.globalPoolId === pool.gachaPoolId && b.globalLineupPending)) continue;
     const holders = banners.filter(b => b.globalPoolId === pool.gachaPoolId);
     if (holders.length > 1) { report(pool, 'Several records hold this EN pool; none is rewritten.'); continue; }
     let banner = holders[0];
     const isJointPool = pool.gachaRuleType === 'NORMAL' && pool.gachaPoolName?.trim() === 'Joint Operation';
+    if (!banner && pool.gachaRuleType === 'CLASSIC_ATTAIN') {
+      const previous = kernelCelebrations[kernelCelebrations.indexOf(pool) - 1];
+      const anchor = previous && banners.find(b => b.globalPoolId === previous.gachaPoolId);
+      const number = /^Celebration - Kernel #(\d+)$/.exec(anchor?.name)?.[1];
+      const candidates = number && banners.filter(b => b.name === `Celebration - Kernel #${Number(number) + 1}` && !b.globalPoolId);
+      if (candidates?.length === 1) banner = candidates[0];
+    }
     if (!banner && pool.gachaRuleType === 'SPECIAL') {
       // Advance only from a recorded immediate EN predecessor. Neither a CN pool ID,
       // a predicted date, nor the shared name "Orienteering Headhunting" is identity.
@@ -110,9 +176,15 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
       if (matches.length === 1 && !matches[0].globalPoolId
         && pools.filter(p => bare(p.gachaPoolName) === bare(pool.gachaPoolName)).length === 1) banner = matches[0];
     }
+    if (!banner && pool.gachaRuleType === 'GACHAWITHSPECIFIED6') {
+      const candidates = banners.filter(b => b.pull_type === 'stronghold' && !b.globalPoolId);
+      if (candidates.length === 1) banner = candidates[0];
+    }
     if (!banner) continue; // Other kinds have their own regional importers.
     const firstGlobalPool = !banner.globalPoolId;
-    const wasPending = Boolean(banner.globalLineupPending);
+    const wasPending = banner.globalLineupPending;
+    const priorConfirmed = Boolean(savedGlobalBannerNotice(banner, pool));
+
     // Client opens may precede maintenance ending. A named official window for
     // this run wins; a shared generic title alone never identifies an edition.
     const notice = notices.filter(n => (n.kind === 'JOINT' ? isJointPool : n.kind ? n.kind === pool.gachaRuleType : bare(n.name) === bare(pool.gachaPoolName))
@@ -130,7 +202,8 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
     delete banner.schedule_anchor;
 
     if (isJointPool) {
-      const hasConfirmedLineup = banner.lineupSource === 'announcement' && official;
+      const hasConfirmedLineup = banner.lineupSource === 'announcement' && official && priorConfirmed && !wasPending
+        && banner.six_stars?.length === 4 && banner.five_stars?.length === 6;
       const noticeSix = notice?.kind === 'JOINT' ? notice.six : [];
       const noticeFive = notice?.kind === 'JOINT' ? notice.five : [];
       if (!hasConfirmedLineup && noticeSix.length === 4 && noticeFive.length === 6) {
@@ -149,7 +222,7 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
           continue;
         }
       }
-      if (!hasConfirmedLineup && firstGlobalPool && (wasPending || banner.lineupSource === 'pending')) {
+      if (!hasConfirmedLineup) {
         Object.assign(banner, { six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [], lineupSource: 'pending', banner_image: null, globalLineupPending: true });
         delete banner.announcedLineup;
         report(pool, 'The EN Joint Operation pool has no confirmed Global lineup yet; timing is published with the Global lineup pending.');
@@ -158,6 +231,21 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
       continue;
     }
 
+    if (pool.gachaRuleType === 'GACHAWITHSPECIFIED6') {
+      const ids = pool.dynMeta?.charIdList;
+      if (ids?.length === 10 && new Set(ids).size === ids.length && ids.every(id => roster.get(id)?.rarity === 6)) {
+        Object.assign(banner, { six_stars: ids.map(id => roster.get(id).name), lineupSource: 'client', pull_type: 'stronghold' });
+      } else {
+        Object.assign(banner, { six_stars: [], lineupSource: 'pending', globalLineupPending: true, banner_image: null });
+        report(pool, 'Incomplete EN restricted six-star lineup.');
+      }
+      continue;
+    }
+    if (pool.gachaRuleType === 'CLASSIC_ATTAIN') {
+      // The simulator derives the Global Kernel roster on the EN opening date.
+      Object.assign(banner, { six_stars: [], lineupSource: 'client' });
+      continue;
+    }
     if (pool.gachaRuleType !== 'SPECIAL') continue;
     if (firstGlobalPool) banner.banner_image = null; // CN artwork is not EN candidate evidence.
     const dict = pool.dynMeta?.rarityPickCharDict;
@@ -166,7 +254,7 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
       && ids.every(id => roster.get(id)?.rarity === rarity);
     if (!known(six, 6) || !known(five, 5)) {
       // Never expose the source record's CN choices as an EN lineup.
-      Object.assign(banner, { six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [], lineupSource: 'pending', banner_image: null });
+      Object.assign(banner, { six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [], lineupSource: 'pending', banner_image: null, globalLineupPending: true });
       delete banner.announcedLineup;
       report(pool, 'The EN Orienteering candidate IDs are incomplete or unknown; timing is published with the Global lineup pending.');
       quarantine.at(-1).action = 'published-partial';
@@ -181,6 +269,13 @@ export function reconcileGlobalClientBanners({ banners, gachaTable, operators, c
       banner.global_date_estimated = true;
       banner.globalLineupPending = true;
     }
+  }
+  for (const { banner, patch, reason, source } of noticeLineupChanges(banners, notices, operators)) {
+    if (reason) {
+      quarantine.push({ key: `banner:${banner.globalPoolId || banner.name}`, action: 'kept-previous', sourceRef: source, reason: `${banner.name}: ${reason}.` });
+      continue;
+    }
+    Object.assign(banner, patch, { lineupSource: 'announcement' });
   }
   return { changed: before !== JSON.stringify(banners), additions, quarantine };
 }

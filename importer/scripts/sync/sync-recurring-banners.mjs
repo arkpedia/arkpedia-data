@@ -30,6 +30,8 @@ import { pinnedRef } from '../content/pin-upstream.mjs';
 import { lineReader, nameArtUrl, readArtLineup } from './banner-art-lineup.mjs';
 import { kernelLocatingNotices, reconcileKernelLocating } from './kernel-locating.mjs';
 import { readOfficialNews } from './sync-official-news.mjs';
+import { readOperatorRecords } from './sync-kernel-pool.mjs';
+import { reconcileBannerEligibility } from './banner-eligibility.mjs';
 import { reconcileGlobalClientBanners } from './global-client-banners.mjs';
 
 // At the commit this run pinned (run-stage.mjs), else the branch; a banner created from it
@@ -58,7 +60,7 @@ export function recurringRows(cells) {
 
 function clientRows(gachaTable, type) {
   const rule = type === 'standard' ? 'DOUBLE' : 'CLASSIC_DOUBLE';
-  return (gachaTable.gachaPoolClient || []).filter((row) => row.gachaRuleType === rule
+  return (gachaTable.gachaPoolClient || []).filter((row) => (row.gachaRuleType === rule || type === 'kernel' && row.gachaRuleType === 'CLASSIC')
     && row.openTime && row.endTime && row.endTime - row.openTime <= 15 * 86400);
 }
 
@@ -84,7 +86,7 @@ function splitLineup(names, roster) {
   if (unknown.length) return { problem: `names ${unknown.join(', ')}, which no 5- or 6-star operator record matches` };
   const sixStars = names.filter((name) => roster.get(name) === 6);
   const fiveStars = names.filter((name) => roster.get(name) === 5);
-  if (sixStars.length !== 2 || fiveStars.length !== 3) return { problem: 'does not contain two 6-stars and three 5-stars' };
+  if (sixStars.length !== 2 || fiveStars.length !== 3 || new Set(names).size !== 5) return { problem: 'does not contain two 6-stars and three 5-stars' };
   return { sixStars, fiveStars };
 }
 
@@ -169,16 +171,27 @@ export function reconcileRecurringBanners({ banners, gachaTable, characters, wik
             Object.assign(recorded, { five_stars: split.fiveStars, six_stars: split.sixStars, lineupSource: source });
             changed = true;
           }
-        } else if (recorded.lineupSource === 'client') {
-          // Published from the client: a wiki row that disagrees stays reported until it agrees.
-          clientLineup(client, wiki, recorded.name);
-        } else if (recorded.lineupSource === 'client-art' && wiki) {
-          // Published from the art: the same, against the names the record carries. Nothing
-          // is read again, so a later read cannot change a published lineup.
-          const art = [...recorded.six_stars, ...recorded.five_stars];
-          if (new Set(art).size !== wiki.operators.length || wiki.operators.some((operator) => !art.includes(operator))) {
-            report(client, 'published-partial', `${recorded.name}: the wiki's rate-ups (${wiki.operators.join(', ')}) disagree with the banner art's (${art.join(', ')}); the art's are published.`);
-          }
+        } else {
+          // A complete EN client roster corrects even a previously published record.
+          // Re-read active art while no wiki row exists. Never silently replace a
+          // reviewed or art-backed lineup on the strength of the wiki alone.
+          const names = clientLineup(client, wiki, recorded.name);
+          const art = !wiki && recorded.lineupSource === 'client-art' && client.endTime * 1000 >= now ? artLineup(client) : null;
+          const evidence = names ?? art?.names;
+          const current = [...recorded.six_stars, ...recorded.five_stars];
+          const differs = values => current.length !== values.length || values.some(operator => !current.includes(operator));
+          if (evidence && differs(evidence)) {
+            const split = splitLineup(evidence, roster);
+            if (split.problem) report(client, 'kept-previous', `${recorded.name}: client ${split.problem}.`);
+            else {
+              Object.assign(recorded, { six_stars: split.sixStars, five_stars: split.fiveStars, lineupSource: names ? 'client' : 'client-art' });
+              changed = true;
+            }
+          } else if (!evidence && wiki && differs(wiki.operators)) {
+            const fromArt = recorded.lineupSource === 'client-art';
+            const reference = fromArt ? "banner art's" : "record's";
+            report(client, 'published-partial', `${recorded.name}: the wiki's rate-ups (${wiki.operators.join(', ')}) disagree with the ${reference} (${current.join(', ')}); the ${fromArt ? "art's" : "record's"} are published.`);
+          } else if (art?.problem) report(client, 'kept-previous', `${recorded.name}: ${art.problem}.`);
         }
         return;
       }
@@ -223,7 +236,7 @@ export function reconcileRecurringBanners({ banners, gachaTable, characters, wik
   }
   // A lineup still pending stays on the list until the wiki row fills it in.
   for (const banner of next) {
-    if (banner.lineupSource === 'pending' && banner.globalPoolId && !quarantine.some((entry) => entry.key === `banner:${banner.globalPoolId}`)) {
+    if (['standard', 'kernel'].includes(banner.pull_type) && banner.lineupSource === 'pending' && banner.globalPoolId && !quarantine.some((entry) => entry.key === `banner:${banner.globalPoolId}`)) {
       quarantine.push({ key: `banner:${banner.globalPoolId}`, action: 'published-partial', sourceRef: CLIENT_SOURCE,
         reason: pendingReason(banner.name, banner.pull_type) });
     }
@@ -285,16 +298,9 @@ async function readTable(root, file) {
 
 export async function syncRecurringBanners(root = process.cwd(), now = new Date()) {
   const bannersAt = path.join(root, 'data/headhunting_banners.json');
-  const operatorFolders = fs.readdirSync(path.join(root, 'data')).filter((name) => /^operators-[1-6]star$/.test(name));
-  const roster = new Map();
-  const operators = [];
-  for (const folder of operatorFolders) {
-    for (const file of fs.readdirSync(path.join(root, 'data', folder)).filter((name) => name.endsWith('.json'))) {
-      const operator = JSON.parse(fs.readFileSync(path.join(root, 'data', folder, file), 'utf8'));
-      roster.set(operator.name, operator.rarity);
-      operators.push(operator);
-    }
-  }
+  const files = readOperatorRecords(root);
+  const operators = files.map(({ record }) => record);
+  const roster = new Map(operators.map(op => [op.name, op.rarity]));
   // One clock names the year's page and decides whether its absence is excused, and
   // the page is read under the same rule as sync-catalogue.mjs's copy of it: a page the
   // wiki cannot serve today is read from its last good copy and reported, not thrown.
@@ -308,7 +314,7 @@ export async function syncRecurringBanners(root = process.cwd(), now = new Date(
   const banners = JSON.parse(fs.readFileSync(bannersAt, 'utf8'));
   const input = { banners, gachaTable, characters, wikiRows: recurringRows(cells), roster, now: now.getTime() };
   let result = reconcileRecurringBanners(input);
-  // Most days no pool needs its art read, and no reader is started.
+  // Start the reader only when a new or active Standard pool needs its art.
   if (result.wantsArt.length) result = reconcileRecurringBanners({ ...input, artLineups: await readArtLineups(result.wantsArt, roster) });
   // Kernel Locating, Global's own kind (kernel-locating.mjs): the client, then the official
   // posts this content run's previous official-news stage cached, then the wiki rows.
@@ -318,8 +324,13 @@ export async function syncRecurringBanners(root = process.cwd(), now = new Date(
     wikiRows: cells, roster, recordName, clientSource: CLIENT_SOURCE, now: now.getTime() });
   // Last: wiki/CN catalogue enrichment must never overwrite a shipped EN candidate pool.
   const global = reconcileGlobalClientBanners({ banners: result.banners, gachaTable, operators, posts, clientSource: CLIENT_SOURCE, now: now.getTime() });
+  const previous = operators.map(op => JSON.stringify(op));
+  const eligibility = reconcileBannerEligibility({ banners: result.banners, posts, operators });
+  for (const [i, { file, record }] of files.entries()) {
+    if (JSON.stringify(record) !== previous[i]) fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+  }
   if (result.changed || locating.changed || global.changed) fs.writeFileSync(bannersAt, `${JSON.stringify(result.banners, null, 2)}\n`);
-  for (const entry of [...result.quarantine, ...locating.quarantine, ...global.quarantine]) alerts.add(entry);
+  for (const entry of [...result.quarantine, ...locating.quarantine, ...global.quarantine, ...eligibility.quarantine]) alerts.add(entry);
   result.additions.push(...locating.additions, ...global.additions);
   alerts.commit();
   return result.additions;

@@ -58,7 +58,7 @@ const snippet = text => { const flat = text.replace(/\s+/g, ' ').trim(); return 
  * mentions leaving Standard or joining Kernel Headhunting outside a statement this reads, or
  * text in the Updates section that is not one, is a problem, reported, and changes nothing.
  */
-const STATEMENT = /From\s+(Standard Pool|Standard Headhunting|Kernel Headhunting|Kernel)\s+#(\d+)\s*,\s*the following Operators? (?:are|is) removed from Standard Headhunting and added to Kernel Headhunting\s*:\s*\{\{\s*Operator list\s*([\s\S]*?)\}\}/gi;
+const STATEMENT = /From\s+(Standard(?: Pool| Headhunting)?|Kernel Headhunting|Kernel)\s+#(\d+)\s*,\s*the following Operators? (?:are|is) removed from Standard Headhunting and added to Kernel Headhunting\s*:\s*\{\{\s*Operator list\s*([\s\S]*?)\}\}/gi;
 const MENTION = /removed from (?:the )?Standard|added to (?:the )?Kernel|(?:moved|transferred) (?:from|to|into) (?:the )?(?:Standard|Kernel)/gi;
 const UPDATES = /^(={2,})\s*Updates\b[^=\n]*\1\s*$/im;
 

@@ -2,13 +2,12 @@
 import { reviewedGlobalEvent, reviewed } from '../lib/regional-event-notices.mjs';
 import { newsSections, parseNoticeWindow, postEventName } from '../build/official-news.mjs';
 import { lineupNameLookup } from './catalogue-model.mjs';
-import { globalBannerNotices } from './global-client-banners.mjs';
+import { globalBannerNotices, jointOrdinal } from './global-client-banners.mjs';
 import { serverDay, SERVER_TIME } from '../../lib/time/servers.mjs';
 
 const DAY = 86400000;
 const bare = name => String(name ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+rerun\s*$/i, '')
   .normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-const jointOrdinal = banner => /^(?:\[jo\]\s*)?Joint Operation\s+#?(\d+)$/i.exec(banner.name)?.[1];
 const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && b.every(name => a.includes(name));
 export const officialEN = source => /^https:\/\/(?:www\.)?arknights\.global\/news\/\d+\/?$/.test(source ?? '');
 const days = span => `${serverDay(Date.parse(span.startAt) / 1000, SERVER_TIME.en.offset)}–${serverDay((Date.parse(span.endAt) - 1) / 1000, SERVER_TIME.en.offset)}`;
@@ -114,50 +113,45 @@ export function reconcileGlobalEventNotices({ events, banners, posts, operators 
       if (currentRun.length === 1) {
         banner = currentRun[0];
       } else {
-        const sixKey = list => [...list].sort().join('\0');
-        const targetSix = sixKey(resolvedSix);
+        // Global choices can differ from CN or match a later forecast.
+        // Advance by edition only, never by the similarity of their rosters.
         const unconfirmed = joints.filter(b => !b.globalPoolId && !b.global_window?.timingSource);
-        const bySix = unconfirmed.filter(b => Array.isArray(b.six_stars) && b.six_stars.length === 4 && sixKey(b.six_stars) === targetSix);
-        if (bySix.length === 1) {
-          banner = bySix[0];
+        const confirmedOrdinals = joints
+          .filter(b => b.globalPoolId || (b.global_window?.timingSource && !b.global_date_estimated))
+          .map(b => Number(jointOrdinal(b)))
+          .filter(Number.isFinite);
+        if (!confirmedOrdinals.length) {
+          onProblem(sourcePost, 'No confirmed Joint Operation predecessor');
+          continue;
+        }
+        const nextOrdinal = Math.max(...confirmedOrdinals) + 1;
+        const byOrdinal = unconfirmed.filter(b => Number(jointOrdinal(b)) === nextOrdinal);
+        if (byOrdinal.length > 1) {
+          onProblem(sourcePost, 'Ambiguous Joint Operation edition');
+          continue;
+        }
+        if (byOrdinal.length === 1) {
+          banner = byOrdinal[0];
+        } else if (joints.some(b => Number(jointOrdinal(b)) === nextOrdinal)) {
+          onProblem(sourcePost, 'Joint Operation edition already confirmed');
+          continue;
         } else {
-          const confirmedOrdinals = joints
-            .filter(b => b.globalPoolId || (b.global_window?.timingSource && !b.global_date_estimated))
-            .map(b => Number(jointOrdinal(b)))
-            .filter(Number.isFinite);
-          if (!confirmedOrdinals.length) {
-            onProblem(sourcePost, 'No confirmed Joint Operation predecessor');
-            continue;
-          }
-          const nextOrdinal = Math.max(...confirmedOrdinals) + 1;
-          const byOrdinal = unconfirmed.filter(b => Number(jointOrdinal(b)) === nextOrdinal);
-          if (byOrdinal.length > 1) {
-            onProblem(sourcePost, 'Ambiguous Joint Operation edition');
-            continue;
-          }
-          if (byOrdinal.length === 1) {
-            banner = byOrdinal[0];
-          } else if (joints.some(b => Number(jointOrdinal(b)) === nextOrdinal)) {
-            onProblem(sourcePost, 'Joint Operation edition already confirmed');
-            continue;
-          } else {
-            banner = {
-              name: `Joint Operation #${nextOrdinal}`,
-              category: 'special',
-              pull_type: 'joint',
-              year: Number(noticeDays.slice(0, 4)),
-              cn_date: null,
-              global_date: null,
-              banner_image: `/headhunting-banner-images/Joint Operation ${nextOrdinal}.webp`,
-              linked_event: null,
-              six_stars: [],
-              five_stars: [],
-              four_stars: [],
-              rate_up_six_stars: [],
-              lineupSource: 'pending',
-            };
-            banners.push(banner);
-          }
+          banner = {
+            name: `Joint Operation #${nextOrdinal}`,
+            category: 'special',
+            pull_type: 'joint',
+            year: Number(noticeDays.slice(0, 4)),
+            cn_date: null,
+            global_date: null,
+            banner_image: `/headhunting-banner-images/Joint Operation ${nextOrdinal}.webp`,
+            linked_event: null,
+            six_stars: [],
+            five_stars: [],
+            four_stars: [],
+            rate_up_six_stars: [],
+            lineupSource: 'pending',
+          };
+          banners.push(banner);
         }
       }
 

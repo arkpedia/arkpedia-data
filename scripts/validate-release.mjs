@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pageFilePath } from './page-paths.mjs';
+import { checkBannerRecords } from '../importer/scripts/content/banner-integrity.mjs';
 import { validateSkinReleaseIntegrity } from './skin-integrity.mjs';
 const root = path.resolve(process.argv[2] || '.');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -62,6 +63,7 @@ const m = JSON.parse(manifestBytes);
 check(m.schema === 2 && hex.test(m.release) && gitSha.test(m.generator), 'Unsupported release metadata');
 check(m.assets && Object.keys(m.assets).length === 8, 'Expected eight media/palette repositories');
 for (const [repo, revision] of Object.entries(m.assets)) check(/^arkpedia-(image-assets|skin-assets|color-palette|voice-(english|japanese|korean|mandarin|regional))$/.test(repo) && gitSha.test(revision), `Invalid asset: ${repo}`);
+let simulatorBanners;
 const expected = new Set(['manifest.json']);
 for (const [route, file] of Object.entries(m.pages)) {
   check(file.path === pageFilePath(route), `Invalid page: ${route}`);
@@ -74,6 +76,7 @@ for (const file of [...Object.values(m.pages), ...Object.values(m.files)]) {
   const bytes = fs.readFileSync(path.join(root, 'release', file.path));
   check(bytes.length === file.bytes && sha(bytes) === file.sha256, `Checksum mismatch: ${file.path}`);
   const json = JSON.parse(bytes);
+  if (file === (m.pages['/gacha-simulator'] ?? m.pages['/gacha'])) simulatorBanners = json.props?.banners;
   check(!/-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/.test(bytes.toString()), `Credential-like content: ${file.path}`);
   if (file.path.startsWith('pages/')) check(json.props && typeof json.props === 'object' && !Array.isArray(json.props) && !json.props.__contentRelease, `Invalid page props: ${file.path}`);
 }
@@ -110,6 +113,8 @@ for (const file of walk(path.join(root, 'source')).sort()) {
   }
   sources[name] = sha(bytes);
 }
+check(Array.isArray(simulatorBanners), 'Missing simulator banner payload');
+checkBannerRecords(root, { compiled: simulatorBanners });
 if (skinsSource) {
   const skinIntegrityErrors = validateSkinReleaseIntegrity({ skins: skinsSource, events: eventsSource, eventStores: eventStoresSource });
   check(skinIntegrityErrors.length === 0, `Skin release integrity failed:\n- ${skinIntegrityErrors.join('\n- ')}`);

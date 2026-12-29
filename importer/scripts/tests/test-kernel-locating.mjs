@@ -127,3 +127,14 @@ test('client refresh preserves a saved first-party window when the announcement 
   assert.deepEqual(next.banners.at(-1).global_window, expected);
   assert.equal(next.banners.at(-1).globalScheduleStatus, 'announced');
 });
+
+test('historical Locating records regain missing EN choices and preserve their original dates', () => {
+  const source = history();
+  const pool = { gachaPoolId: source[0].globalPoolId, gachaRuleType: 'FESCLASSIC', openTime: 1725922800, endTime: 1727132399,
+    dynMeta: { rarityPickCharDict: { TIER_6: ['six_a', 'six_b'], TIER_5: ['five_a', 'five_b', 'five_c'] } } };
+  const first = run({ banners: source, pools: [pool], notices: [] });
+  assert.equal(first.changed, true);
+  assert.equal(source[0].global_date, history()[0].global_date);
+  assert.deepEqual(source[0].six_stars, ['Six A', 'Six B']);
+  assert.equal(run({ banners: source, pools: [pool], notices: [] }).changed, false);
+});

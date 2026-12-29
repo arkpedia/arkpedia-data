@@ -453,7 +453,7 @@ export function wikiText(page, response, now) {
 }
 /** Strict line-based parsing of the wiki's structured calendar templates. */
 export function parseWikiRows(text, template) {
-  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ _]+/g, '[ _]+');
   return [...text.matchAll(new RegExp(`\\{\\{${escaped}\\s*([\\s\\S]*?)\\}\\}`, 'gi'))].map(match => {
     const row = {};
     for (const line of match[1].split('\n')) {
@@ -507,6 +507,7 @@ export function poolKinds(pool, chain) {
     case 'FESCLASSIC': return ['kernel-locating'];
     case 'CLASSIC_ATTAIN': return ['celebration-kernel'];
     case 'ATTAIN': return ['celebration'];
+    case 'GACHAWITHSPECIFIED6': return ['stronghold'];
     case 'SPECIAL': return ['orienteering'];
     case 'LIMITED': case 'LINKAGE': return ['limited'];
     case 'SINGLE': return ['featured'];
@@ -528,6 +529,7 @@ export function bannerKind(banner) {
   if (banner.category === 'kernel' || banner.pull_type === 'kernel') return 'kernel';
   if (banner.category === 'standard_pool' || banner.pull_type === 'standard') return 'standard';
   if (banner.pull_type === 'joint') return 'joint';
+  if (banner.pull_type === 'stronghold') return 'stronghold';
   if (banner.pull_type === 'orienteering') return 'orienteering';
   if (banner.pull_type === 'celebration') return 'celebration';
   if (banner.pull_type === 'the front that was') return 'front';
@@ -564,7 +566,8 @@ export function linkPools(banners, pools, region) {
     const kinds = poolKinds(pool, chain);
     if (!kinds.length || recorded.has(pool.gachaPoolId) || !pool.openTime || !pool.endTime) continue;
     const window = poolWindow(pool, offset), start = serverDay(pool.openTime, offset);
-    const fits = banners.map((b, i) => [b, i]).filter(([b]) => kinds.includes(bannerKind(b)));
+    const fits = banners.map((b, i) => [b, i]).filter(([b]) => kinds.includes(bannerKind(b))
+      && !(region === 'global' && GLOBAL_ART_KINDS.has(b.pull_type) && b.global_date_estimated));
     let candidates = fits.filter(([b]) => b[field] === window);
     if (!candidates.length) candidates = fits.filter(([b]) => dayPart(b[field]) === start);
     if (region === 'global' && kinds.some(kind => NAMED_KINDS.includes(kind))) {
@@ -612,7 +615,7 @@ export function poolQuarantine({ ambiguous, disagreements, conflicts }, region, 
 
 /* Banners the catalogue creates from the CN client by itself, when no record holds the
    pool yet. The recurring Standard and Kernel pools belong to sync-recurring-banners.mjs;
-   Kernel Locating, the anniversary Kernel and returning-player pools have no CN records. */
+   Kernel Locating and account-specific returning-player pools are not forecast here. */
 const CLIENT_BANNERS = {
   SINGLE: { pull_type: 'featured', category: 'special', label: 'Headhunting' },
   LIMITED: { pull_type: 'limited', category: 'limited', label: 'Limited' },
@@ -621,6 +624,8 @@ const CLIENT_BANNERS = {
   NORMAL: { pull_type: 'joint', category: 'special', title: pool => `Joint Operation (${pool.gachaPoolId})` },
   SPECIAL: { pull_type: 'orienteering', category: 'special', title: pool => `Orienteering (${pool.gachaPoolId})` },
   ATTAIN: { pull_type: 'celebration', category: 'special' },
+  CLASSIC_ATTAIN: { pull_type: 'kernel', category: 'kernel' },
+  GACHAWITHSPECIFIED6: { pull_type: 'stronghold', category: 'special', title: () => '[Headhunting] Stronghold Headhunting' },
 };
 // A pool with no record is created only this long after it opens: enough to ride out a
 // wiki outage, never enough to mint the history the bulk import left unlinked.
@@ -628,14 +633,16 @@ const CREATE_WITHIN = 30 * 86400;
 // Fewer wiki event rows than this are too few to call a failure pattern.
 const EVENT_ROWS_JUDGED = 4;
 // The pool kinds a wiki row's type can be, to tell apart pools that open the same day.
-const ROW_KINDS = { jo: ['joint'], orient: ['orienteering'], celebration: ['limited', 'celebration'], carnival: ['limited'], festival: ['limited'],
+const ROW_KINDS = { stronghold: ['stronghold'], 'kernel linkup': ['celebration-kernel'], jo: ['joint'], orient: ['orienteering'], celebration: ['limited', 'celebration'], carnival: ['limited'], festival: ['limited'],
   crossover: ['limited'], linkup: ['limited'], special: ['featured'], rerun: ['featured'], 'kernel locating': ['kernel-locating'] };
 const LIMITED_ROW = /celebration|carnival|festival|crossover/;
 /** The six-stars the client itself names for a pool, or null where it names none. */
 function clientSixStars(pool, roster) {
   const ids = pool.gachaRuleType === 'LIMITED' ? [pool.limitParam?.limitedCharId]
     : pool.gachaRuleType === 'LINKAGE' ? [pool.linkageParam?.guaranteeTarget6Char]
-    : pool.gachaRuleType === 'ATTAIN' ? list(pool.dynMeta?.attainRare6CharList) : [];
+    : pool.gachaRuleType === 'GACHAWITHSPECIFIED6' ? list(pool.dynMeta?.charIdList)
+    : ['ATTAIN', 'CLASSIC_ATTAIN'].includes(pool.gachaRuleType) ? list(pool.dynMeta?.attainRare6CharList) : [];
+  if (new Set(ids).size !== ids.length || ids.some(id => roster.get(id)?.rarity !== 6)) return null;
   const names = ids.filter(Boolean).map(id => roster.get(id)?.name);
   return names.length && names.every(Boolean) ? names : null;
 }
@@ -754,6 +761,7 @@ function applyAnnouncements({ events, banners, announced, operators, cn, nowSeco
     // A Joint Operation's or an Orienteering's CN art shows CN's operators, which Global's will
     // not have (GLOBAL_ART_KINDS).
     if (!GLOBAL_ART_KINDS.has(kind)) planArt(banner, 'banner_image', 'headhunting-banner-images', notice);
+    if (GLOBAL_ART_KINDS.has(kind) && (banner.globalPoolId || banner.global_window?.timingSource)) continue;
     const record = names => names.map(name => named(name)?.name);
     const resolvedSix = record(notice.six), resolvedReturning = record(notice.rateUpSix);
     if (notice.kind === 'limited' && announcedSixStarGroups(resolvedSix, resolvedReturning)
@@ -925,7 +933,9 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
   for (const row of bannerRows) {
     if (['standard', 'kernel'].includes(row.type)) continue; // Dedicated regional importer.
     const start = dayPart(row.cnstart); if (!start) continue;
-    const title = row.name || (row.type === 'orient' ? `Orienteering #${row.no}` : row.type === 'jo' ? `Joint Operation #${row.no}` : null);
+    // Upcoming sometimes truncates the number in the display title (24 -> 4).
+    const jointEdition = row.type === 'jo' && /^[1-9]\d*$/.test(row.no ?? '') ? Number(row.no) : null;
+    const title = jointEdition ? `Joint Operation #${jointEdition}` : row.name || (row.type === 'orient' ? `Orienteering #${row.no}` : null);
     if (!title) {
       quarantine.push({ key: `banner:${row.type || 'untyped'} (CN ${start})`, action: 'omitted-new',
         reason: `A wiki banner row opening ${start} (CN) has no name, and its type (${row.type || 'none'}) gives it none, so it names no banner.` });
@@ -954,6 +964,8 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
         reason: `The wiki row "${title}" matches ${banner.name} by name and day, but that record is pool ${banner.cnPoolId} and the row's pool is ${client.gachaPoolId}; nothing is changed.` });
       continue;
     }
+    if (jointEdition && banner && !banner.globalPoolId && /^Joint Operation #?\d+$/i.test(banner.name)
+      && Number(banner.name.match(/\d+$/)[0]) !== jointEdition) rename(banner, title);
     const sourceOperators = (row.operators || [row.operators1, row.operators2].filter(Boolean).join(',')).split(',').map(n => n.trim()).filter(Boolean);
     const lineup = sourceOperators.map(operatorNamed);
     const unknown = sourceOperators.filter((_, i) => !lineup[i]);
@@ -975,7 +987,14 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
     banner.cn_date = `${serverDay(client.openTime)}–${serverDay(client.endTime)}`;
     // Keep confirmed CN announcement timestamps; calendar discovery adds days only.
     const clientSix = clientSixStars(client, roster);
-    if (unknown.length || (!lineup.length && row.type !== 'kernel linkup')) {
+    const globalOwnsLineup = (GLOBAL_ART_KINDS.has(banner.pull_type) || banner.pull_type === 'stronghold') && (banner.globalPoolId || banner.global_window?.timingSource);
+    if (globalOwnsLineup || client.gachaRuleType === 'CLASSIC_ATTAIN') {
+      // Preserve EN choices (including unresolved runs). CN Kernel choices are stored separately below.
+    } else if (client.gachaRuleType === 'GACHAWITHSPECIFIED6') {
+      if (clientSix) Object.assign(banner, { six_stars: stableOrder(banner.six_stars, clientSix), five_stars: [], four_stars: [],
+        rate_up_six_stars: [], lineupSource: 'client', pull_type: 'stronghold' });
+      else quarantine.push({ key: `banner:${client.gachaPoolId}`, action: 'kept-previous', reason: 'Unresolved restricted six-star client roster.' });
+    } else if (unknown.length || (!lineup.length && row.type !== 'kernel linkup')) {
       const why = unknown.length ? `its wiki lineup names ${andList(unknown)}, which no operator record matches` : 'its wiki row lists no operators';
       const partial = isNew || ['pending', 'client'].includes(banner.lineupSource);
       if (isNew) {
@@ -1022,7 +1041,8 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
       : row.type === 'jo' ? 'joint' : row.type === 'orient' ? 'orienteering'
       : client.gachaRuleType === 'SINGLE' ? 'featured' : (banner.pull_type || 'unknown');
     const globalStart = dayPart(row.start || row.globalstart);
-    const globalCandidates = globalStart ? enPools.filter(p => serverDay(p.openTime,SERVER_TIME.en.offset) === globalStart && p.gachaRuleType === client.gachaRuleType) : [];
+    const globalCandidates = globalStart ? enPools.filter(p => serverDay(p.openTime,SERVER_TIME.en.offset) === globalStart
+      && p.gachaRuleType === client.gachaRuleType && (row.type !== 'jo' || poolKinds(p, enChain).includes('joint'))) : [];
     const pool = globalCandidates.find(p => fold(p.gachaPoolName) === fold(title)) || (globalCandidates.length === 1 ? globalCandidates[0] : null);
     // A recorded id is never replaced, and one pool is never two banners.
     const globalHolder = pool && nextBanners.find(b => b !== banner && b.globalPoolId === pool.gachaPoolId);
@@ -1061,7 +1081,23 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
   // lineup pending, and the wiki fills it in when a row for its window appears.
   for (const pool of pools) {
     const spec = CLIENT_BANNERS[pool.gachaRuleType];
-    if (!spec || !pool.openTime || !pool.endTime || pool.openTime < nowSeconds - CREATE_WITHIN || holding(pool.gachaPoolId)) continue;
+    if (!spec || !pool.openTime || !pool.endTime || pool.openTime < nowSeconds - CREATE_WITHIN) continue;
+    if (pool.gachaRuleType === 'CLASSIC_ATTAIN') {
+      // The CN pool is evidence for CN only. The Global simulator derives this pool
+      // from its own historical Kernel roster once the EN client confirms it.
+      const current = holding(pool.gachaPoolId);
+      if (current?.globalPoolId) continue;
+      const number = pools.filter(p => p.gachaRuleType === 'CLASSIC_ATTAIN' && p.openTime <= pool.openTime).length;
+      const banner = current ?? { name: `Celebration - Kernel #${number}`, year: Number(serverDay(pool.openTime).slice(0, 4)),
+        global_date: null, cnPoolId: pool.gachaPoolId, cn_date: `${serverDay(pool.openTime)}–${serverDay(pool.endTime)}` };
+      const six = clientSixStars(pool, roster);
+      if (six) banner.cnSixStars = six;
+      Object.assign(banner, spec, { globalLineupPending: true, global_date_estimated: true, lineupSource: 'pending', banner_image: null,
+        six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [] });
+      if (!current) nextBanners.push(banner);
+      continue;
+    }
+    if (holding(pool.gachaPoolId)) continue;
     if (pool.gachaRuleType === 'NORMAL' && !poolKinds(pool, chain).includes('joint')) continue;
     // Reported by poolQuarantine: several records fit it, or one that records another pool.
     if (undecided.has(pool.gachaPoolId)) continue;
@@ -1083,7 +1119,7 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
   // What the wiki has not supplied yet stays on the list until it does.
   for (const banner of nextBanners) {
     const gaps = [banner.nameStatus === 'cn-official' && 'an English name', banner.lineupSource === 'pending' && !announcedPending.has(banner) && 'its rate-up lineup'].filter(Boolean);
-    if (!banner.cnPoolId || !gaps.length) continue;
+    if (!banner.cnPoolId || !gaps.length || banner.globalLineupPending) continue;
     const missing = [...gaps, !banner.banner_image && 'key art'].filter(Boolean);
     quarantine.push({ key: `banner:${banner.cnPoolId}`, action: 'published-partial',
       reason: `${withPool(banner.name, banner.cnPoolId)} is published from ${banner.announcedName === undefined ? 'the CN client' : 'an official CN announcement'} without ${andList(missing)}, which only a wiki row for its window supplies.` });
