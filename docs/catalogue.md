@@ -93,7 +93,25 @@ diff -q source/data/is-planner/runs-1.json "$dir/runs-1.json"
 
 Edit `source/data/endfield-patches.json` by hand for each release. Use the official English update notice linked in `endfield-events.json`. Match the new operator, weapon and area sections to catalogue IDs in `endfield-tier-list.json` and `endfield-reference.json`. Include lower rarities and reward weapons. Reruns and dates belong in the calendar. Keep story and feature summaries brief and original. A story's optional `imageId` points to a story illustration for the same version.
 
-Keep official [English preview programs](https://www.youtube.com/@ArknightsEndfieldEN/streams) in the separate `videos` list so an announced version can have a video before it has patch notes. Use the YouTube watch ID and set `kind` to `livestream` for broadcasts and their archives, `preview` for separately uploaded programs or `trailer` for trailers. For an upcoming program, record the announced airtime as `startsAt` in UTC. Keep the replay ID after the broadcast. The [November reveal](https://www.youtube.com/watch?v=FoPHvgCU_Pw) covered 1.7. The [2.0 preview](https://www.youtube.com/watch?v=-VuvS4nX5qs) airs December 29, 2026 at 19:30 UTC+8.
+Keep official [English preview programs](https://www.youtube.com/@ArknightsEndfieldEN/streams) in the separate `videos` list so an announced version can have a video before it has patch notes. Use the YouTube watch ID and set `kind` to `livestream` for broadcasts and their archives, `preview` for separately uploaded programs or `trailer` for trailers. For an upcoming program, record the announced airtime as `startsAt` in UTC. Keep the replay ID after the broadcast. The [November reveal](https://www.youtube.com/watch?v=FoPHvgCU_Pw) covered 1.7. The [2.0 preview](https://www.youtube.com/watch?v=-VuvS4nX5qs) aired December 29, 2026 at 19:30 UTC+8.
+
+### Version previews
+
+Use `previews` for a substantive program guide before patch notes arrive. Keep these records separate from `versions` so older readers still show the broadcast. Link the official notice in `notice`, retain the broadcast in `videos` and include a separate `trailerId` when available. Use `launchDate` only for an explicitly announced calendar date. Leave exact windows to the verified calendar.
+
+Put claim instructions for the official version guide in `registration`. Set `endsAt` from its notice with an explicit UTC offset. The [2.0 notice](https://endfield.gryphline.com/en-us/news/8984) sets a deadline for both pre-registration and browsing. The separate `rewards` list starts with an anniversary overview. A redemption `code` has its own deadline. Omit its `endsAt` if the publisher only says it expires before maintenance.
+
+Put announced operators, weapons, areas and bosses under `announced` while they lack catalogue IDs. Each entry uses the same `title`, `description`, optional `image` and timestamped `source` as preview stories and highlights. Images belong under `/endfield/patches/<version>/`. Keep reruns in highlights. Once the full guide and catalogue are available, move verified debuts into the ID lists in `versions` and retire the preview.
+
+Group preview highlights by `headhunting`, `pass`, `events`, `gameplay`, `equipment` or `quality`. Keep collaborations, merchandise and future plans that have no confirmed debut in the separate `program` list. Retain the timestamped program links for each. Read server times from the visible English guide or notice, respecting after-update and before-maintenance labels. The English guide hides Fortune Connect-and-Win, so its program announcement confirms rewards only.
+
+### Operator skins
+
+Record announced outfits in the top-level `skins` list in `endfield-patches.json`, even when the version has no guide yet. Give each outfit a stable `id`, a roster `operatorId`, its debut `version` and an official `source` link. Use a timestamp for a broadcast reveal. Add `name` and `obtain` only when confirmed. Use `portrait` and `weaponShell` for the names of included items. The optional `image` points to the original slide at `/endfield/skins/<id>.webp`. The optional `artwork` points to `/endfield/skins/<id>-artwork.webp` in the image repository.
+
+Use `details` for outfit notes. Link a separate accessory or a general weapon shell explanation to an existing highlight in the same version by `accessoryTitle` or `weaponShellGuideTitle`.
+
+Keep the showcase link separate from `offer.source`, which documents the acquisition terms. The [Adornments Mall announcement](https://www.youtube.com/watch?v=-VuvS4nX5qs&t=2903s) described payment in Origeometry or by direct purchase. For the 2.0 `bundle`, `discount` applies throughout the version and `regular` for a limited time afterward. A `login` gift is free. For Perlica, `priceSource` links to the earlier figures recorded in `discount` and `regular` for context only. The later gift announcement supersedes those prices.
 
 ### Operator stories
 

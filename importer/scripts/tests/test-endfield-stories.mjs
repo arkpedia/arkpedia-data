@@ -30,7 +30,12 @@ test('later art unlocks a story, a better strip replacement updates dimensions a
   fs.mkdirSync(path.join(root, 'data/assets'), { recursive: true });
   const write = (file, value) => fs.writeFileSync(path.join(root, 'data', file + '.json'), JSON.stringify(value));
   const read = file => JSON.parse(fs.readFileSync(path.join(root, 'data', file + '.json')));
-  const guide = { operatorStories: [{ operatorId: 'chr_0006_wolfgd', eventId: '1-0-lone-wolf' }], videos: [{ version: '2.0' }] };
+  const guide = {
+    operatorStories: [{ operatorId: 'chr_0006_wolfgd', eventId: '1-0-lone-wolf' }],
+    videos: [{ version: '2.0' }],
+    previews: [{ version: '2.0', trailerId: 'NC2nKEKIUHE' }],
+    skins: [{ id: 'perlica-2-0', operatorId: 'chr_0004_pelica', version: '2.0' }],
+  };
   write('endfield-patches', guide);
   write('endfield-tier-list', { operators: [operator] });
   write('endfield-events', { versions: [{ version: '2.1', entries: [event] }] });

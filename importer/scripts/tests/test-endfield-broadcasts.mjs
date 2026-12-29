@@ -35,7 +35,11 @@ test('the checker archives a new numbered stream before any catalogue record, re
   const file = path.join(root, FILE), read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   fs.mkdirSync(path.dirname(file));
   fs.writeFileSync(path.join(root, CATALOGUE), JSON.stringify(catalogue));
-  const original = { versions: [{ version: '1.6' }] };
+  const original = {
+    versions: [{ version: '1.6' }],
+    previews: [{ version: '2.0', trailerId: 'NC2nKEKIUHE' }],
+    skins: [{ id: 'perlica-2-0', operatorId: 'chr_0004_pelica', version: '2.0' }],
+  };
   fs.writeFileSync(file, JSON.stringify(original));
   const sync = (broadcasts, dryRun = false) => syncEndfieldBroadcasts({ root, dryRun,
     fetcher: async () => ({ ok: true, json: async () => ({ degraded: true, broadcasts }) }) });

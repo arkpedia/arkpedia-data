@@ -70,6 +70,131 @@ test('reviewed guides and the announced 2.0 program have distinct videos', () =>
   assert.ok(anniversary.startsAt);
 });
 
+test('a preview links to a known broadcast without inventing debuts or a calendar window', () => {
+  const { previews = [] } = read('patches');
+  assert.equal(new Set(previews.map(row => row.version)).size, previews.length);
+  for (const preview of previews) {
+    const { version, announced, stories, highlights } = preview;
+    assert.ok(patches.some(patch => patch.version === version), version);
+    assert.ok(!versions.some(row => row.version === version), version);
+    const video = videos.find(row => row.version === version);
+    assert.ok(video, version);
+    if (preview.trailerId) {
+      assert.match(preview.trailerId, /^[A-Za-z0-9_-]{11}$/);
+      assert.notEqual(preview.trailerId, video.youtubeId);
+    }
+    if (preview.launchDate) assert.equal(new Date(preview.launchDate).toISOString().slice(0, 10), preview.launchDate);
+    for (const key of ['operators', 'weapons', 'areas', 'bosses']) assert.deepEqual(preview[key] ?? [], []);
+    assert.equal(preview.start, undefined);
+    assert.equal(preview.end, undefined);
+    const entries = [...Object.values(announced ?? {}).flat(), ...stories, ...highlights, ...preview.rewards ?? [], ...preview.program ?? []];
+    assert.ok(entries.length);
+    for (const { title, description, image, source } of entries) {
+      assert.ok(title.trim() && description.trim(), version);
+      if (image) {
+        assert.match(image, /^\/endfield\/patches\/\d+\.\d+\/[a-z\d-]+\.webp$/);
+        assert.ok(image.startsWith(`/endfield/patches/${version}/`), image);
+      }
+      const link = new URL(source);
+      if (link.origin === 'https://endfield.gryphline.com') continue;
+      assert.equal(link.origin, 'https://www.youtube.com');
+      assert.equal(link.searchParams.get('v'), video.youtubeId);
+      assert.match(link.searchParams.get('t'), /^\d+s$/);
+    }
+  }
+});
+
+test('2.0 separates the web claim deadline, launch date and anniversary code', () => {
+  const { previews } = read('patches');
+  const guide = previews.find(row => row.version === '2.0');
+  assert.equal(guide.launchDate, '2027-01-07');
+  assert.equal(guide.registration.source, 'https://endfield.gryphline.com/en-us/news/8984');
+  assert.equal(guide.registration.url, 'https://endfield.gryphline.com/version_briefing/latest?source_from=official');
+  assert.equal(new Date(guide.registration.endsAt).toISOString(), '2027-01-06T20:00:00.000Z');
+  assert.match(guide.registration.description, /Pre-Register.*Claim Rewards/);
+  const code = guide.rewards.find(item => item.code === 'ENDFIELDV2');
+  assert.match(code.description, /maintenance.*107,000 T-Creds/);
+  assert.equal(code.endsAt, undefined);
+  assert.deepEqual(guide.announced.operators.map(item => item.title), ['Warfarin', 'Namtch']);
+});
+
+test('2.0 groups confirmed changes separately from program announcements and links shared skin details', () => {
+  const { previews, skins } = read('patches');
+  const { highlights, stories, rewards, program, notice } = previews.find(row => row.version === '2.0');
+  assert.equal(read('news').posts.find(post => post.id === '8984').url, notice);
+  assert.deepEqual(new Set(highlights.map(row => row.group)),
+    new Set(['headhunting', 'pass', 'events', 'gameplay', 'equipment', 'quality']));
+  const changes = new Map([...highlights, ...stories, ...rewards].map(row => [row.title, row.description]));
+  assert.equal(changes.size, highlights.length + stories.length + rewards.length);
+  for (const { title } of program) assert.ok(!changes.has(title), title);
+  assert.ok(program.some(row => row.title.includes('Wandering Earth')));
+  assert.ok(program.some(row => row.description.includes('shopkeeping')));
+  for (const [title, amount] of [
+    ['Cretaceous Ark', '1,500'], ["Carly's Faraway Frontiers Trek", '1,500'],
+    ['Shattered Protocol: Template Framework', '2,000'], ['Footprints of Our Journey', '500'],
+    ['Fortune Connect-and-Win', '5,000'],
+  ]) assert.ok(changes.get(title).includes(amount + ' Oroberyl'), title);
+  assert.doesNotMatch(changes.get('Fortune Connect-and-Win'), /February|maintenance/);
+  assert.match(changes.get('Main Mission Early Unlock: Gypsosia'), /Break the Siege.*Events/);
+  for (const row of skins.filter(skin => skin.version === '2.0')) {
+    for (const title of [row.accessoryTitle, row.weaponShellGuideTitle].filter(Boolean)) {
+      assert.ok(highlights.some(h => h.title === title && h.group === 'equipment'), title);
+    }
+  }
+});
+
+test('announced skins have unique artwork paths and link to their operators and source', () => {
+  const { skins } = read('patches');
+  assert.equal(new Set(skins.map(row => row.id)).size, skins.length);
+  for (const skin of skins) {
+    assert.match(skin.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.ok(operators.some(op => op.id === skin.operatorId), skin.operatorId);
+    assert.ok(patches.some(patch => patch.version === skin.version) ||
+      videos.some(video => video.version === skin.version), skin.version);
+    if (skin.image) assert.equal(skin.image, `/endfield/skins/${skin.id}.webp`);
+    if (skin.artwork) assert.equal(skin.artwork, `/endfield/skins/${skin.id}-artwork.webp`);
+    if (skin.source) assert.equal(new URL(skin.source).protocol, 'https:');
+  }
+  const reveal = videos.find(video => video.version === '2.0');
+  for (const [operatorId, name, portrait, weaponShell] of [
+    ['chr_0004_pelica', "Sunshine's Regression", 'Wreath of Warmth'],
+    ['chr_0030_zhuangfy', 'Court of Shedding Plum', 'Fragrance of Winter', 'Bloom in Aqueous Amber'],
+  ]) {
+    const skin = skins.find(row => row.operatorId === operatorId && row.name === name);
+    assert.ok(skin?.image, name);
+    assert.equal(skin.version, reveal.version);
+    assert.equal(skin.portrait, portrait);
+    assert.equal(skin.weaponShell, weaponShell);
+    const source = new URL(skin.source);
+    assert.equal(source.hostname, 'www.youtube.com');
+    assert.equal(source.searchParams.get('v'), reveal.youtubeId);
+    assert.match(source.searchParams.get('t'), /^\d+s$/);
+  }
+});
+
+test('2.0 keeps the free login gift distinct from the discounted Adornments Mall bundle', () => {
+  const { skins } = read('patches');
+  const perlica = skins.find(row => row.id === 'perlica-2-0');
+  const fangyi = skins.find(row => row.id === 'zhuang-fangyi-2-0');
+  const stream = 'https://www.youtube.com/watch?v=-VuvS4nX5qs&t=';
+  assert.match(perlica.obtain, /log in.*free/i);
+  assert.equal(perlica.price, undefined);
+  assert.deepEqual(perlica.offer, {
+    type: 'login',
+    source: stream + '2982s',
+    priceSource: stream + '2944s',
+    discount: { origeometry: 68, usd: 16.99 },
+    regular: { origeometry: 84, usd: 21.99 },
+  });
+  assert.match(fangyi.obtain, /Adornments Mall/);
+  assert.deepEqual(fangyi.offer, {
+    type: 'bundle',
+    source: stream + '2920s',
+    discount: { origeometry: 98, usd: 23.99 },
+    regular: { origeometry: 128, usd: 29.99 },
+  });
+});
+
 test('operator stories resolve to reviewed narrative events and their own covers', () => {
   const { operatorStories } = read('patches');
   const events = new Map(calendar.flatMap(v => v.entries.map(e => [e.id, e])));
