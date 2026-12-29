@@ -182,7 +182,7 @@ test('2.0 keeps the free login gift distinct from the discounted Adornments Mall
   assert.deepEqual(perlica.offer, {
     type: 'login',
     source: stream + '2982s',
-    priceSource: stream + '2944s',
+    priceSource: stream + '2952s',
     discount: { origeometry: 68, usd: 16.99 },
     regular: { origeometry: 84, usd: 21.99 },
   });
