@@ -7,6 +7,8 @@ import { test } from 'node:test';
 // @ts-expect-error Node scripts are plain JavaScript.
 import { assertEventRewards, buildEventRewards, localizeRewardOperators, rewardNamer, storeFurnitureNames, storeNameTranslations } from '../build/build-event-rewards.mjs';
 // @ts-expect-error Node scripts are plain JavaScript.
+import { globalStorePacks } from '../build/global-store-packs.mjs';
+// @ts-expect-error Node scripts are plain JavaScript.
 import { eventTitle, eventWindow } from '../lib/event-records.mjs';
 
 /*
@@ -279,7 +281,8 @@ test('on a day the CN tables number their enums, the entries built from CN stay 
   try {
     const write = (file: string, data: unknown) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), JSON.stringify(data)); };
     const empty = { 'activity_table.json': { basicInfo: {} }, 'stage_table.json': { stages: {} }, 'item_table.json': { items: {} }, 'building_data.json': { customData: { furnitures: {}, themes: {} } },
-      'character_table.json': {}, 'skin_table.json': { charSkins: {} }, 'display_meta_table.json': {}, 'charm_table.json': { charmList: [] } };
+      'character_table.json': {}, 'skin_table.json': { charSkins: {} }, 'display_meta_table.json': {}, 'charm_table.json': { charmList: [] },
+      'shop_client_table.json': { recommendList: [], shopGPDataDict: {} } };
     for (const [file, data] of Object.entries(empty)) { write(`en/en/gamedata/excel/${file}`, data); write(`cn/gamedata/excel/${file}`, data); }
     const upcoming = { name: '[Side Story] Somewhere New', global: { dateRange: '2099/01/01–2099/01/10' }, cn: { dateRange: '2026/09/01–2026/09/15' } };
     write('data/events/events_2099.json', [upcoming]);
@@ -415,10 +418,164 @@ test('My Little Pony keeps all three Global packs under the January sale deadlin
   assert.equal(sale.kind, 'packs');
   assert.equal(sale.region, 'Global');
   // In any order: the packs follow the notice, and Yostar reordered it after publishing.
-  assert.deepEqual(sale.packs.map((pack: { name: string }) => pack.name).sort(),
-    ['Friendship Knights Pack', 'Genuine Friendship Pack', 'Magic Guardian Pack']);
+  assert.deepEqual(Object.fromEntries(sale.packs.map((pack: { name: string; priceUsdCents?: number }) => [pack.name, pack.priceUsdCents])), {
+    'Friendship Knights Pack': 199,
+    'Genuine Friendship Pack': 1199,
+    'Magic Guardian Pack': 199,
+  });
   for (const pack of sale.packs) {
     assert.equal(pack.start, '2026-12-17T15:00:00.000Z');
     assert.equal(pack.end, '2027-01-07T11:00:00.000Z');
+  }
+});
+
+test('Global prices follow the exact sale and leave unreviewed packs unpriced', () => {
+  const post = JSON.parse(fs.readFileSync('data/official-news/global/5338.json', 'utf8'));
+  const event = { name: '[Story Collection] Bolívar Diagnosed', global: { dateRange: '2026/12/17–2026/12/24' } };
+  type Pack = { name: string; priceUsdCents?: number; limit?: number };
+  const offers = (url: string): Pack[] => buildEventRewards([event], fixture.tables, [{ ...post, url }], null)[event.name]
+    .groups.find((group: Group) => group.kind === 'packs').packs;
+  const packs = offers(post.url);
+  assert.deepEqual(Object.fromEntries(packs.filter(pack => 'priceUsdCents' in pack).map(pack => [pack.name, pack.priceUsdCents])), {
+    'Deterministic Chaos Headhunting Pack': 99,
+    'Deterministic Chaos Headhunting Bundle': 899,
+    'Genetic Genesis Pack': 999,
+    'Comprehensive Skill Training Pack': 1499,
+    'Sunken Paradise Pack': 2599,
+    'Caster Chip Pack': 499,
+    'Integrated Strategies Data Pack': 499,
+    'Integrated Strategies Data Box': 999,
+  });
+  assert.deepEqual(packs.filter(pack => pack.name.startsWith('Deterministic Chaos')).map(pack => pack.limit), [2, 2]);
+  assert.ok(offers('https://www.arknights.global/news/9999').every(pack => !('priceUsdCents' in pack)));
+});
+
+test('a later Global pack picks up a unique shop ID, price and limit without changing its sale clock', () => {
+  const name = 'Comprehensive Skill Training Pack';
+  const event = { name: '[Side Story] A Story', global: { dateRange: '2027/01/06–2027/01/20' } };
+  const notice = post('SIDESTORY: A STORY OPEN', [
+    ['01 SIDESTORY: A STORY OPEN', 'DURATION: January 6, 2027, 08:00 – January 20, 2027, 03:59 (UTC-7)'],
+    ['02 LIMITED-TIME PACKS AVAILABLE', name, 'DURATION: January 6, 2027, 08:00 – January 20, 2027, 03:59 (UTC-7)', 'CONTENTS: Originite Prime * 12'],
+  ]);
+  notice.lines.shift(); // Remove the helper's 2026 event window.
+  const start = Date.UTC(2027, 0, 6, 15) / 1000;
+  const end = Date.UTC(2027, 0, 21, 7) / 1000 - 1; // Recommendation visible until 23:59 UTC-7.
+  const row = (goodId: string, shift = 0, hasTemplate = true) => ({
+    groupList: [{ dataList: [{ cmd: 'GIFTPACKAGE', param1: goodId }] }],
+    startDatetime: start - 3 * 3600 + shift, endDatetime: end + shift,
+    templateParam: hasTemplate ? { normalGiftParam: {
+      goodId, giftPackageName: name, showStartTs: start + shift, showEndTs: end + shift, price: 1499, availCount: 2,
+    } } : null,
+  });
+  const shopGPDataDict = Object.fromEntries(['GP_Once_1', 'GP_Once_2'].map(goodId =>
+    [goodId, { goodId, displayName: name, condTrigPackageType: 'NONE' }]));
+  const offer = (...recommendList: ReturnType<typeof row>[]) => {
+    const tables = { ...fixture.tables, shop: { recommendList, shopGPDataDict } };
+    const groups = buildEventRewards([event], tables, [notice], null)[event.name].groups;
+    return groups.find((group: Group) => group.kind === 'packs').packs[0];
+  };
+  // The earlier sale of the same pack overlaps the new one by a week.
+  const old = row('GP_Once_1', -7 * 86400);
+  const current = row('GP_Once_2');
+  const pack = offer(old, current);
+  assert.deepEqual([pack.goodId, pack.priceUsdCents, pack.limit], ['GP_Once_2', 1499, 2]);
+  assert.equal(pack.end, '2027-01-20T11:00:00.000Z');
+  assert.equal(offer(old).goodId, undefined);
+  assert.equal(offer(row('GP_Once_1'), current).goodId, undefined);
+  const artwork = offer(row('GP_Once_2', 0, false));
+  assert.equal(artwork.goodId, 'GP_Once_2');
+  assert.equal(artwork.priceUsdCents, undefined);
+});
+
+test('only the paid ID Info Update Card has a cash price, and neither variant gets a guessed ID', () => {
+  const notice = JSON.parse(fs.readFileSync('data/official-news/global/4980.json', 'utf8'));
+  const event = { name: '[Reclamation Algorithm] Relaunch Anchor', global: { dateRange: '2026/10/28–2026/11/11' } };
+  const groups = buildEventRewards([event], fixture.tables, [notice], null)[event.name].groups;
+  const packs = groups.find((group: Group) => group.kind === 'packs').packs;
+  const card = (name: string) => packs.find((p: { name: string }) => p.name === name);
+  assert.equal(card('ID Info Update Card Pack').priceUsdCents, 499);
+  assert.equal(card('ID Info Update Card Pack').goodId, undefined);
+  assert.equal(card('ID Info Update Card Pack').art, '/content-art/shop-packs/once-437.webp');
+  assert.equal(card('ID Info Update Card Pack (Free)').art, undefined);
+  assert.equal(card('ID Info Update Card Pack (Free)').priceUsdCents, undefined);
+  assert.equal(card('ID Info Update Card Pack (Free)').goodId, undefined);
+});
+
+test('standing cash offers match EN products without inferring rotating IDs or including their retired variants', () => {
+  const row = (goodId: string, displayName: string) => [goodId, { goodId, displayName, condTrigPackageType: 'NONE' }];
+  const shop = { shopMonthlySubGoodId: 'GP_mCard_1', shopGPDataDict: Object.fromEntries([
+    row('GP_gM_60_M_3', 'Material Issue Voucher Pack'), row('GP_gM_61_M_4', 'Material Issue Voucher Pack'),
+    row('GP_gM_62_M_4', 'Different Pack'), row('GP_gW_302_W_2', 'Weekly Growth Pack'),
+    row('GP_Once_1', 'Starter Pack'), row('GP_Once_106', 'Starter Pack'), row('GP_Once_105', 'Starter Advanced Pack'),
+    row('GP_Once_206', 'Starter Monthly Pack'), row('GP_Condition_6', 'Starter Fit-in Pack'),
+    row('GP_NpOne_nc_7', 'Starter Special Headhunting Pack'),
+  ]) };
+  const offers = globalStorePacks(shop);
+  const find = (name: string) => offers.find((p: { name: string }) => p.name === name);
+  assert.deepEqual(find('Material Issue Voucher Pack').goodIds, ['GP_gM_60_M_3', 'GP_gM_61_M_4']);
+  assert.equal(find('Material Issue Voucher Pack').limit, 3);
+  assert.equal(find('Weekly Growth Pack'), undefined);
+  assert.equal(find('Starter Advanced Pack'), undefined);
+  assert.equal(find('Starter Pack').goodId, 'GP_Once_106');
+  assert.equal(find('Monthly Card').cardDays, 30);
+  assert.equal(find('Monthly Card').limit, 3);
+  assert.equal(find('Starter Monthly Pack').cardDays, 30);
+  assert.equal(find('Starter Special Headhunting Pack').priceUsdCents, 2599);
+  assert.equal(find('Starter Special Headhunting Pack').art, '/content-art/shop-packs/npone-nc-7.webp');
+  const sheets = JSON.parse(fs.readFileSync('data/event-pack-art.json', 'utf8'));
+  for (const pack of offers) if (pack.artKey) assert.ok(sheets[pack.artKey], pack.name);
+  assert.equal(find('Starter Special Headhunting Pack').registration.end, '2027-07-01T11:00:00.000Z');
+  assert.equal(find('Starter Fit-in Pack').registration.days, 14);
+  assert.ok(find('Starter Fit-in Pack').contents.every((item: Item) => !['Originite Prime', 'Orundum'].includes(item.name)));
+});
+
+test('Global top-ups price each tier and separate the base amount from each bonus', () => {
+  const tiers = globalStorePacks({});
+  assert.equal(tiers.length, 6);
+  const expected = [
+    // base, cents, first total, repeat total
+    [1, 99, 3, 1], [6, 499, 12, 7], [20, 1499, 40, 24],
+    [40, 2999, 80, 50], [66, 4999, 132, 90], [130, 9999, 260, 185],
+  ];
+  for (const [index, [base, cents, first, repeat]] of expected.entries()) {
+    const tier = tiers[index];
+    assert.equal(tier.period, 'topup');
+    assert.equal(tier.name, `${base} Originite Prime`);
+    assert.equal(tier.priceUsdCents, cents);
+    assert.deepEqual(tier.contents, [{ name: 'Originite Prime', count: base, kind: 'currency' }]);
+    assert.equal(base + tier.firstBonus, first);
+    assert.equal(base + tier.repeatBonus, repeat);
+    assert.equal(tier.art, `/content-art/shop-packs/diamond-${base}.webp`);
+    assert.equal(tier.limit, undefined);
+    assert.equal(tier.goodId, undefined);
+    assert.equal(tier.bonusResetAt, undefined);
+    assert.equal(tier.nextBonusResetAt, undefined);
+  }
+});
+
+test('Global first-purchase bonuses follow announced reset instants, including the next reset', () => {
+  const posts = [2371, 291].map(id => JSON.parse(fs.readFileSync(`data/official-news/global/${id}.json`, 'utf8')));
+  const reset = '2026-01-16T15:00:00.000Z';
+  const instant = Date.parse(reset);
+  const before = globalStorePacks({}, posts, new Date(instant - 1))[0];
+  assert.equal(before.bonusResetAt, '2025-01-16T17:00:00.000Z');
+  assert.equal(before.nextBonusResetAt, reset);
+  const at = globalStorePacks({}, posts, new Date(instant))[0];
+  assert.equal(at.bonusResetAt, reset);
+  assert.equal(at.nextBonusResetAt, undefined);
+
+  const future = {
+    url: 'https://www.arknights.global/news/9999',
+    lines: ['15 ORIGINIUM FIRST-TIME PURCHASE RESET', 'RESET TIME: January 20, 2027, 09:00 (UTC-7)'],
+  };
+  const skipped = [
+    { ...future, url: 'https://example.org/news/9999' },
+    { ...future, lines: ['15 UNRELATED RESET', future.lines[1]] },
+    { ...future, lines: [future.lines[0], future.lines[1].replace('UTC-7', 'UTC+8')] },
+  ];
+  assert.equal(globalStorePacks({}, skipped, new Date(instant))[0].nextBonusResetAt, undefined);
+  for (const tier of globalStorePacks({}, [...posts, future], new Date(instant))) {
+    assert.equal(tier.bonusResetAt, reset);
+    assert.equal(tier.nextBonusResetAt, '2027-01-20T16:00:00.000Z');
   }
 });
