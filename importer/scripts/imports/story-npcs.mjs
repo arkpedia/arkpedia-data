@@ -15,6 +15,14 @@ const extras = new Set(['char_511_asnipe', 'char_509_acast', 'char_513_apionr'])
 const filename = /^[a-z0-9_-]+(?:\/[a-z0-9_#$-]+)?(?:#\d+)?(?:\$\d+)?\.png$/;
 const text = value => value?.trim().replace(/ +\n/g, '\n');
 
+/** A local illustration belongs to this NPC, with an optional single-letter variant. */
+export function isNpcPortrait(file, id, files) {
+  if (inventory.has(file) && filename.test(file)) return true;
+  const prefix = '/content-art/story-npcs/' + id;
+  return /^npc_[\w.-]+$/.test(id) && file.startsWith(prefix)
+    && /^(?:_[A-Z])?\.webp$/.test(file.slice(prefix.length)) && files.has(file.slice(1));
+}
+
 function otherArt(row) {
   const asset = /^https:\/\/raw\.githubusercontent\.com\/(?:fexli\/ArknightsResource\/[a-f0-9]{40}\/avgs\/npcs\/avg_npc_[a-z0-9_]+|yuanyan3060\/ArknightsGameResource\/[a-f0-9]{40}\/skin\/char_[a-z0-9_]+)\.png$/;
   const known = asset.test(row.url) && /^(?:[a-f0-9]{32}|[a-f0-9]{40})$/.test(row.sourceHash);
@@ -66,7 +74,7 @@ export function npcSource({ game, revision, artRevision, data = 'data' }) {
     }
     ids.add(id);
     const art = (row.art ?? []).map(file => {
-      if (!inventory.has(file) || !filename.test(file)) throw Error('Unknown AVG portrait for ' + stem + ': ' + file);
+      if (!isNpcPortrait(file, id, files)) throw Error('Unknown NPC portrait for ' + stem + ': ' + file);
       return file;
     });
     for (const file of alternate[stem] ?? []) art.push(otherArt(file));

@@ -151,7 +151,11 @@ Run `node --test scripts/tests/test-story-npcs.mjs` to check the sources.
   chapter. Leave uncertain or silent roles unlinked.
 - Check a portrait against the named speaker's focused `Character` or `CharSlot`
   in the pinned EN script, then against the character's icon. Use the exact filename
-  in `story-characters.json`, retaining its expression and pose. For alternate art
+  in `story-characters.json`, retaining its expression and pose. For reviewed
+  illustrations published by Arkpedia, use `/content-art/story-npcs/<npc_id>.webp`
+  in the roster's `art` array. The optional suffixes `_A` and `_B` distinguish poses.
+  Keep provenance in `arkpedia-image-assets/sources/story-npcs.json` and check
+  the indexed path at the pinned image revision. For external game art
   outside the AVG inventory, record the verified source and image dimensions in
   `story-npc-art.json`. `sha256` describes the inspected file at the pinned
   game resource revision. Leave the artwork list empty when an NPC only has
