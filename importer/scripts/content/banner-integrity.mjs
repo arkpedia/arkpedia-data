@@ -5,7 +5,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { globalBannerNotices, jointOrdinal, noticeLineupChanges } from '../sync/global-client-banners.mjs';
 import { checkKernelReceipt, RECEIPT } from '../sync/client-kernel.mjs';
-import { readKernelClient } from '../sync/sync-client-kernel.mjs';
+import { checkRegionalKernel } from '../sync/regional-kernel.mjs';
+import { readKernelClient, readRegionalClients } from '../sync/sync-client-kernel.mjs';
 import { reviewKernelPool } from '../sync/kernel-pool.mjs';
 import { reconcileBannerEligibility } from '../sync/banner-eligibility.mjs';
 import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
@@ -161,8 +162,17 @@ export function checkBannerRecords(root, { compiled, importing = false } = {}) {
   // The first import after rollout creates the receipt. An older reviewed
   // release can still compile without one, but a banner import must write it.
   const receiptPath = path.join(root, 'source', RECEIPT);
-  if (importing || fs.existsSync(receiptPath)) {
-    errors.push(...checkKernelReceipt({ receipt: fs.existsSync(receiptPath) ? read(receiptPath) : null, operators, banners, client }));
+  const regional = operators.some(op => ['JP', 'KR'].some(code =>
+    op.howToObtain?.[code + ' Kernel Headhunting'] || op.howToObtain?.[code + ' Standard Headhunting']));
+  if (importing || regional || fs.existsSync(receiptPath)) {
+    const receipt = fs.existsSync(receiptPath) ? read(receiptPath) : null;
+    errors.push(...checkKernelReceipt({ receipt, operators, banners, client }));
+    // Legacy reviewed releases predate the regional receipt. New imports
+    // and any build carrying explicit regional flags must prove them.
+    if (importing || receipt?.regions || regional) {
+      const clients = importing ? readRegionalClients(path.join(root, 'importer')) : undefined;
+      errors.push(...checkRegionalKernel({ receipt, operators, clients, now: report.startedAt ? new Date(report.startedAt) : undefined }));
+    }
   }
   errors.push(...validateBannerLineups({ banners, operators, posts, compiled, en, cn }));
   if (errors.length) throw new Error(`Banner lineup validation failed:\n- ${errors.join('\n- ')}`);

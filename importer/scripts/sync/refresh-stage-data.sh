@@ -50,11 +50,11 @@ fi
 # arkpedia-image-assets and runs the importer again; run on its own, this leaves it staged
 # and reported.
 stage upstream-cn-art --timeout-minutes 20 -- node scripts/content/cn-tables.mjs art
-# EN gamedata: the whole stage dataset comes out of this one. excel/ for the
-# tables, levels/ for the maps, the waves and the enemy configurations.
+# Pin JP and KR Kernel inputs alongside EN. This checkout also runs for
+# selected banner refreshes before the later regional text imports.
 stage upstream-en --invariant --timeout-minutes 20 -- bash scripts/lib/upstream.sh \
   en-gamedata https://github.com/ArknightsAssets/ArknightsGamedata.git default \
-  en/gamedata/excel en/gamedata/levels en/gamedata/story
+  en/gamedata/excel en/gamedata/levels en/gamedata/story jp/gamedata/excel kr/gamedata/excel
 
 # The stage simulator's enemy tables (data/simulator/raw/ and their receipt), byte-exact from the
 # pinned EN checkout, for arkpedia-stage-simulator to read from this repository.

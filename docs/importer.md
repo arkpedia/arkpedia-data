@@ -77,13 +77,15 @@ Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a ste
 its changes put back and costs only its own records. `run-imports.sh` and
 `scripts/sync/refresh-stage-data.sh` list the steps.
 
-## Global Kernel additions
+## Kernel additions
 
 Nightly and patch imports run `kernel-pool` after the EN client, official news and
 recurring banners. Selecting `catalogue`, `official-news`, `announced-windows`,
 `recurring-banners` or `kernel-pool` also runs those inputs and the Kernel check.
 From `importer/`, use `node scripts/sync/sync-client-kernel.mjs --dry-run` with
-the pinned EN checkout in `.cache/upstream/en-gamedata` to inspect a batch.
+the EN, JP and KR tables at the same pin in `.cache/upstream/en-gamedata`.
+
+### Global
 
 The first successful run records the EN Kernel token IDs and latest rotation in
 `source/data/kernel-pool.json`. Later runs compare character IDs and rarities with
@@ -106,6 +108,33 @@ until a dated announcement confirms it. Conflicting evidence or an unresolved
 5★ or 6★ transfer at a known effective opening raises a `kernel-pool` hold.
 Before updating `imports`, `banner-integrity.mjs --import` blocks these holds
 and checks the saved batch against the pinned client and final operator records.
+
+### Japan and Korea
+
+The same stage checks the last 120 days of official notices. It reads the full
+Japanese news posts, including event announcements with no scouting headline.
+For Korea it checks the official Naver café’s announcements and events for
+Kernel, Standard Headhunting and roster adjustment titles. It reads the linked
+articles from that café and verifies their IDs and board. The reader accepts
+explicit roster changes at 04:00 local time. Rate-ups, selector choices and
+undated promises do not supply a transfer date.
+
+[JP notice 4165](https://www.arknights.jp/news/4165) announced both boundaries.
+Korea published the [Standard departure](https://cafe.naver.com/f-e/cafes/29703924/articles/1247954)
+and [Kernel entry](https://cafe.naver.com/f-e/cafes/29703924/articles/1248889)
+separately. The first run also reads [JP notice 765](https://www.arknights.jp/news/765)
+and [KR notice 1184143](https://cafe.naver.com/f-e/cafes/29703924/articles/1184143).
+Each server needs its own operator IDs, roster, date and matching client opening.
+Kernel entry also needs the local token. The stage saves each boundary and its
+source URL under `regions` in `source/data/kernel-pool.json`. It writes regional
+eligibility dates with the `+09:00` offset and preserves Standard access for 4★
+operators.
+
+Pending notices are checked again even outside the discovery window. A feed
+outage leaves that region’s announcements for a later import. Conflicting
+evidence or a previously listed operator missing from a re-read adjustment
+requires review. An image-only announcement or an unfamiliar headline can
+leave a new token pending until a readable, dated roster is available.
 
 ## Global story reader
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Scheduled Global Kernel reconciliation. Keep the shared wiki reader
+// Scheduled EN, JP and KR Kernel reconciliation. Keep the shared wiki reader
 // available to other consumers, but never let it write a one-date move
 // ahead of the independent client and announcement checks here.
 import fs from 'node:fs';
@@ -11,18 +11,25 @@ import { readWikiText, wikiPageUrl } from './wiki-pages.mjs';
 import { readOperatorRecords, yearlyPages, STAGE } from './sync-kernel-pool.mjs';
 import { readOfficialNews } from './sync-official-news.mjs';
 import { datedKernelMoves } from './kernel-pool.mjs';
+import { checkRegionalKernel, planRegionalKernel, REGIONS } from './regional-kernel.mjs';
 import { checkKernelReceipt, planClientKernel, RECEIPT } from './client-kernel.mjs';
 
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const repo = 'ArknightsAssets/ArknightsGamedata';
 const excel = 'en/gamedata/excel';
 
-export function readKernelClient(root) {
-  const table = name => read(path.join(root, '.cache/upstream/en-gamedata', excel, name + '_table.json'));
+export function readKernelClient(root, region = 'en') {
+  const table = name => read(path.join(root, '.cache/upstream/en-gamedata', region, 'gamedata/excel', name + '_table.json'));
   return { characters: table('character'), items: table('item').items, gachaTable: table('gacha') };
 }
 
-export async function syncClientKernel(root, { now = defaultNow(), readText = page => readWikiText(page, now), write = true } = {}) {
+export function readRegionalClients(root) {
+  return Object.fromEntries(REGIONS.map(region => [region, readKernelClient(root, region)]));
+}
+
+const readRegional = async options => (await import('./regional-kernel-notices.mjs')).readRegionalKernelNotices(options);
+
+export async function syncClientKernel(root, { readNotices = readRegional, now = defaultNow(), readText = page => readWikiText(page, now), write = true } = {}) {
   const issues = beginStage(root, STAGE, now);
   const waiting = beginStage(root, 'kernel-pending', now);
   const pin = readLock(root)?.repositories?.[repo]?.commit;
@@ -51,18 +58,42 @@ export async function syncClientKernel(root, { now = defaultNow(), readText = pa
     moves.push(...result.moves.map(move => ({ ...move, source: page })));
   }
   if (previous) {
-    for (const [i, reason] of checkKernelReceipt({ receipt: previous, operators, banners }).entries()) {
+    const errors = checkKernelReceipt({ receipt: previous, operators, banners });
+    if (previous.regions) errors.push(...checkRegionalKernel({ receipt: previous, operators }));
+    for (const [i, reason] of errors.entries()) {
       fail('kernel-pool:previous:' + i, reason);
     }
   }
   const plan = planClientKernel({ operators, ...client, banners, posts: readOfficialNews(root), moves, previous, pin, now });
   const changes = new Map(plan.changes.map(({ op, next }) => [op, next]));
-  if (!plan.errors.length) plan.errors.push(...checkKernelReceipt({ receipt: plan.receipt, client, banners,
-    operators: operators.map(op => changes.get(op) ?? op) }));
-  for (const [i, reason] of plan.errors.entries()) fail('kernel-pool:client:' + i, reason);
+  const current = () => operators.map(op => changes.get(op) ?? op);
+  if (!plan.errors.length && !issues.entries.length) {
+    const clients = readRegionalClients(root);
+    const notices = {};
+    for (const region of REGIONS) {
+      notices[region] = await readNotices({ region, now, previous: previous?.regions?.[region] });
+    }
+    const afterGlobal = current();
+    const local = planRegionalKernel({ operators: afterGlobal, receipt: plan.receipt, previous, clients, notices, pin, now });
+    plan.errors.push(...local.errors);
+    plan.holds.push(...local.holds);
+    if (!local.errors.length) {
+      plan.receipt.regions = local.regions;
+      const originals = new Map(operators.map(op => [op.internalName, op]));
+      for (const { op, next } of local.changes) changes.set(originals.get(op.internalName), next);
+      plan.errors.push(...checkRegionalKernel({ receipt: plan.receipt, clients, now, operators: current() }),
+        ...checkKernelReceipt({ receipt: plan.receipt, client, banners, operators: current() }));
+    }
+  }
+  for (const [i, reason] of plan.errors.entries()) {
+    const region = /^(JP|KR):/i.exec(reason)?.[1]?.toLowerCase();
+    fail('kernel-pool:client:' + i, reason, region ? sourceRef.replace('/en/gamedata/', '/' + region + '/gamedata/') : sourceRef);
+  }
   if (issues.entries.length) return { moved: [], held: write ? issues.commit() : issues.entries };
-  for (const { id, reason } of plan.holds) {
-    waiting.add({ key: 'operator:' + id, reason, sourceRef, action: 'kept-previous' });
+  for (const { id, reason, sourceRef: ref } of plan.holds) {
+    const region = REGIONS.find(code => id.startsWith(code + ':'));
+    const fallback = region ? sourceRef.replace('/en/gamedata/', '/' + region + '/gamedata/') : sourceRef;
+    waiting.add({ key: 'operator:' + id, reason, sourceRef: ref ?? fallback, action: 'kept-previous' });
   }
   if (write) {
     for (const { file, record } of files) {
@@ -74,7 +105,7 @@ export async function syncClientKernel(root, { now = defaultNow(), readText = pa
     issues.commit();
     waiting.commit();
   }
-  return { moved: plan.changes.map(({ next }) => next.name), held: waiting.entries };
+  return { moved: [...changes.values()].map(next => next.name), held: waiting.entries };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
