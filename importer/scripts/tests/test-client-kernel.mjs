@@ -57,12 +57,20 @@ async function fixture(t) {
       global_window: { startAt: start }, lineupSource: 'pending', pull_type: type === 'DOUBLE' ? 'standard' : 'kernel',
       six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [] });
   }
+  const regions = {};
   const run = async (text = '', date = '2027-01-13') => {
     save(clientPath + 'character_table.json', characters);
     save(clientPath + 'item_table.json', { items });
     save(clientPath + 'gacha_table.json', { gachaPoolClient });
     save('data/headhunting_banners.json', banners);
-    return syncClientKernel(importer, { now: new Date(date), readText: async page => page.endsWith('2027') ? text : '' });
+    for (const [region, local] of Object.entries(regions)) {
+      const prefix = clientPath.replace('/en/', '/' + region + '/');
+      save(prefix + 'character_table.json', local.characters);
+      save(prefix + 'item_table.json', { items: local.items });
+      save(prefix + 'gacha_table.json', { gachaPoolClient: local.pools });
+    }
+    const readNotices = async ({ region }) => regions[region].notices;
+    return syncClientKernel(importer, { now: new Date(date), readNotices, readText: async page => page.endsWith('2027') ? text : '' });
   };
   const pin = key => save('data/upstream.lock.json', { version: 1, repositories: { 'ArknightsAssets/ArknightsGamedata': { commit: key.repeat(40) } } });
   const selected = ['official-news', 'recurring-banners', 'kernel-pool', 'upstream-en', 'pin-upstream'];
@@ -72,10 +80,31 @@ async function fixture(t) {
   token(old);
   pool('CLASSIC_DOUBLE_EN_43_0_2', 'CLASSIC_DOUBLE', '2027-01-12T04:00:00-07:00');
   pool('DOUBLE_EN_43_0_9', 'DOUBLE', departure);
+  for (const region of ['jp', 'kr']) {
+    const local = regions[region] = { notices: { moves: [], problems: [] }, characters: structuredClone(characters), items: {}, pools: [] };
+    const code = region.toUpperCase();
+    for (const character of Object.values(local.characters)) character.name = code + character.name;
+    local.token = id => {
+      const character = local.characters[id];
+      const itemId = character.classicPotentialItemId = 'class_p_' + id;
+      local.items[itemId] = { itemId, rarity: character.rarity,
+        name: character.name + (region === 'jp' ? 'の印（中堅）' : '의 커널 증표') };
+    };
+    local.pool = (type, date, n = 1, dynMeta = null) => {
+      const openTime = Date.parse(date + 'T04:00:00+09:00') / 1000;
+      local.pools.push({ gachaPoolId: type + '_' + code + '_44_0_' + n, gachaRuleType: type,
+        openTime, endTime: openTime + 14 * 86400 - 1, dynMeta });
+    };
+    local.move = (type, date, ...ids) => local.notices.moves.push({ banner: { type }, day: date.replaceAll('-', '/'),
+      source: region === 'jp' ? 'https://www.arknights.jp/news/9999' : 'https://cafe.naver.com/f-e/cafes/29703924/articles/9999',
+      operators: ids.map(id => ({ name: local.characters[id].name, rarity: read(files[id]).rarity })) });
+    local.token(old);
+    local.pool('CLASSIC_DOUBLE', '2027-01-12');
+  }
   pin('a');
   assert.deepEqual(await run(), { moved: [], held: [] });
   pin('b');
-  return { root, save, read, pin, run, pool, items, token, files, gachaPoolClient, op: id => read(files[id]),
+  return { root, regions, save, read, pin, run, pool, items, token, files, gachaPoolClient, op: id => read(files[id]),
     receipt: () => read('data/kernel-pool.json'), validate: () => checkBannerRecords(root, { importing: true }) };
 }
 
@@ -94,7 +123,8 @@ test('one client delta, different departure and arrival, 4★ remains Standard a
   f.pool('FESCLASSIC_EN_44_0_1', 'FESCLASSIC', arrival, { rarityPickCharDict: { TIER_6: [six], TIER_5: [five] } });
   assert.deepEqual(await f.run(wiki()), { moved: [six, five, four].map(id => f.op(id).name), held: [] });
   assert.deepEqual(f.op(old), oldRecord);
-  assert.deepEqual(f.op(four), { ...before, howToObtain: { ...before.howToObtain, [ADDED]: arrival, [KERNEL]: 'Yes' } });
+  assert.deepEqual(f.op(four), { ...before, howToObtain: { ...before.howToObtain, [ADDED]: arrival, [KERNEL]: 'Yes',
+    'JP Kernel Headhunting': 'No', 'JP Standard Headhunting': 'Yes', 'KR Kernel Headhunting': 'No', 'KR Standard Headhunting': 'Yes' } });
   for (const id of [five, six]) {
     const record = f.op(id);
     assert.equal(record.howToObtain[STANDARD], 'No');
@@ -302,4 +332,162 @@ test('a late Standard transfer outside the verified cohort window fails identica
   const delayed = await f.run(text);
   assert.deepEqual(delayed.held, first.held);
   assert.throws(f.validate, /dated transfer disagree/);
+});
+
+test('JP notice before preload, KR first live, then different JP and EN resets without regional fallback', async t => {
+  const f = await fixture(t);
+  const { jp, kr } = f.regions;
+  const before = f.op(four);
+  jp.move('kernel', '2027-02-09', four, six);
+  jp.move('standard', '2027-01-29', six);
+  assert.equal((await f.run()).held.length, 3);
+  assert.deepEqual(f.op(four), before);
+  f.validate();
+  jp.notices.moves = []; // Evidence survives its disappearance from a rolling list.
+  [six, four].forEach(kr.token);
+  kr.pool('CLASSIC_DOUBLE', '2027-01-26', 2, { main6RarityCharId: six });
+  kr.move('kernel', '2027-01-26', four, six);
+  assert.deepEqual((await f.run()).moved, ['Four', 'Six']);
+  const krOnly = f.op(six).howToObtain;
+  assert.equal(krOnly['KR Kernel Headhunting'], 'Yes');
+  assert.equal(krOnly['KR Standard Headhunting'], 'Yes');
+  assert.equal(krOnly['KR Kernel Addition Date'], '2027-01-26T04:00:00+09:00');
+  assert.equal(krOnly['JP Kernel Headhunting'], 'No');
+  assert.equal(krOnly['JP Kernel Addition Date'], undefined);
+  assert.equal(krOnly[KERNEL], 'No');
+  assert.equal(krOnly[STANDARD], 'Yes');
+  f.validate();
+  kr.pool('DOUBLE', '2027-01-15');
+  kr.move('standard', '2027-01-15', six);
+  jp.pool('DOUBLE', '2027-01-29');
+  await f.run();
+  const departures = f.op(six).howToObtain;
+  assert.equal(departures['JP Standard Removal Date'], '2027-01-29T04:00:00+09:00');
+  assert.equal(departures['KR Standard Removal Date'], '2027-01-15T04:00:00+09:00');
+  assert.equal(departures['JP Standard Headhunting'], 'No');
+  assert.equal(departures['KR Standard Headhunting'], 'No');
+  assert.equal(departures['JP Kernel Headhunting'], 'No');
+  f.validate();
+  jp.pool('FESCLASSIC', '2027-02-09');
+  [six, four].forEach(jp.token);
+  assert.deepEqual((await f.run()).held, []);
+  [six, four].forEach(f.token);
+  f.pool('CLASSIC_DOUBLE_EN_44_0_1', 'CLASSIC_DOUBLE', arrival, { main6RarityCharId: six });
+  await f.run(wiki('|6star = Six'));
+  for (const id of [six, four]) {
+    const row = f.op(id).howToObtain;
+    assert.equal(row[ADDED], arrival);
+    assert.equal(row['KR Kernel Addition Date'], '2027-01-26T04:00:00+09:00');
+    assert.equal(row['JP Kernel Addition Date'], '2027-02-09T04:00:00+09:00');
+    for (const prefix of ['', 'JP ', 'KR ']) {
+      assert.equal(row[prefix + KERNEL], 'Yes');
+      assert.equal(row[prefix + STANDARD], id === four ? 'Yes' : 'No');
+      if (id === four) assert.equal(row[prefix + REMOVED], undefined);
+    }
+  }
+  f.validate();
+  checkBannerRecords(f.root);
+  const receipt = f.receipt();
+  f.pin('c');
+  assert.deepEqual(await f.run('', '2027-02-10'), { moved: [], held: [] });
+  assert.deepEqual(f.receipt(), receipt);
+  const changed = f.op(four);
+  changed.howToObtain['KR Kernel Addition Date'] = arrival;
+  f.save(f.files[four], changed);
+  assert.throws(f.validate, /KR Kernel Addition Date/);
+  assert.throws(() => checkBannerRecords(f.root), /KR Kernel Addition Date/);
+});
+
+test('EN-first transfer cannot supply a regional entry, and JP can confirm during a KR outage', async t => {
+  const f = await fixture(t);
+  const { jp, kr } = f.regions;
+  [four, six].forEach(f.token);
+  f.pool('CLASSIC_DOUBLE_EN_44_0_1', 'CLASSIC_DOUBLE', arrival, { main6RarityCharId: six });
+  await f.run(wiki('|6star = Six'));
+  kr.notices.unavailable = true;
+  jp.token(four);
+  jp.pool('CLASSIC_DOUBLE', '2027-01-26', 2);
+  assert.equal((await f.run()).held.length, 2);
+  assert.equal(f.op(four).howToObtain['JP Kernel Headhunting'], 'No');
+  jp.move('kernel', '2027-01-26', four);
+  assert.deepEqual((await f.run()).moved, ['Four']);
+  assert.equal(f.op(four).howToObtain['JP Kernel Headhunting'], 'Yes');
+  assert.equal(f.op(four).howToObtain['KR Kernel Headhunting'], 'No');
+  f.validate();
+  kr.notices.unavailable = false;
+  kr.move('kernel', '2027-02-09', four);
+  kr.token(four);
+  kr.pool('CLASSIC_DOUBLE', '2027-02-09', 2);
+  assert.deepEqual((await f.run()).held, []);
+  assert.equal(f.op(four).howToObtain['KR Kernel Addition Date'], '2027-02-09T04:00:00+09:00');
+  f.validate();
+});
+
+test('unknown, contradictory or cross-server regional evidence never publishes, and correcting it retries', async t => {
+  const f = await fixture(t);
+  const { jp, kr } = f.regions;
+  const prior = f.receipt();
+  kr.token(four);
+  kr.pool('CLASSIC_DOUBLE', '2027-01-26', 2);
+  kr.move('kernel', '2027-01-26', four);
+  const notice = kr.notices.moves[0];
+  const original = structuredClone(notice);
+  for (const bad of [{ source: 'https://www.arknights.jp/news/9999' },
+    { operators: [{ name: jp.characters[four].name, rarity: 4 }] },
+    { operators: [{ name: kr.characters[four].name, rarity: 6 }] },
+    { banner: { type: 'standard' } }]) {
+    kr.notices.moves[0] = { ...original, ...bad };
+    assert.deepEqual((await f.run()).moved, []);
+    assert.deepEqual(f.receipt(), prior);
+    assert.throws(f.validate, /Banner lineup validation failed/);
+  }
+  kr.notices.moves[0] = original;
+  kr.items['class_p_' + four].itemId = 'class_p_' + old;
+  assert.match((await f.run()).held[0].reason, /disagree/);
+  kr.token(four);
+  assert.deepEqual((await f.run()).moved, ['Four']);
+  f.validate();
+  kr.move('kernel', '2027-02-09', four);
+  assert.match((await f.run()).held[0].reason, /conflicting/);
+  assert.throws(f.validate, /conflicting/);
+  assert.equal(f.op(four).howToObtain['KR Kernel Addition Date'], '2027-01-26T04:00:00+09:00');
+});
+
+test('featured JP preload without a dated local notice blocks only at opening and recovers on a late notice', async t => {
+  const f = await fixture(t);
+  const { jp } = f.regions;
+  jp.token(six);
+  jp.pool('CLASSIC_DOUBLE', '2027-01-26', 2, { main6RarityCharId: six });
+  assert.match((await f.run()).held[0].reason, /awaiting a dated regional/);
+  f.validate();
+  await f.run('', '2027-01-25T19:00Z');
+  assert.throws(f.validate, /already featured/);
+  jp.move('kernel', '2027-01-26', six);
+  assert.deepEqual((await f.run('', '2027-01-29')).moved, ['Six']);
+  f.validate();
+  const bad = f.receipt();
+  bad.regions.jp.records[six].kernel.pool = 'CLASSIC_DOUBLE_KR_44_0_2';
+  f.save('data/kernel-pool.json', bad);
+  assert.throws(() => checkBannerRecords(f.root), /mismatched kernel/);
+  fs.unlinkSync(path.join(f.root, 'source/data/kernel-pool.json'));
+  assert.throws(() => checkBannerRecords(f.root), /Missing or invalid regional Kernel receipt/);
+});
+
+test('a rechecked source cannot silently drop a pending or accepted operator while leaving another tier intact', async t => {
+  const f = await fixture(t);
+  const { kr } = f.regions;
+  kr.move('kernel', '2027-01-26', four, five);
+  const full = structuredClone(kr.notices.moves[0]);
+  await f.run();
+  kr.pool('CLASSIC_DOUBLE', '2027-01-26', 2);
+  [four, five].forEach(kr.token);
+  kr.notices.moves[0].operators.pop();
+  assert.match((await f.run()).held[0].reason, /missing from rechecked/);
+  assert.throws(f.validate, /missing from rechecked/);
+  kr.notices.moves[0] = full;
+  assert.equal((await f.run()).moved.length, 2);
+  kr.notices.checkedSources = [full.source];
+  kr.notices.moves = [];
+  assert.match((await f.run()).held[0].reason, /missing from rechecked/);
+  assert.throws(f.validate, /missing from rechecked/);
 });

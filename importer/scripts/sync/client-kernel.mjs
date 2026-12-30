@@ -8,14 +8,14 @@ export const RECEIPT = 'data/kernel-pool.json';
 export const REMOVED = 'Standard Removal Date';
 const day = pool => serverDay(pool.openTime, SERVER_TIME.en.offset);
 const reset = date => date.replaceAll('/', '-') + 'T04:00:00-07:00';
-const rotation = p => ['CLASSIC', 'CLASSIC_DOUBLE', 'FESCLASSIC'].includes(p.gachaRuleType);
+export const rotation = p => ['CLASSIC', 'CLASSIC_DOUBLE', 'FESCLASSIC'].includes(p.gachaRuleType);
 const opening = p => Number.isInteger(p.openTime) && p.openTime * 1000 === Date.parse(reset(day(p)))
   && p.endTime === p.openTime + 14 * 86400 - 1;
 // A client patch can schedule several consecutive rotations. A gap
 // spanning multiple patch numbers does not tell us which patch added
 // a token. Never backfill that gap from the oldest or newest opening.
 const patch = pool => /_EN_(\d+)_\d+_\d+$/.exec(pool.gachaPoolId)?.[1];
-const featured = ({ dynMeta: m }) => [m?.main6RarityCharId, m?.sub6RarityCharId, ...(m?.rare5CharList ?? []),
+export const featured = ({ dynMeta: m }) => [m?.main6RarityCharId, m?.sub6RarityCharId, ...(m?.rare5CharList ?? []),
   ...(m?.rarityPickCharDict?.TIER_6 ?? []), ...(m?.rarityPickCharDict?.TIER_5 ?? [])].filter(Boolean);
 
 // Recognise only an affirmative roster adjustment, never a permit, a
@@ -47,7 +47,8 @@ export function rosterAdjustments(posts) {
   return { moves, problems };
 }
 
-export function clientTokens({ characters, items, operators }) {
+const tokenSuffix = { jp: 'の印（中堅）', kr: '의 커널 증표' };
+export function clientTokens({ characters, items, operators, region = 'en' }) {
   const byId = new Map(), errors = [];
   for (const op of operators) {
     if (!op.internalName) continue;
@@ -63,11 +64,11 @@ export function clientTokens({ characters, items, operators }) {
     const token = items[key];
     if (!op || character?.classicPotentialItemId !== key || token?.itemId !== key
       || character.rarity !== 'TIER_' + op.rarity || token.rarity !== character.rarity
-      || !/\bKernel Token$/i.test(token.name)) {
-      errors.push(id + ': EN character, Kernel token and operator ID or rarity disagree');
+      || (region === 'en' ? !/\bKernel Token$/i.test(token.name) : token.name !== character.name + tokenSuffix[region])) {
+      errors.push(id + ': ' + region.toUpperCase() + ' character, Kernel token and operator ID or rarity disagree');
     }
   }
-  if (!ids.size) errors.push('EN client has no Kernel tokens');
+  if (!ids.size) errors.push(region.toUpperCase() + ' client has no Kernel tokens');
   return { ids: [...ids].sort(), byId, errors };
 }
 
