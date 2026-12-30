@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { globalBannerNotices, jointOrdinal, noticeLineupChanges } from '../sync/global-client-banners.mjs';
 import { checkKernelReceipt, RECEIPT } from '../sync/client-kernel.mjs';
+import { checkRegionalBanners } from '../sync/regional-banners.mjs';
 import { checkRegionalKernel } from '../sync/regional-kernel.mjs';
 import { readKernelClient, readRegionalClients } from '../sync/sync-client-kernel.mjs';
 import { reviewKernelPool } from '../sync/kernel-pool.mjs';
@@ -131,7 +132,7 @@ export function validateBannerLineups({ banners, operators, posts, compiled, en,
 export function checkBannerRecords(root, { compiled, importing = false } = {}) {
   const data = path.join(root, 'source/data');
   const records = dir => fs.readdirSync(path.join(data, dir)).filter(file => file.endsWith('.json')).map(file => read(path.join(data, dir, file)));
-  const required = ['catalogue', 'official-news', 'announced-windows', 'recurring-banners', 'kernel-pool'];
+  const required = ['catalogue', 'official-news', 'announced-windows', 'recurring-banners', 'kernel-pool', 'regional-schedules'];
   const report = importing ? read(path.join(data, 'stage-report.json')) : {};
   // A selected, unrelated stage may be running on an earlier uncompiled import.
   // Its merge with reviewed main will be checked in full by validate-release.
@@ -140,7 +141,7 @@ export function checkBannerRecords(root, { compiled, importing = false } = {}) {
   const operators = [3, 4, 5, 6].flatMap(stars => records(`operators-${stars}star`));
   const posts = records('official-news/global');
   const errors = [];
-  let en, cn, client;
+  let en, cn, client, clients;
   if (importing) {
     for (const dependency of ['upstream-en', 'kernel-pool']) {
       if (report.selected && !report.selected.includes(dependency)) errors.push('missing banner dependency ' + dependency);
@@ -170,8 +171,22 @@ export function checkBannerRecords(root, { compiled, importing = false } = {}) {
     // Legacy reviewed releases predate the regional receipt. New imports
     // and any build carrying explicit regional flags must prove them.
     if (importing || receipt?.regions || regional) {
-      const clients = importing ? readRegionalClients(path.join(root, 'importer')) : undefined;
+      clients = importing ? readRegionalClients(path.join(root, 'importer')) : undefined;
       errors.push(...checkRegionalKernel({ receipt, operators, clients, now: report.startedAt ? new Date(report.startedAt) : undefined }));
+    }
+  }
+  const target = path.join(data, 'regional-schedules.json');
+  const schedules = fs.existsSync(target) ? read(target).servers : {};
+  // Legacy snapshots predate regional rosters. Once either server has
+  // them, validate both, including reviewed releases without checkouts.
+  const scheduled = importing && (!report.selected || report.selected.includes('regional-schedules'));
+  const regions = ['jp', 'kr'];
+  if (scheduled || regions.some(server => schedules[server]?.bannerVersion || Object.values(schedules[server]?.banners ?? {}).some(w => 'lineup' in w))) {
+    const pin = scheduled && read(path.join(data, 'upstream.lock.json')).repositories['ArknightsAssets/ArknightsGamedata']?.commit;
+    for (const server of regions) {
+      const schedule = schedules[server];
+      if (scheduled && (!pin || !schedule?.sources?.gacha?.includes('/' + pin + '/'))) errors.push(server + ': stale regional banner pin');
+      errors.push(...checkRegionalBanners({ server, schedule, banners, operators, client: clients?.[server] }));
     }
   }
   errors.push(...validateBannerLineups({ banners, operators, posts, compiled, en, cn }));

@@ -81,7 +81,8 @@ its changes put back and costs only its own records. `run-imports.sh` and
 
 Nightly and patch imports run `kernel-pool` after the EN client, official news and
 recurring banners. Selecting `catalogue`, `official-news`, `announced-windows`,
-`recurring-banners` or `kernel-pool` also runs those inputs and the Kernel check.
+`recurring-banners`, `kernel-pool`, `official-bulletins` or `regional-schedules` also
+runs those inputs, both regional schedules and the Kernel check.
 From `importer/`, use `node scripts/sync/sync-client-kernel.mjs --dry-run` with
 the EN, JP and KR tables at the same pin in `.cache/upstream/en-gamedata`.
 
@@ -329,6 +330,52 @@ shop, reward, weekly supply, Annihilation and SSS windows are compiled into
 maintenance openings and supply shop deadlines that the client does not enumerate.
 Global stage/content and event-farming compatibility tables project the same corrected
 EN snapshot instead of keeping a separate preload opening.
+
+### Japanese and Korean headhunting
+
+Each server carries `bannerVersion: 1` and its own `banners[canonical name]`.
+`sync-regional-schedules.mjs` reads that server's pinned gacha and character
+tables. A canonical name identifies the page. The regional pool ID, rule,
+opening and exclusive close belong to the local client. The launch pool uses
+an approximate noon service opening on January 16, 2020, from [Japan's launch
+notice](https://www.arknights.jp/news/1100) and [Korea's launch
+notice](https://cafe.naver.com/f-e/cafes/29703924/articles/6299). The client
+preload began January 1. `regional-banners.mjs` also maps original Earthborn
+Metals and the three differently numbered March 2023 pools. Unknown regional
+pools and unmatched announcements go to quarantine. RETURN is account-specific.
+
+The window's `lineup` has the four catalogue arrays, a `lineupSource` and a
+regional `source` URL. A separate `supportingSource` may attest to the returning
+limited rate-ups. The parser resolves local names to character IDs, then uses
+those IDs for display names and checks both rarities. Kernel, selectable,
+Celebration and restricted six-star rosters come from the client when it lists
+the entire pool. A guarantee identifies only a headliner. Limited daily pulls
+and permits come from that client's `freeGacha` and `limitTenGachaItem`.
+
+`regional-banner-notices.mjs` reads first-party JP posts and KR Cafe notices
+from both the events and announcement boards. Reviewed history is keyed by
+regional pool ID and both local days in `config/regional-banner-notices.json`.
+For image-only and incomplete notices, `regional-banner-archive.mjs` reads
+[Japanese](https://arknights.wikiru.jp/?%E3%82%AC%E3%83%81%E3%83%A3) and
+[Korean](https://namu.moe/w/%EB%AA%85%EC%9D%BC%EB%B0%A9%EC%A3%BC/%ED%97%A4%EB%93%9C%ED%97%8C%ED%8C%85)
+transcriptions for recent and upcoming runs. It requires both local days and
+the mechanic, plus the local title for named banners. For Korean limited
+and collaboration rows, only the Yostar interval is eligible. Archive rows
+never set the clock or confer announced status. The next import retries a
+missing roster. An unavailable feed can retain a confirmed roster only for
+the same run. An incomplete or conflicting list leaves `lineup: null`.
+The pre-publication check repeats the client joins, validates sources and
+compares reviewed operator IDs, including returning and four-star slots.
+
+A post can also describe admission to future Standard pools. A dated local
+statement tied to the same debut populates `standardAdditions` and
+`standardAdditionSources` by operator name. Japan's [notice
+5335](https://www.arknights.jp/news/5335) admits Aphrissa and Pedro on
+December 24, 2026 at 04:00 JST. Korea's [notice 1436, section
+03](https://ark-kr-static-online-1300509597.yo-star.com/announce/Android/announcement/1436.html)
+does not specify when, so this import leaves their KR entry dates unknown.
+
+### Regional event windows
 
 A rerun is dated weeks before its own activity reaches the client, from its original's
 medals in `medal_table` (`rerunMedalWindow`): a TEMP expire window ends the second before
