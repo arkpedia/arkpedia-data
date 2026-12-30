@@ -71,7 +71,7 @@ test('reviewed guides and the announced 2.0 program have distinct videos', () =>
 });
 
 test('a preview links to a known broadcast without inventing debuts or a calendar window', () => {
-  const { previews = [] } = read('patches');
+  const { previews = [], skins = [] } = read('patches');
   assert.equal(new Set(previews.map(row => row.version)).size, previews.length);
   for (const preview of previews) {
     const { version, announced, stories, highlights } = preview;
@@ -89,9 +89,13 @@ test('a preview links to a known broadcast without inventing debuts or a calenda
     assert.equal(preview.end, undefined);
     const entries = [...Object.values(announced ?? {}).flat(), ...stories, ...highlights, ...preview.rewards ?? [], ...preview.program ?? []];
     assert.ok(entries.length);
-    for (const { title, description, image, source } of entries) {
+    for (const entry of entries) {
+      const { title, description, image, source } = entry;
       assert.ok(title.trim() && description.trim(), version);
-      if (image) {
+      if (image?.startsWith('/endfield/skins/')) {
+        assert.ok(preview.rewards?.includes(entry), title);
+        assert.ok(skins.some(skin => skin.version === version && skin.image === image && skin.offer?.type === 'login'), image);
+      } else if (image) {
         assert.match(image, /^\/endfield\/patches\/\d+\.\d+\/[a-z\d-]+\.webp$/);
         assert.ok(image.startsWith(`/endfield/patches/${version}/`), image);
       }
@@ -102,6 +106,44 @@ test('a preview links to a known broadcast without inventing debuts or a calenda
       assert.match(link.searchParams.get('t'), /^\d+s$/);
     }
   }
+});
+
+test('2.0 lists each anniversary benefit once and keeps the overview separate from the login reward', () => {
+  const { previews, skins } = read('patches');
+  const { rewards, stories, highlights, program } = previews.find(row => row.version === '2.0');
+  const gifts = rewards.filter(row => !row.notesOnly && !row.code);
+  const overview = rewards.find(row => row.notesOnly);
+  assert.equal(overview.image, '/endfield/patches/2.0/benefits-overview.webp');
+  assert.ok(!gifts.some(row => row.image === overview.image));
+  assert.deepEqual(gifts[0].items.map(item => [item.label, item.amount]), [['Oroberyl', '2,000']]);
+  assert.equal(gifts[0].when, 'After update');
+  assert.deepEqual(gifts.filter(row => row.selector).map(row => [row.title, row.when]), [
+    ['6★ operator of choice', 'From Jan 22'], ['6★ weapon of choice', 'From Jan 22'],
+  ]);
+  const perlica = skins.find(skin => skin.id === 'perlica-2-0');
+  const outfit = gifts.find(row => row.image === perlica.image);
+  assert.equal(outfit.when, 'After update');
+  assert.deepEqual(outfit.items.map(item => item.label), [perlica.name.replace("'", '’'), perlica.portrait + ' portrait']);
+  const activities = [...stories, ...highlights, ...program].flatMap(row =>
+    row.rewardRows ?? (row.compactTitle && row.items ? [row] : []));
+  const items = [...gifts, ...activities].flatMap(row => row.items);
+  for (const [label, amount] of [
+    ['Designation Selection Permit', '1'], ['Vetted Weapon Supply', '1'], ['Basic Headhunting Permit', '5'],
+    ['Farsight', '1'], ['Bunny Quintet I', '1'], ['OrbiPom-Pom', '1'],
+    ['Blood Unbound Headhunting Permit', '5'], ['Sprout the Goldtassels Headhunting Permit', '5'],
+  ]) assert.deepEqual(items.filter(item => item.label === label).map(item => item.amount), [amount], label);
+  const amounts = rows => rows.flatMap(row => row.items.filter(item => item.label === 'Oroberyl')
+    .map(item => [row.compactTitle || row.title, item.amount]));
+  assert.equal(gifts[0].amount, '16,500+ Oroberyl');
+  assert.deepEqual(amounts(gifts), [
+    ['Anniversary gifts', '2,000'], ['Monthly Pass', '6,000'], ['Festive Gifts', '3,000'],
+    ['Fortune', '5,000+'], ['Footprints', '500'],
+  ]);
+  assert.deepEqual(amounts(activities), [
+    ['Main Mission Early Unlock', 'Unknown'], ['Cretaceous Ark', '1,500'], ['Shattered Protocol', '2,000'],
+    ['Carly’s Trek', '1,500'], ['Starlit Campsite', '120'], ['Echoes of War', '300'],
+    ['Umbral Monument', '≈1,200'], ['Warfarin’s Workday', 'Up to 120'],
+  ]);
 });
 
 test('2.0 separates the web claim deadline, launch date and anniversary code', () => {
