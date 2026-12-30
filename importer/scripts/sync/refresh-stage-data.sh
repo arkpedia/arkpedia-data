@@ -224,10 +224,9 @@ stage announced-windows -- node scripts/sync/sync-announced-windows.mjs
 # which reads the same client tables via build-content-windows.mjs.
 # Recurring Standard and Kernel banners first, so their windows are reconciled too.
 stage recurring-banners -- node scripts/sync/sync-recurring-banners.mjs
-# The operators Global moves from Standard to Kernel Headhunting, as the yearly banner page
-# states them, onto the records whose pool fields the gacha simulator and the pull planner read
-# (scripts/sync/kernel-pool.mjs). One way only: a move is never taken back.
-stage kernel-pool -- node scripts/sync/sync-kernel-pool.mjs
+# Record EN Kernel token changes only against a verified rotation. The
+# existing Standard and Kernel catalogues and official notices are inputs.
+stage kernel-pool --needs upstream-en,official-news,recurring-banners -- node scripts/sync/sync-client-kernel.mjs
 stage event-windows -- node scripts/sync/sync-event-windows.mjs
 # CN is ahead of Global. Use its repeatable drops, keyed by the calendar activity ID.
 stage event-stage-drops --needs upstream-cn,upstream-en -- node scripts/sync/sync-event-stage-drops.mjs

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { globalBannerNotices, jointOrdinal, noticeLineupChanges } from '../sync/global-client-banners.mjs';
+import { checkKernelReceipt, RECEIPT } from '../sync/client-kernel.mjs';
+import { readKernelClient } from '../sync/sync-client-kernel.mjs';
 import { reviewKernelPool } from '../sync/kernel-pool.mjs';
 import { reconcileBannerEligibility } from '../sync/banner-eligibility.mjs';
 import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
@@ -137,8 +139,11 @@ export function checkBannerRecords(root, { compiled, importing = false } = {}) {
   const operators = [3, 4, 5, 6].flatMap(stars => records(`operators-${stars}star`));
   const posts = records('official-news/global');
   const errors = [];
-  let en, cn;
+  let en, cn, client;
   if (importing) {
+    for (const dependency of ['upstream-en', 'kernel-pool']) {
+      if (report.selected && !report.selected.includes(dependency)) errors.push('missing banner dependency ' + dependency);
+    }
     for (const stage of required) {
       if (report.selected && !report.selected.includes(stage)) continue;
       if (!report.stages.some(item => item.stage === stage && item.status === 'ok')) errors.push(`incomplete import stage ${stage}`);
@@ -147,8 +152,17 @@ export function checkBannerRecords(root, { compiled, importing = false } = {}) {
       if (issue.stage === 'kernel-pool') errors.push(issue.reason);
     }
     const upstream = path.join(root, 'importer/.cache/upstream');
-    if (!report.selected || report.selected.includes('upstream-en')) en = read(path.join(upstream, 'en-gamedata/en/gamedata/excel/gacha_table.json'));
+    if (!report.selected || report.selected.includes('upstream-en')) {
+      client = readKernelClient(path.join(root, 'importer'));
+      en = client.gachaTable;
+    }
     if (!report.selected || report.selected.includes('upstream-cn')) cn = read(path.join(upstream, 'cn-resource/gamedata/excel/gacha_table.json'));
+  }
+  // The first import after rollout creates the receipt. An older reviewed
+  // release can still compile without one, but a banner import must write it.
+  const receiptPath = path.join(root, 'source', RECEIPT);
+  if (importing || fs.existsSync(receiptPath)) {
+    errors.push(...checkKernelReceipt({ receipt: fs.existsSync(receiptPath) ? read(receiptPath) : null, operators, banners, client }));
   }
   errors.push(...validateBannerLineups({ banners, operators, posts, compiled, en, cn }));
   if (errors.length) throw new Error(`Banner lineup validation failed:\n- ${errors.join('\n- ')}`);
