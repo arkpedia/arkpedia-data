@@ -77,6 +77,36 @@ Each step runs through the stage runner (`scripts/content/run-stage.mjs`): a ste
 its changes put back and costs only its own records. `run-imports.sh` and
 `scripts/sync/refresh-stage-data.sh` list the steps.
 
+## Global Kernel additions
+
+Nightly and patch imports run `kernel-pool` after the EN client, official news and
+recurring banners. Selecting `catalogue`, `official-news`, `announced-windows`,
+`recurring-banners` or `kernel-pool` also runs those inputs and the Kernel check.
+From `importer/`, use `node scripts/sync/sync-client-kernel.mjs --dry-run` with
+the pinned EN checkout in `.cache/upstream/en-gamedata` to inspect a batch.
+
+The first successful run records the EN Kernel token IDs and latest rotation in
+`source/data/kernel-pool.json`. Later runs compare character IDs and rarities with
+the token items at the same pin. A token alone has no start date. A dated roster
+change in a cached EN event announcement or a yearly wiki update must match a
+client pool and its Global banner. The first consecutive Kernel rotation can also
+confirm entry when it features a 5★ or 6★ gaining a token in that same batch.
+The importer skips this inference across multiple unseen patches.
+
+4★ additions keep Standard eligibility. A 5★ or 6★ transfer also needs a dated
+Standard departure. The simulator reads the separate `Standard Removal Date`
+and `Kernel Addition Date` instants in `howToObtain`. For transfers, the older
+`characterInfo` field keeps the Standard departure day so a permit offered
+between rotations, such as [notice 4814](https://www.arknights.global/news/4814),
+can still be checked against its complete 6★ list. Regional overrides stay intact.
+
+Check `source/data/quarantine.json` for `kernel-pending` when evidence is incomplete.
+The next import retries automatically. A standalone 4★ token can remain pending
+until a dated announcement confirms it. Conflicting evidence or an unresolved
+5★ or 6★ transfer at a known effective opening raises a `kernel-pool` hold.
+Before updating `imports`, `banner-integrity.mjs --import` blocks these holds
+and checks the saved batch against the pinned client and final operator records.
+
 ## Global story reader
 
 From `importer/`, run `node scripts/imports/import-story-reader.mjs` with the
