@@ -103,7 +103,9 @@ Put claim instructions for the official version guide in `registration`. Set `en
 
 Put announced operators, weapons, areas and bosses under `announced` while they lack catalogue IDs. Each entry uses the same `title`, `description`, optional `image` and timestamped `source` as preview stories and highlights. Images belong under `/endfield/patches/<version>/`. Keep reruns in highlights. Once the full guide and catalogue are available, move verified debuts into the ID lists in `versions` and retire the preview.
 
-Group preview highlights by `headhunting`, `pass`, `events`, `gameplay`, `equipment` or `quality`. Keep collaborations, merchandise and future plans that have no confirmed debut in the separate `program` list. Retain the timestamped program links for each. Read server times from the visible English guide or notice, respecting after-update and before-maintenance labels. The English guide hides Fortune Connect-and-Win, so its program announcement confirms rewards only.
+Group preview highlights by `headhunting`, `pass`, `events`, `gameplay`, `equipment` or `quality`. Keep collaborations, merchandise and future plans that have no confirmed debut in the separate `program` list. Retain the timestamped program links for each. Read server times from the official English guide or notice, respecting after-update and before-maintenance labels. The [anniversary overview](https://x.com/AKEndfield/status/2138251259719336235) confirms when Fortune Connect-and-Win and the other 2.0 gifts become available.
+
+Use `preUpdate: true` for a reward that ends at launch, such as [Pallid Anomaly](https://x.com/AKEndfield/status/2138115360641445997). Omit `endsAt` until the exact maintenance time is known. Assign a unique `rewardId` when adding rows that would shift existing activity links. Put purchases in `paidOffers`. Keep their `items`, including the 1,500 Oroberyl in the [Cosmic Echoes Collection Pack](https://x.com/AKEndfield/status/2137901448679534904), out of the free reward totals.
 
 ### Operator skins
 

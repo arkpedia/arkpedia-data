@@ -87,7 +87,8 @@ test('a preview links to a known broadcast without inventing debuts or a calenda
     for (const key of ['operators', 'weapons', 'areas', 'bosses']) assert.deepEqual(preview[key] ?? [], []);
     assert.equal(preview.start, undefined);
     assert.equal(preview.end, undefined);
-    const entries = [...Object.values(announced ?? {}).flat(), ...stories, ...highlights, ...preview.rewards ?? [], ...preview.program ?? []];
+    const entries = [...Object.values(announced ?? {}).flat(), ...stories, ...highlights,
+      ...preview.rewards ?? [], ...preview.program ?? [], ...preview.paidOffers ?? []];
     assert.ok(entries.length);
     for (const entry of entries) {
       const { title, description, image, source } = entry;
@@ -101,6 +102,7 @@ test('a preview links to a known broadcast without inventing debuts or a calenda
       }
       const link = new URL(source);
       if (link.origin === 'https://endfield.gryphline.com') continue;
+      if (/^https:\/\/x\.com\/AKEndfield\/status\/\d+$/.test(source)) continue;
       assert.equal(link.origin, 'https://www.youtube.com');
       assert.equal(link.searchParams.get('v'), video.youtubeId);
       assert.match(link.searchParams.get('t'), /^\d+s$/);
@@ -118,20 +120,21 @@ test('2.0 lists each anniversary benefit once and keeps the overview separate fr
   assert.deepEqual(gifts[0].items.map(item => [item.label, item.amount]), [['Oroberyl', '2,000']]);
   assert.equal(gifts[0].when, 'After update');
   assert.deepEqual(gifts.filter(row => row.selector).map(row => [row.title, row.when]), [
-    ['6★ operator of choice', 'From Jan 22'], ['6★ weapon of choice', 'From Jan 22'],
+    ['6★ operator of choice', 'Jan 22 · 12:00'], ['6★ weapon of choice', 'Jan 22 · 12:00'],
   ]);
   const perlica = skins.find(skin => skin.id === 'perlica-2-0');
   const outfit = gifts.find(row => row.image === perlica.image);
-  assert.equal(outfit.when, 'After update');
+  assert.equal(outfit.when, 'Throughout 2.0');
   assert.deepEqual(outfit.items.map(item => item.label), [perlica.name.replace("'", '’'), perlica.portrait + ' portrait']);
   const activities = [...stories, ...highlights, ...program].flatMap(row =>
     row.rewardRows ?? (row.compactTitle && row.items ? [row] : []));
   const items = [...gifts, ...activities].flatMap(row => row.items);
   for (const [label, amount] of [
-    ['Designation Selection Permit', '1'], ['Vetted Weapon Supply', '1'], ['Basic Headhunting Permit', '5'],
+    ['Designation Selection Permit', '1'], ['Vetted Weapon Supply', '1'], ['Endministrator’s Token', '1'],
     ['Farsight', '1'], ['Bunny Quintet I', '1'], ['OrbiPom-Pom', '1'],
     ['Blood Unbound Headhunting Permit', '5'], ['Sprout the Goldtassels Headhunting Permit', '5'],
   ]) assert.deepEqual(items.filter(item => item.label === label).map(item => item.amount), [amount], label);
+  assert.deepEqual(items.filter(item => item.label === 'Basic Headhunting Permit').map(item => item.amount), ['5', '2']);
   const amounts = rows => rows.flatMap(row => row.items.filter(item => item.label === 'Oroberyl')
     .map(item => [row.compactTitle || row.title, item.amount]));
   assert.equal(gifts[0].amount, '16,500+ Oroberyl');
@@ -142,8 +145,50 @@ test('2.0 lists each anniversary benefit once and keeps the overview separate fr
   assert.deepEqual(amounts(activities), [
     ['Main Mission Early Unlock', 'Unknown'], ['Cretaceous Ark', '1,500'], ['Shattered Protocol', '2,000'],
     ['Carly’s Trek', '1,500'], ['Starlit Campsite', '120'], ['Echoes of War', '300'],
-    ['Umbral Monument', '≈1,200'], ['Warfarin’s Workday', 'Up to 120'],
+    ['Umbral Monument', '≈1,200'], ['Invitation to Return', 'Unknown'], ['Pallid Anomaly', '500'],
+    ['Warfarin’s Workday', 'Up to 120'],
   ]);
+});
+
+test('2.0 keeps concert purchases and crossover packs out of free event rewards', () => {
+  const { paidOffers, rewards, stories, highlights, program } = read('patches').previews.find(row => row.version === '2.0');
+  const concert = paidOffers.filter(row => row.source === 'https://x.com/AKEndfield/status/2137901448679534904');
+  assert.deepEqual(concert.map(row => row.title), [
+    'Darkshade’s Linger', 'Cosmic Echoes Collection Pack', 'Echoes of Protocol Collection Pack',
+  ]);
+  for (const offer of concert) {
+    assert.equal(offer.when, 'Jan 10 · 19:30 UTC+8');
+    assert.match(offer.description, /next version maintenance/);
+    assert.match(offer.description, /once|limit one/i);
+  }
+  assert.equal(concert[0].amount, '18 Origeometry');
+  assert.match(concert[0].description, /24 Origeometry/);
+  assert.deepEqual(concert[1].items.map(item => [item.label, item.amount]), [
+    ['Metal Scar Disco', '1'], ['Choir of All Universe profile', '1'], ['Oroberyl', '1,500'],
+  ]);
+  assert.equal(concert[2].items.filter(item => item.label.endsWith('sticker')).length, 3);
+  assert.ok(paidOffers.some(row => row.title.includes('Wandering Call') && row.description.includes('weapon shells')));
+  const free = [...rewards, ...stories, ...highlights, ...program];
+  assert.ok(free.every(row => !paidOffers.some(offer => offer.title === row.title)));
+  assert.doesNotMatch(JSON.stringify(free), /Metal Scar Disco|Echoing Loop|Darkshade’s Linger/);
+});
+
+test('2.0 keeps pre-update sign-ins, conditional invites and the main mission token distinct', () => {
+  const { rewards, highlights } = read('patches').previews.find(row => row.version === '2.0');
+  const early = highlights.filter(row => row.preUpdate);
+  assert.equal(early.length, 1);
+  assert.equal(early[0].title, 'Pallid Anomaly');
+  assert.match(early[0].description, /Break the Siege.*three days.*December 31, 2026 at 12:00 server time.*maintenance/);
+  assert.equal(early[0].endsAt, undefined);
+  assert.deepEqual(early[0].items.map(item => [item.label, item.amount]), [['Oroberyl', '500'], ['Basic Headhunting Permit', '2']]);
+  const details = new Map([...rewards, ...highlights].map(row => [row.title, row.description]));
+  assert.match(details.get('Invitation to Return'), /returning player links your code/);
+  assert.match(details.get('Endministrator’s Token'), /main missions/);
+  assert.match(details.get('Anniversary Monthly Pass'), /December 29.*February 1 at 04:00 server time/);
+  assert.match(details.get('Festive Gifts'), /January 28 at 11:59 server time/);
+  assert.match(details.get('Headhunting permits'), /January 28 at 11:59 server time.*12:00.*maintenance/);
+  assert.match(details.get('Purrchena and Dessert Moment'), /Chartered and RE-Factor Headhunting.*Arsenal and RE-Factor Issues/);
+  assert.match(details.get('Weapon shells'), /six copies.*Protocolized Weapon Patterns.*mail/);
 });
 
 test('2.0 separates the web claim deadline, launch date and anniversary code', () => {
@@ -176,7 +221,7 @@ test('2.0 groups confirmed changes separately from program announcements and lin
     ['Shattered Protocol: Template Framework', '2,000'], ['Footprints of Our Journey', '500'],
     ['Fortune Connect-and-Win', '5,000'],
   ]) assert.ok(changes.get(title).includes(amount + ' Oroberyl'), title);
-  assert.doesNotMatch(changes.get('Fortune Connect-and-Win'), /February|maintenance/);
+  assert.match(changes.get('Fortune Connect-and-Win'), /February 3 at 12:00 server time.*maintenance/);
   assert.match(changes.get('Main Mission Early Unlock: Gypsosia'), /Break the Siege.*Events/);
   for (const row of skins.filter(skin => skin.version === '2.0')) {
     for (const title of [row.accessoryTitle, row.weaponShellGuideTitle].filter(Boolean)) {
