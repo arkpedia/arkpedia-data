@@ -127,7 +127,7 @@ test('2.0 lists each anniversary benefit once and keeps the overview separate fr
   assert.equal(outfit.when, 'Throughout 2.0');
   assert.deepEqual(outfit.items.map(item => item.label), [perlica.name.replace("'", '’'), perlica.portrait + ' portrait']);
   const activities = [...stories, ...highlights, ...program].flatMap(row =>
-    row.rewardRows ?? (row.compactTitle && row.items ? [row] : []));
+    row.rewardRows ?? ((row.rewardTitle || row.compactTitle) && row.items ? [row] : []));
   const items = [...gifts, ...activities].flatMap(row => row.items);
   for (const [label, amount] of [
     ['Designation Selection Permit', '1'], ['Vetted Weapon Supply', '1'], ['Endministrator’s Token', '1'],
@@ -136,7 +136,7 @@ test('2.0 lists each anniversary benefit once and keeps the overview separate fr
   ]) assert.deepEqual(items.filter(item => item.label === label).map(item => item.amount), [amount], label);
   assert.deepEqual(items.filter(item => item.label === 'Basic Headhunting Permit').map(item => item.amount), ['5', '2']);
   const amounts = rows => rows.flatMap(row => row.items.filter(item => item.label === 'Oroberyl')
-    .map(item => [row.compactTitle || row.title, item.amount]));
+    .map(item => [row.rewardTitle || row.compactTitle || row.title, item.amount]));
   assert.equal(gifts[0].amount, '16,500+ Oroberyl');
   assert.deepEqual(amounts(gifts), [
     ['Anniversary gifts', '2,000'], ['Monthly Pass', '6,000'], ['Festive Gifts', '3,000'],
@@ -175,6 +175,10 @@ test('2.0 keeps concert purchases and crossover packs out of free event rewards'
 
 test('2.0 keeps pre-update sign-ins, conditional invites and the main mission token distinct', () => {
   const { rewards, highlights } = read('patches').previews.find(row => row.version === '2.0');
+  // The previous reader assigns activity fragments by position. Keep its list stable until app activation.
+  const extra = highlights.filter(row => row.rewardTitle);
+  assert.deepEqual(extra.map(row => row.rewardTitle), ['Invitation to Return', 'Endministrator’s Token', 'Pallid Anomaly']);
+  assert.ok(extra.every(row => !row.compactTitle && !row.rewardRows));
   const early = highlights.filter(row => row.preUpdate);
   assert.equal(early.length, 1);
   assert.equal(early[0].title, 'Pallid Anomaly');
