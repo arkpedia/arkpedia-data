@@ -238,7 +238,7 @@ stage event-farming --output .cache/prepared-inputs/global-timing/event-farming.
 # Verified regional posts inform both regional notices and campaign discovery.
 # Their consumers still run against the previous snapshot during an outage.
 stage social-discovery --output .cache/prepared-inputs/social-posts.json -- node scripts/sync/sync-global-social-news.mjs --discover
-stage regional-schedules --output .cache/prepared-inputs/global-timing/ready.json -- node scripts/sync/sync-regional-schedules.mjs
+stage regional-schedules --needs upstream-en --output .cache/prepared-inputs/global-timing/ready.json -- node scripts/sync/sync-regional-schedules.mjs
 # Global launches need both the website and the reconciled EN windows.
 stage global-social-news --needs official-news,social-discovery -- node scripts/sync/sync-global-social-news.mjs --captured
 stage global-timing --needs content-windows,event-farming,regional-schedules -- node scripts/sync/project-global-timing.mjs

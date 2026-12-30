@@ -303,10 +303,10 @@ export function stageSelection(root, value = process.env[SELECTION_ENV]) {
   // pinned checkout even on a fresh runner that selects just that stage.
   if (names.includes('story-map') && declared.has('story-board')) names.push('story-board', 'story-manga');
   else if (names.includes('story-board') || names.includes('story-manga')) names.push('story-map');
-  // A selected banner refresh must see the same EN client and evidence
+  // A selected banner refresh must see the same regional clients and evidence
   // as the nightly run, even on a runner without a checkout cache.
-  if (names.some(name => ['catalogue', 'official-news', 'announced-windows', 'recurring-banners', 'kernel-pool'].includes(name))) {
-    names.push('pin-upstream', 'upstream-en', 'official-news', 'recurring-banners', 'kernel-pool');
+  if (names.some(name => ['catalogue', 'official-news', 'announced-windows', 'recurring-banners', 'kernel-pool', 'official-bulletins', 'regional-schedules'].includes(name))) {
+    names.push('pin-upstream', 'upstream-en', 'official-news', 'recurring-banners', 'kernel-pool', 'official-bulletins', 'regional-schedules');
   }
   if (names.includes('story-reader')) names.push('pin-upstream', 'upstream-en');
   return new Set([...names, ...ALWAYS_SELECTED]);

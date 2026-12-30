@@ -17,7 +17,11 @@ import { regionalNewsSources } from './regional-social-news.mjs';
 import { newsLines, newsSections, parseDuration, parseNoticeWindow } from '../build/official-news.mjs';
 import { OFFICIAL_BULLETINS, readOfficialBulletins } from './sync-official-bulletins.mjs';
 import { addBannerArt, announcedWindows, keepNoticeWindows, missingWindows, pictureReader } from './regional-announcements.mjs';
-import { boardBannerItems, regionalPoolId, withBoardArt } from './regional-board.mjs';
+import { boardBannerItems, withBoardArt } from './regional-board.mjs';
+import { archiveUrls, readRegionalArchive } from './regional-banner-archive.mjs';
+import { regionalBannerNotices } from './regional-banner-notices.mjs';
+import { applyRegionalBanners, localBannerId, standardAdmissions } from './regional-banners.mjs';
+import { readOperatorRecords } from './sync-kernel-pool.mjs';
 import { serverDay, SERVER_TIME, serverInstant } from '../../lib/time/servers.mjs';
 
 export const OUTPUT = 'data/regional-schedules.json';
@@ -327,7 +331,7 @@ export function buildRegionalSchedule({ server, tables, english, china, events, 
   if (upcoming.length === 1 && !eventWindows[upcoming[0].name]) eventWindows[upcoming[0].name] = next.window;
   const pools = new Map(tables.gacha.gachaPoolClient.map(pool => [pool.gachaPoolId, pool]));
   const bannerWindows = Object.fromEntries(banners.flatMap(banner => {
-    const id = regionalPoolId(banner.globalPoolId, server);
+    const id = localBannerId(server, banner);
     const pool = pools.get(id);
     if (!pool) return [];
     const span = window(pool.openTime, pool.endTime, source('gacha'));
@@ -453,11 +457,11 @@ export async function regionalNotices(server, fetcher, now, headlines = [], repo
     if (item.writeDateTimestamp < recent) continue;
     const headline = { url: cafeSource(id), title: item.subject, publishTime: item.writeDateTimestamp };
     headlines.push(headline);
-    // General announcements are also news, but only event notices supply windows.
-    if (item.menuId !== 3) continue;
+    // Banner notices also appear on the general announcement board.
+    if (item.menuId !== 3 && !(item.menuId === 2 && /헤드\s*헌팅/.test(item.subject))) continue;
     try {
       const post = (await read(cafeApi(id))).result?.article;
-      if (post?.menu?.id !== 3 || (post.id != null && post.id !== id) || typeof post.contentHtml !== 'string') throw new Error('Invalid KR notice');
+      if (post?.menu?.id !== item.menuId || (post.id != null && post.id !== id) || typeof post.contentHtml !== 'string') throw new Error('Invalid KR notice');
       result.push({ ...headline, lines: newsLines(post.contentHtml) });
     } catch (error) { report(error, headline.url); }
   }
@@ -474,7 +478,7 @@ export async function regionalNotices(server, fetcher, now, headlines = [], repo
 export function keepMirroredArt(next, previous) {
   for (const kind of ['events', 'banners']) for (const [name, old] of Object.entries(previous?.[kind] ?? {})) {
     const row = next[kind]?.[name];
-    if (!row || !old?.art?.path) continue;
+    if (!row || !old?.art?.path || kind === 'banners' && old.poolId && old.poolId !== row.poolId) continue;
     if (!row.art || row.art.sha1 === old.art.sha1) row.art = old.art;
   }
 }
@@ -522,6 +526,23 @@ export function dataminedGlobal(global, time) {
   return { ...rest, dateRange: priorEstimate?.dateRange ?? null, note: priorEstimate?.note ?? UNANNOUNCED };
 }
 
+export async function reconcileRegionalBanners({ server, next, previous, banners, operators, tables, notices, board, now, onProblem, fetcher }) {
+  const inputs = { server, windows: next.banners, banners, board, notices, characters: tables.character, gachaTable: tables.gacha };
+  if (fetcher) {
+    try { inputs.liveArchive = await readRegionalArchive(inputs, fetcher, now); }
+    catch (error) {
+      console.warn(server + ' banner archive: ' + error.message);
+      onProblem({ key: server + ':banner-archive', action: 'kept-previous', sourceRef: archiveUrls[server],
+        reason: 'Local roster archive unavailable. Keeping verified rosters for identical runs.' });
+    }
+  }
+  const candidates = regionalBannerNotices(inputs);
+  applyRegionalBanners({ ...inputs, operators, source: next.sources.gacha, candidates, previous: previous?.banners,
+    checked: new Set(notices.map(post => post.url)), now, onProblem });
+  Object.assign(next, standardAdmissions({ ...inputs, operators, previous, onProblem }));
+  next.bannerVersion = 1;
+}
+
 export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, now = defaultNow().getTime() } = {}) {
   const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
   const at = path.join(root, OUTPUT);
@@ -532,6 +553,7 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
   const shopOverrides = read('config/regional-shop-windows.json').entries;
   const banners = read('data/headhunting_banners.json'), skins = read('data/skins.json'), contents = read('data/stages-content.json');
   const stages = fs.readdirSync(path.join(root, 'data/stages')).filter(name => name.endsWith('.json')).map(name => read(`data/stages/${name}`));
+  const operators = readOperatorRecords(root).map(entry => entry.record);
   const pin = pinnedRef('ArknightsAssets/ArknightsGamedata');
   if (!/^[a-f0-9]{40}$/.test(pin)) throw new Error('Regional schedules require a pinned upstream commit');
   const load = async server => {
@@ -543,6 +565,11 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
     const base = bases[server];
     if (!base) throw new Error('Unsupported regional client');
     const loadTable = async table => {
+      // The selected and nightly paths both pin the regional client
+      // checkouts. Reuse those exact bytes for the banner reconciliation.
+      if (server !== 'en' && ['gacha', 'character'].includes(table)) {
+        return read(`.cache/upstream/en-gamedata/${server}/gamedata/excel/${table}_table.json`);
+      }
       const file = path.join(root, '.cache/regional-tables', pin, server, `${table}_table.json`);
       if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
       const value = await json(`${base}/${table}_table.json`, fetcher);
@@ -550,6 +577,7 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
       return value;
     };
     const tables = Object.fromEntries(await Promise.all(TABLES.map(async table => [table, await loadTable(table)])));
+    if (server !== 'en') tables.character = await loadTable('character');
     // Optional launch identities must never block a server's normal schedule.
     if (server !== 'en' && events.some(event => /^rogue_\d+$/.test(event.modeId))) {
       try { tables.roguelike_topic = await loadTable('roguelike_topic'); }
@@ -609,6 +637,7 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
       // A notice-feed outage or old notice leaving the bounded list cannot undo its confirmed opening.
       for (const kind of ['activities', 'events', 'banners']) for (const [id, old] of Object.entries(previous.servers?.[server]?.[kind] ?? {})) {
         const row = next[kind][id];
+        if (kind === 'banners' && old.poolId && old.poolId !== row?.poolId) continue;
         if (old.status === 'announced' && row && row.endAt === old.endAt && row.status !== 'announced') {
           const preserved = { ...row, startAt: old.startAt, timingSource: old.timingSource, status: old.status };
           if (kind === 'events' && row.timingSource === `${base}/crisis_v2_table.json`) preserved.localName = old.localName;
@@ -616,6 +645,8 @@ export async function syncRegionalSchedules(root, { fetcher = globalThis.fetch, 
         }
       }
       if (server !== 'en') {
+        await reconcileRegionalBanners({ server, next, previous: previous.servers?.[server], banners, operators, tables,
+          notices, board: boards[server], now, fetcher, onProblem: problem => stage.add(problem) });
         const social = fs.existsSync(path.join(root, SOCIAL_FILE)) ? read(SOCIAL_FILE).regional?.[server] : null;
         const news = regionalNewsSources(server, { events, topics: tables.roguelike_topic?.topics, windows: next.events, posts: social?.posts ?? [],
           notices: server === 'kr' ? headlines : notices, previous: previous.servers?.[server]?.newsSource });

@@ -314,6 +314,11 @@ export async function announcedWindows({ server, notices, windows, events, banne
   for (const { notice, name } of matchNotices(openNotices(bannerNotices, windows.banners), unlisted(globalBanners(banners), windows.banners), server)) {
     result.banners[name] = { startAt: notice.startAt, endAt: notice.endAt, timingSource: notice.timingSource, status: 'announced', signal: NOTICE_SIGNAL, localName: notice.localName };
   }
+  for (const notice of openNotices(bannerNotices, { ...windows.banners, ...result.banners })) {
+    if (Date.parse(notice.endAt) < now) continue;
+    onProblem({ key: server + ':unmapped-notice:' + notice.localName, action: 'omitted-new',
+      reason: 'Unmatched regional banner announcement: ' + notice.localName, sourceRef: notice.timingSource });
+  }
   // A collaboration's board item names the franchise, not the event: JP's by its post's own title,
   // KR's by the item the event's post shares its day with.
   const all = { ...windows.events, ...result.events };
@@ -379,15 +384,14 @@ export function addBannerArt(banners, server, board, notices) {
 
 /* ---- the report -------------------------------------------------------------------- */
 
-/** What a reader in JP or KR would see wrong within REPORT_DAYS: Global's dates on an event or banner
- *  this server has not dated, or Global's art on one it has. [{ key, action, reason }]. */
+/** Missing dates or art on near-term regional records. */
 export function missingWindows({ server, windows, events, banners, now }) {
   const soon = window => { const at = Date.parse(window?.startAt); return at > now - DAY && at <= now + REPORT_DAYS * DAY; };
   const region = server.toUpperCase();
   const undated = [...unlisted(globalEvents(events), windows.events), ...unlisted(globalBanners(banners), windows.banners)].filter(({ window }) => soon(window))
-    .map(({ name }) => ({ key: `${server}:undated:${name}`, action: 'omitted-new', reason: `${region} has no dates for this yet, so its pages show Global's. No ${region} notice was matched to it: add its window to config/regional-event-notices.json.` }));
+    .map(({ name }) => ({ key: `${server}:undated:${name}`, action: 'omitted-new', reason: `${region} has no dates for this yet. No ${region} notice was matched to it: add its window to config/regional-event-notices.json.` }));
   const artless = ['events', 'banners'].flatMap(kind => Object.entries(windows[kind]).filter(([, window]) => window.status === 'announced' && soon(window) && !window.art)
-    .map(([name]) => ({ key: `${server}:art:${name}`, action: 'published-partial', reason: `${region}'s own art for this was not found on its board, so its pages show Global's.` })));
+    .map(([name]) => ({ key: `${server}:art:${name}`, action: 'published-partial', reason: `${region}'s own art for this was not found on its board.` })));
   return [...undated, ...artless];
 }
 
