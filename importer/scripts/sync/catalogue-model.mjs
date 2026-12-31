@@ -775,12 +775,17 @@ function applyAnnouncements({ events, banners, announced, operators, cn, nowSeco
       continue;
     }
     if (!['pending', 'announcement'].includes(banner.lineupSource) || hasAnnouncedSixStarGroups(banner)) continue;
-    const listed = [...notice.six, ...notice.five, ...notice.rateUpSix], found = listed.map(named);
+    const four = notice.four ?? [];
+    if (notice.rates) banner.announcedRates = notice.rates;
+    else if (!banner.globalPoolId) delete banner.announcedRates;
+    const listed = [...notice.six, ...notice.five, ...notice.rateUpSix, ...four], found = listed.map(named);
     if (listed.length && found.every(Boolean)) {
       Object.assign(banner, { six_stars: record(notice.six), five_stars: record(notice.five), rate_up_six_stars: record(notice.rateUpSix), lineupSource: 'announcement' });
+      if (four.length) banner.four_stars = record(four);
       delete banner.announcedLineup;
     } else {
-      Object.assign(banner, { lineupSource: 'pending', announcedLineup: { six: notice.six, five: notice.five, rateUpSix: notice.rateUpSix } });
+      Object.assign(banner, { lineupSource: 'pending', six_stars: [], five_stars: [], four_stars: [], rate_up_six_stars: [],
+        announcedLineup: { six: notice.six, five: notice.five, rateUpSix: notice.rateUpSix, ...(four.length && { four }) } });
       // Keyed by the window too where every such banner has the post's name.
       pendingLineups.set(banner, { key: `banner:announced:${spec.title ? `${notice.name} (CN ${days})` : notice.name}`, notice, days, unknown: listed.filter((_, i) => !found[i]) });
     }
@@ -828,7 +833,7 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
   // returned in `renames`, for sync-catalogue.mjs to rewrite whatever names the record elsewhere.
   const rename = (record, name) => {
     if (record.name === name) return;
-    record.aliases = [...new Set([...(record.aliases ?? []), record.name])];
+    record.aliases = [...new Set([...(record.aliases ?? []), record.name])].filter(alias => alias !== name);
     renames.push([record.name, name]); record.name = name;
   };
   // An event's poster, by the wiki's name for it, and the wiki file it is taken from.
@@ -1026,12 +1031,15 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
       const missingClientSix = list(clientSix).filter(name => !rowSix.includes(name));
       const conflict = client.gachaRuleType === 'LIMITED' && missingClientSix.some(name => rateUpSix.includes(name) || rowSix.length >= 2);
       const officialSix = hasAnnouncedSixStarGroups(banner);
-      const announcedLineup = (row.type === 'jo' || banner.pull_type === 'joint' || banner.pull_type === 'featured')
+      const globalAnnouncement = (row.type === 'jo' || banner.pull_type === 'joint' || banner.pull_type === 'featured')
         && banner.globalScheduleStatus === 'announced'
         && banner.lineupSource === 'announcement'
         && !banner.global_date_estimated;
+      // The wiki may omit a featured four-star or include the event reward in its list.
+      // Keep every tier of the explicit CN lineup together, including while IDs are pending.
+      const announcedLineup = globalAnnouncement || (banner.announcedRates && banner.pull_type === 'featured');
       if (announcedLineup) {
-        // Global's official announcement owns this banner's EN lineup; never let a wiki row overwrite it.
+        // Keep the official announcement.
       } else if (!officialSix && conflict) {
         // The gift identifies the limited headliner, but cannot tell which of a
         // contradictory wiki row's other names is its co-featured six-star.
@@ -1150,6 +1158,18 @@ export function reconcileCalendars({ events, banners, operators, cn, en, eventRo
       if (!alreadyGlobalEvents.has(event.name) && fold(event.name)!==fold(officialName)) rename(event,officialName);
     }
     if (global) event.global={...event.global,dateRange:`${serverDay(global.startTime,SERVER_TIME.en.offset)}–${serverDay(global.endTime,SERVER_TIME.en.offset)}`,note:null,...windowFor(global.startTime,global.endTime,enSource,event.global)};
+  }
+  for (const banner of nextBanners) {
+    if (banner.announcedBannerName && banner.nameStatus !== 'cn-official') delete banner.announcedBannerName;
+    if (!banner.announcedOperators && !banner.announcedEventName) continue;
+    const event = nextEvents.find(row => row.name === banner.linked_event || row.aliases?.includes(banner.linked_event));
+    if (event && !chinese(unprefixed(event.name))) delete banner.announcedEventName;
+    if (!banner.announcedOperators || banner.lineupSource === 'pending') continue;
+    // Resolved featured names come from the client. Keep event rewards separately until the
+    // Global mission import can supply them, even if the banner gets a pool ID first.
+    const rewards = banner.announcedOperators.filter(op => op.acquisition === 'event');
+    if (rewards.length && !en.activity.basicInfo[event?.activityId]) banner.announcedOperators = rewards;
+    else delete banner.announcedOperators;
   }
   return { events: nextEvents, banners: nextBanners, media: mergeMedia(media), renames, quarantine, linked };
 }

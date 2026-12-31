@@ -114,7 +114,7 @@ const SAID_KINDS = { 标准寻访: 'featured', 限定寻访: 'limited' };
 // The banners every post names the same; one is known by its window, not its name.
 export const GENERIC_BANNERS = { 联合行动: 'joint', 定向甄选: 'orienteering' };
 const names = text => text.split(/\s*[/\\／、]\s*/).map(name => name.replace(/\[限定\]|［限定］/g, '').trim()).filter(Boolean);
-/** The banners a post announces: [{ name, kind, start, end, six, five, rateUpSix, source, art, artKey }]. */
+/** The banners a post announces. A featured four-star is optional, not part of the five-star pool. */
 export function cnBanners(post) {
   const banners = [];
   for (const [index, section] of cnSections(post).entries()) {
@@ -126,17 +126,29 @@ export function cnBanners(post) {
     const said = section.lines.map(line => line.match(/寻访为【([^】]+)】/)?.[1]).find(Boolean);
     const kind = GENERIC_BANNERS[name] ?? SAID_KINDS[said] ?? null;
     if (!kind) continue;
-    const six = [], five = [], rateUpSix = [];
+    const six = [], five = [], four = [], rateUpSix = [];
+    const shares = {};
     for (const line of section.lines) {
       // The exchange's lists ("（300寻访数据契约）") and anything after them are not the rates.
       if (/寻访数据契约/.test(line)) break;
-      const star = line.match(/^(★{5,6})\s*(?:（[^）]*出率[^）]*）)?\s*[：:]\s*(.+?)\s*(?:（(.*)）)?\s*$/);
+      const star = line.match(/^(★{4,6})\s*(?:（[^）]*出率[^）]*）)?\s*[：:]\s*(.+?)\s*(?:（(.*)）)?\s*$/);
       if (!star) continue;
       const listed = names(star[2]);
       if (star[1].length === 6 && /剩余出率|权值/.test(star[3] ?? '')) rateUpSix.push(...listed);
-      else (star[1].length === 6 ? six : five).push(...listed);
+      else {
+        const tier = star[1].length === 6 ? 'six' : star[1].length === 5 ? 'five' : 'four';
+        ({ six, five, four })[tier].push(...listed);
+        const rate = star[3]?.match(/^占([456])★出率的(\d{1,3})%$/);
+        if (rate && Number(rate[1]) === star[1].length) shares[tier] = Number(rate[2]) / 100;
+      }
     }
-    banners.push({ name, kind, ...window, six, five, rateUpSix, source: post.url, ...announcedArt(post, section, index) });
+    // A standard single-feature banner can name a four-star before a client pool exists.
+    // Only the explicit, complete format supports showing those rates ahead of the patch.
+    const focused = section.lines.some(line => /连续150次没有获得该限时寻访中出率上升的六星干员[，,]则下一次招募到的六星干员必定为该限时寻访中出率上升的六星干员/.test(line));
+    const supported = kind === 'featured' && six.length === 1 && five.length === 2 && four.length === 1 &&
+      shares.six === 0.5 && shares.five === 0.5 && shares.four === 0.2 && focused;
+    banners.push({ name, kind, ...window, six, five, rateUpSix, ...(four.length && { four }),
+      ...(supported && { rates: { ...shares, focusedAfter: 150 } }), source: post.url, ...announcedArt(post, section, index) });
   }
   return banners;
 }
