@@ -2,6 +2,7 @@
  * release must hold the same lineups after the app masks unconfirmed forecasts. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { globalBannerNotices, jointOrdinal, noticeLineupChanges } from '../sync/global-client-banners.mjs';
 import { checkKernelReceipt, RECEIPT } from '../sync/client-kernel.mjs';
@@ -10,7 +11,8 @@ import { checkRegionalKernel } from '../sync/regional-kernel.mjs';
 import { readKernelClient, readRegionalClients } from '../sync/sync-client-kernel.mjs';
 import { reviewKernelPool } from '../sync/kernel-pool.mjs';
 import { reconcileBannerEligibility } from '../sync/banner-eligibility.mjs';
-import { waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
+import { announcedFeaturedBanner } from '../../lib/gacha/announcedBanner.ts';
+import { globalBannerPreview, waitsForGlobal } from '../../lib/gacha/waitsForGlobal.mjs';
 import { parseInstant, serverDayBoundary } from '../../lib/time/servers.mjs';
 
 const tiers = { six_stars: 6, five_stars: 5, four_stars: 4, rate_up_six_stars: 6 };
@@ -85,11 +87,29 @@ export function validateBannerLineups({ banners, operators, posts, compiled, en,
       const row = published.get(b.name);
       if (!row || row.pull_type !== b.pull_type) fail('missing or changed simulator mechanic');
       else {
-        for (const field of Object.keys(tiers)) {
-          if (JSON.stringify(row[field]) !== JSON.stringify(waiting ? [] : b[field])) fail(`simulator ${field} differs`);
+        // The catalogue stays pending before a CN pool exists. Derive the
+        // simulator view from the source notice, just as the compiler does.
+        const view = announcedFeaturedBanner(globalBannerPreview(b));
+        const projected = pending && view.lineupSource === 'announcement';
+        // Older releases kept only the CN names and empty tiers, resolving
+        // the announcement at runtime from that release's source.
+        const legacy = projected && row.lineupSource === 'pending' && !row.announcedRates && !row.announcedOperators;
+        const expected = legacy ? b : view;
+        if (projected) {
+          if (row.lineupSource !== expected.lineupSource || row.globalLineupPending) fail('simulator announcement state differs');
+          if (row.cn_window?.timingSource !== b.cn_window.timingSource || row.globalPoolId || row.global_window?.timingSource) fail('simulator announcement source differs');
+          if (!isDeepStrictEqual(row.announcedLineup, b.announcedLineup)) fail('simulator announced lineup differs');
+          if (!legacy) {
+            if (!isDeepStrictEqual(row.announcedRates, b.announcedRates)) fail('simulator announced rates differ');
+            const featured = b.announcedOperators.filter(op => op.acquisition === 'featured');
+            if (!isDeepStrictEqual(row.announcedOperators, featured)) fail('simulator featured operators differ');
+          }
         }
-        if (waiting && (!row.globalLineupPending || row.banner_image || row.announcedLineup || row.cnSixStars)) fail('forecast unmasked');
-        if ((pending || waiting) !== (row.lineupSource === 'pending')) fail('simulator pending state differs');
+        for (const field of Object.keys(tiers)) {
+          if (!isDeepStrictEqual(row[field], expected[field])) fail(`simulator ${field} differs`);
+        }
+        if (waiting && (!row.globalLineupPending || row.banner_image || row.announcedLineup || row.announcedRates || row.announcedOperators || row.cnSixStars)) fail('forecast unmasked');
+        if ((expected.lineupSource === 'pending') !== (row.lineupSource === 'pending')) fail('simulator pending state differs');
       }
     }
     const pool = b.globalPoolId ? global.get(b.globalPoolId) : china.get(b.cnPoolId);

@@ -168,3 +168,37 @@ test('release gate catches wrong tiers, duplicate candidates, unmasked forecasts
   assert.match(problems, /simulator six_stars differs/);
   assert.match(problems, /duplicate, unknown or wrong rarity/);
 });
+
+test('a pending CN catalogue can supply a simulator lineup only from a complete, matching announcement', () => {
+  const source = { ...empty, name: 'CN notice', pull_type: 'featured', lineupSource: 'pending',
+    cn_window: { timingSource: 'https://ak.hypergryph.com/news/5192' },
+    announcedLineup: { six: ['埃芒加德'], five: ['埃塔', '空构'], four: ['猛钳'], rateUpSix: [] },
+    announcedRates: { six: 0.5, five: 0.5, four: 0.2, focusedAfter: 150 },
+    announcedOperators: [
+      { acquisition: 'featured', rarity: 6, cnName: '埃芒加德', name: 'Ermengarde' },
+      { acquisition: 'featured', rarity: 5, cnName: '埃塔', name: 'Etta' },
+      { acquisition: 'featured', rarity: 5, cnName: '空构', name: 'Spuria', existing: true },
+      { acquisition: 'featured', rarity: 4, cnName: '猛钳', name: 'Crushvise' },
+      { acquisition: 'event', rarity: 5, cnName: '语迹', name: 'Trace' },
+    ] };
+  const compiled = { ...source, lineupSource: 'announcement', announcedOperators: source.announcedOperators.slice(0, 4),
+    six_stars: ['Ermengarde'], five_stars: ['Etta', 'Spuria'], four_stars: ['Crushvise'] };
+  const check = (row = {}, input = {}) => validateBannerLineups({
+    banners: [{ ...source, ...input }], operators: [], posts: [], compiled: [{ ...compiled, ...row }],
+  });
+  assert.deepEqual(check(), []);
+  assert.match(check({ five_stars: ['Spuria', 'Etta'] }).join(), /five_stars differs/);
+  assert.match(check({ four_stars: [] }).join(), /four_stars differs/);
+  assert.match(check({ lineupSource: 'client' }).join(), /announcement state differs/);
+  assert.match(check({ announcedOperators: source.announcedOperators }).join(), /featured operators differ/);
+  assert.match(check({ announcedRates: { ...source.announcedRates, four: 0.1 } }).join(), /rates differ/);
+  assert.match(check({ announcedLineup: undefined }).join(), /announced lineup differs/);
+  assert.match(check({ cn_window: {} }).join(), /announcement source differs/);
+  assert.match(check({}, { announcedRates: undefined }).join(), /pending state differs/);
+  assert.match(check({}, { globalLineupPending: true }).join(), /forecast unmasked/);
+  assert.match(check({}, { six_stars: ['Ermengarde'] }).join(), /pending roster/);
+  const legacy = { ...empty, lineupSource: 'pending', announcedOperators: undefined, announcedRates: undefined };
+  assert.deepEqual(check(legacy), []);
+  assert.match(check({ ...legacy, globalLineupPending: true }).join(), /announcement state differs/);
+  assert.match(check({ ...legacy, six_stars: ['Ermengarde'] }).join(), /six_stars differs/);
+});
