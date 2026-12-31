@@ -736,6 +736,28 @@
       "firstSeen": "2026-11-13"
     },
     {
+      "key": "social-feed",
+      "stage": "global-social-news",
+      "reason": "Official Global social posts could not be verified. Retained previously accepted posts.",
+      "action": "kept-previous",
+      "sourceRef": "https://x.com/ArknightsEN",
+      "firstSeen": "2026-12-31"
+    },
+    {
+      "key": "social-feed:jp",
+      "stage": "global-social-news",
+      "reason": "The official regional social feed could not be read. Retained previously verified announcements.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-31"
+    },
+    {
+      "key": "social-feed:kr",
+      "stage": "global-social-news",
+      "reason": "The official regional social feed could not be read. Retained previously verified announcements.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-31"
+    },
+    {
       "key": "social:2135948580536119361",
       "stage": "global-social-news",
       "reason": "Official Global launch needs review. No unique matching event and confirmed time, or conflicting sources.",
@@ -759,11 +781,31 @@
       "firstSeen": "2026-11-24"
     },
     {
-      "key": "feed:UCR0J2NYGuC8epsa1O4DMmXQ",
-      "stage": "official-videos",
-      "reason": "The official channel Arknights Official - Yostar could not be read; its newest uploads wait for the next run.",
+      "key": "official-tables:cn",
+      "stage": "official-tables",
+      "reason": "The cn tables could not be decoded from the official servers; the site reads Kengxxiao/ArknightsGameData as always.",
       "action": "kept-previous",
-      "sourceRef": "https://www.youtube.com/channel/UCR0J2NYGuC8epsa1O4DMmXQ",
+      "firstSeen": "2026-12-31"
+    },
+    {
+      "key": "official-tables:en",
+      "stage": "official-tables",
+      "reason": "The en tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-31"
+    },
+    {
+      "key": "official-tables:jp",
+      "stage": "official-tables",
+      "reason": "The jp tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
+      "firstSeen": "2026-12-31"
+    },
+    {
+      "key": "official-tables:kr",
+      "stage": "official-tables",
+      "reason": "The kr tables could not be decoded from the official servers; the site reads ArknightsAssets/ArknightsGamedata as always.",
+      "action": "kept-previous",
       "firstSeen": "2026-12-31"
     },
     {
@@ -1457,25 +1499,11 @@
       "firstSeen": "2026-12-29"
     },
     {
-      "key": "stage:story-chapters",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-31"
-    },
-    {
-      "key": "stage:story-covers",
-      "stage": "refresh",
-      "reason": "failed or timed out; the run's stage report says how",
-      "action": "kept-previous",
-      "firstSeen": "2026-12-31"
-    },
-    {
       "key": "kr:lineup:DOUBLE_KR_43_0_4",
       "stage": "regional-schedules",
       "reason": "Standard Pool #183 (Global): Awaiting a complete regional operator list.",
       "action": "published-partial",
-      "sourceRef": "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/e8da5de2b4534c13faa4f69a8785fc62ad2dfda9/kr/gamedata/excel/gacha_table.json",
+      "sourceRef": "ingame-board:kr/1157",
       "firstSeen": "2026-12-30"
     },
     {
