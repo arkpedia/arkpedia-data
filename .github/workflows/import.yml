@@ -20,10 +20,9 @@ on:
         required: false
         type: string
       # Set by the client-version dispatcher (client-version-dispatch.yml) after a game patch. The
-      # imports commit then says "patch", and the application's content watcher compiles it at once
-      # instead of at its nightly run.
+      # imports commit then says "patch". Other full imports use "ready".
       reason:
-        description: 'Why this import runs: patch (compiled by the application at once), or blank'
+        description: 'Why this import runs: patch, or blank'
         required: false
         type: string
       # Set by the admin's story map refresh (arkpedia-app pages/api/dashboard/story-map-refresh.ts):
@@ -50,13 +49,15 @@ jobs:
     permissions:
       contents: write
       issues: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
       # The publish step rebuilds the imports branch from what is checked out. A run of chosen
-      # stages must not drop an import the application has not compiled yet (the nightly's,
-      # waiting for 19:57, or a failed compile's): it starts from that import's records instead,
+      # stages must not drop an import the application has not compiled yet (for example after
+      # a failed compile): it starts from that import's records instead,
       # with main's importer, and its commit goes on top. The compile merges main into it.
       - name: Start from the import waiting to be compiled
         if: inputs.stages != ''
@@ -144,12 +145,12 @@ jobs:
           du -sh importer/.cache 2>/dev/null || true
       - name: Push the records to the imports branch
         id: publish
-        if: always() && steps.import.outcome != 'cancelled'
+        # A failed invariant must leave the previous snapshot in place. Nonfatal stages
+        # have already rolled back their own changes in the stage runner.
+        if: success() && steps.import.outcome == 'success' && github.ref == 'refs/heads/main'
         env:
-          # A run of chosen stages is compiled at once too: someone is waiting for it. The
-          # application's watcher reads the subject (editorial-watch.mjs PATCH_IMPORT), so the
-          # stages go in the body.
-          REASON: ${{ (inputs.reason == 'patch' || inputs.stages != '') && ', patch' || '' }}
+          # Only fixed markers belong in the subject read by the application watcher.
+          REASON: ${{ (inputs.reason == 'patch' || inputs.stages != '') && 'patch' || 'ready' }}
           STAGES: ${{ inputs.stages }}
         run: |
           set -euo pipefail
@@ -157,10 +158,13 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -B imports
           git add -A source
-          subject="Import game records ($(date -u +%Y-%m-%d)$REASON)"
-          if git diff --cached --quiet; then echo 'No record changed.'
-          elif [ -n "$STAGES" ]; then git commit -q -m "$subject" -m "Stages: $STAGES"
-          else git commit -q -m "$subject"; fi
+          if git diff --cached --quiet -- source; then
+            echo 'No record changed. Leaving any waiting import in place.'
+            exit 0
+          fi
+          subject="Import game records ($(date -u +%Y-%m-%d), $REASON)"
+          if [ -n "$STAGES" ]; then git commit -q -m "$subject" -m "Stages: $STAGES" -- source
+          else git commit -q -m "$subject" -- source; fi
           bash importer/scripts/content/publish-imports.sh
       - name: Keep the stage report
         if: always()
@@ -223,4 +227,27 @@ jobs:
             node scripts/alert-issue.mjs open --alert import-failing --title 'Import failing' --body-file "$RUNNER_TEMP/import-alert.md" --rewrite
           else
             node scripts/alert-issue.mjs close --alert import-failing --title 'Import failing' --comment "Every step finished in $RUN_URL."
+          fi
+
+  wake-watcher:
+    needs: import
+    if: >-
+      github.repository == 'arkpedia/arkpedia-data' && github.ref == 'refs/heads/main' &&
+      needs.import.result == 'success' && needs.import.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      # The app decides what is eligible to compile. No checkout or user input here.
+      - name: Ask the application to check for waiting content
+        env:
+          GH_TOKEN: ${{ secrets.ARKPEDIA_WATCHER_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo '::warning::ARKPEDIA_WATCHER_TOKEN is unset. Scheduled content checks will pick up the import.'
+          elif timeout 30s gh api --silent --method POST repos/arkpedia/arkpedia/actions/workflows/editorial-content.yml/dispatches -f ref=main; then
+            echo 'Requested the application content check.'
+          else
+            echo '::warning::Could not start the application content check. Scheduled checks remain enabled.'
           fi
