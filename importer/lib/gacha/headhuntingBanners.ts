@@ -25,6 +25,16 @@ export type BannerLineupSource = 'wiki' | 'client' | 'client-art' | 'announcemen
  *  they are, unlabelled (maintainer decision). */
 export type BannerNameStatus = 'cn-official' | 'en-unofficial' | 'en-official';
 
+export interface AnnouncedOperator {
+  name: string;
+  cnName: string;
+  rarity: 4 | 5 | 6;
+  class: string;
+  branch: string;
+  acquisition: 'featured' | 'event';
+  existing?: boolean;
+}
+
 export interface HeadhuntingBanner {
   timingServer?: import('@/lib/time/servers.mjs').GameServer;
   name: string;
@@ -50,9 +60,13 @@ export interface HeadhuntingBanner {
    *  (scripts/sync/catalogue-model.mjs applyAnnouncements). Kept after the wiki renames it, and
    *  only on banners an announcement created; nothing on the site reads it. */
   announcedName?: string;
+  announcedEventName?: string;
+  announcedBannerName?: string;
   /** The rate-ups an official CN announcement names, as it writes them, while an operator it names
    *  has no record yet (lineupSource 'pending'; scripts/sync/catalogue-model.mjs applyAnnouncements). */
-  announcedLineup?: { six: string[]; five: string[]; rateUpSix: string[] };
+  announcedLineup?: { six: string[]; five: string[]; four?: string[]; rateUpSix: string[] };
+  announcedOperators?: AnnouncedOperator[];
+  announcedRates?: { six: number; five: number; four: number; focusedAfter: number };
   nameStatus?: BannerNameStatus;
   global_window?: GameWindowTimes;
   cn_window?: GameWindowTimes;
@@ -60,7 +74,7 @@ export interface HeadhuntingBanner {
   six_stars: string[]; // for Limited banners, only the first 2 (true featured)
   rate_up_six_stars?: string[]; // Limited banners only: the remaining "off-banner rate-up" 6-stars
   five_stars: string[];
-  four_stars?: string[]; // featured 4-stars -- 50% chance when a 4-star is rolled, shared 50% among everyone else
+  four_stars?: string[];
   pull_type: 'featured' | 'limited' | 'special' | 'standard' | 'kernel' | 'orienteering' | 'joint' | 'celebration' | 'stronghold' | 'unknown';
   year: number | string;
   linked_event: string | null; // computed once at scrape time against the per-year event records

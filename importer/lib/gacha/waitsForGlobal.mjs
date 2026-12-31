@@ -30,6 +30,10 @@ export function globalBannerPreview(banner) {
   };
   if (!timed) delete preview.global_window;
   delete preview.announcedLineup;
+  delete preview.announcedOperators;
+  delete preview.announcedRates;
+  delete preview.announcedBannerName;
+  delete preview.announcedEventName;
   delete preview.cnSixStars;
   return preview;
 }
