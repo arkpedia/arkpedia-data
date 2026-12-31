@@ -1,3 +1,4 @@
+import { announcedFourShare } from './announcedBanner';
 import { classifyLimitedBanner } from './limitedBannerType';
 import type { HeadhuntingBanner } from './headhuntingBanners';
 
@@ -21,7 +22,7 @@ export interface FeaturedOperatorRate {
  *   share 50%; featured four-star(s) share 50%. Rate-up six-stars are
  *   left unpercentaged (see FeaturedOperatorRate's comment above).
  * - Featured: six-star(s) share 50%; five-star(s) share 50%;
- *   four-star(s) share 50%.
+ *   four-star(s) use the announced split when available.
  * - Kernel: six-stars share 50%; five-stars share 50%.
  * - Joint Operation: six-stars and five-stars are each split evenly
  *   across the full 100% (e.g. 4 six-stars -> 25% each).
@@ -46,7 +47,7 @@ export function getFeaturedOperatorRates(banner: HeadhuntingBanner): FeaturedOpe
     case 'featured':
       sixStars.forEach((name) => result.push({ name, rarity: 6, percent: 50 / Math.max(1, sixStars.length) }));
       fiveStars.forEach((name) => result.push({ name, rarity: 5, percent: 50 / Math.max(1, fiveStars.length) }));
-      fourStars.forEach((name) => result.push({ name, rarity: 4, percent: 50 / Math.max(1, fourStars.length) }));
+      fourStars.forEach((name) => result.push({ name, rarity: 4, percent: 100 * (announcedFourShare(banner) ?? .5) / fourStars.length }));
       return result;
 
     case 'kernel':
