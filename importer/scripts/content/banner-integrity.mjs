@@ -96,10 +96,10 @@ export function validateBannerLineups({ banners, operators, posts, compiled, en,
         const legacy = projected && row.lineupSource === 'pending' && !row.announcedRates && !row.announcedOperators;
         const expected = legacy ? b : view;
         if (projected) {
+          if (row.lineupSource !== expected.lineupSource || row.globalLineupPending) fail('simulator announcement state differs');
           if (row.cn_window?.timingSource !== b.cn_window.timingSource || row.globalPoolId || row.global_window?.timingSource) fail('simulator announcement source differs');
           if (!isDeepStrictEqual(row.announcedLineup, b.announcedLineup)) fail('simulator announced lineup differs');
           if (!legacy) {
-            if (row.lineupSource !== 'announcement' || row.globalLineupPending) fail('simulator announcement state differs');
             if (!isDeepStrictEqual(row.announcedRates, b.announcedRates)) fail('simulator announced rates differ');
             const featured = b.announcedOperators.filter(op => op.acquisition === 'featured');
             if (!isDeepStrictEqual(row.announcedOperators, featured)) fail('simulator featured operators differ');

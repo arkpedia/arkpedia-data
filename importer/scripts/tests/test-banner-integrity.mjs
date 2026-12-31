@@ -199,5 +199,6 @@ test('a pending CN catalogue can supply a simulator lineup only from a complete,
   assert.match(check({}, { six_stars: ['Ermengarde'] }).join(), /pending roster/);
   const legacy = { ...empty, lineupSource: 'pending', announcedOperators: undefined, announcedRates: undefined };
   assert.deepEqual(check(legacy), []);
+  assert.match(check({ ...legacy, globalLineupPending: true }).join(), /announcement state differs/);
   assert.match(check({ ...legacy, six_stars: ['Ermengarde'] }).join(), /six_stars differs/);
 });
