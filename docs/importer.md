@@ -14,21 +14,36 @@ GitHub's runners (this repository is public, so they cost nothing).
 2. runs `importer/scripts/content/run-imports.sh` from `importer/`, whose `data/` and `public/`
    are links to `../source/data` and `../source/public`, so every step reads and writes the records
    in place, with the same paths it has in the application;
-3. commits `source/` to the **`imports`** branch, rebuilt from `main` on each run, and pushes it.
+3. after a successful import on `main`, commits changed `source/` records to **`imports`** and
+   asks the application's **Editorial content** watcher to check for waiting work.
 
 It never pushes to `main`: `scripts/validate-release.mjs` refuses `source/` changed without its
 compiled `release/`. The application compiles the release from `imports` (its `data_ref`) and
 publishes source and release to `main` together, as it does for `editorial`.
 
+**Immediate publication checks.** A new full import has a subject such as
+`Import game records (2026-12-31, ready)`. Patch and selected-stage runs retain `, patch`.
+Failed invariants, cancellation before publication, unchanged records and duplicate snapshots
+on the same base leave the waiting branch alone. Nonfatal stages still roll back independently.
+Only a successful job with a new push starts the isolated watcher request. The application
+checks the current branch and any busy preparation, then uses its normal compiler and release gates.
+
+Enable the matching watcher in `arkpedia/arkpedia` first. In `arkpedia/arkpedia-data`, set the
+Actions secret `ARKPEDIA_WATCHER_TOKEN` to a dedicated fine-grained token restricted to
+`arkpedia/arkpedia` with **Actions: Read and write**. The job checks out no code and sends only
+`ref=main` to the `editorial-content.yml` workflow dispatch endpoint. Missing credentials or
+a rejected request produce a warning. The scheduled watcher and nightly compile remain enabled.
+
 **The nightly order** is the asset repositories' syncs, then the import, then the application's
-compile, and waits keep it, not the clock: GitHub starts each scheduled run hours late, by different
+compile. GitHub starts each scheduled run hours late, by different
 amounts (the syncs' 16:07-16:31 UTC crons started at 20:35-21:15 on 2026-10-27..29). A scheduled
 import waits up to 45 minutes for each sync's run of the day before it pins the asset repositories
 (`importer/scripts/content/asset-syncs.mjs`), and the compile waits for the day's import the same
 way.
 
 **After a game patch** the import does not wait for the night:
-`.github/workflows/client-version-dispatch.yml` checks hourly whether a region's client
+`tools/dispatch-timer` starts `.github/workflows/client-version-dispatch.yml` every ten minutes
+with an hourly scheduled fallback. It checks whether a region's client
 is past the published tables and its mirror already carries the new version, and if so starts
 `import.yml` with `reason: patch`. That import's commit on `imports` says "patch", and the
 application's content watcher compiles it as soon as it sees it.
@@ -1021,7 +1036,7 @@ The website still needs a playable released recording and the visitor's media/au
 
 ### Global announcement artwork
 
-The hourly official-news check can start an import when Global announces an event, before the client patch. After `regional-schedules` confirms the event and banner windows, `global-announcement-art` uses that same cached official post to select their section images. It runs the image repository’s tested `--official-only` updater, validates the image inventory, publishes with the existing repository-scoped key, and adopts the exact new image revision before content preparation. This replaces existing CN art at stable paths without a manual application deploy.
+The official-news check can start an import when Global announces an event, before the client patch. After `regional-schedules` confirms the event and banner windows, `global-announcement-art` uses that same cached official post to select their section images. It runs the image repository’s tested `--official-only` updater, validates the image inventory, publishes with the existing repository-scoped key, and adopts the exact new image revision before content preparation. This replaces existing CN art at stable paths without a manual application deploy.
 
 Only unambiguous sections from the confirming Global post and Yostar’s image host are accepted. Bad images preserve the previous files. Missing announcement art can still be supplied by the image repository’s daily English-upload fallback. Source hashes make repeated runs idempotent. Publication races retry from the new repository head; failed adoption is reported as a failed import stage and retried on the next import.
 
