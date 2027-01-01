@@ -15,6 +15,13 @@ const file = path.join(root, 'story-doctor-markers.json');
 const read = name => JSON.parse(fs.readFileSync(name, 'utf8'));
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
 const packageRevision = 'cd758bf6e2f24b61805c019f63c70f64c2940dc2';
+// These eleven archive-only scripts have no nickname markers. A new
+// archive or revision must be reviewed against its original source.
+const reviewedArchives = new Map([
+  ['act1sandbox', ['0d714c5426d7f3d947607122eab688fa72d5f4eb', 4]],
+  ['act17d1', ['0d714c5426d7f3d947607122eab688fa72d5f4eb', 1]],
+  ['act13mini', ['e51a17c62db332f19f1b031095c3cd6d2472d5c4', 6]],
+]);
 const token = /(?:Dr\.\s*)?\{@?(?:nickname|playerName)\}/gi;
 const marker = /\uE000(\d{4})\uE001/g;
 
@@ -117,10 +124,8 @@ async function generate(app, en, directory) {
   assert.equal(more.revision, revision);
   for (const { id, category, archiveRevision, sections:parts } of more.entries) {
     if (category === 'module') continue;
-    // The five reviewed archive-only scripts contain no nickname markers
-    // and are absent at the main EN revision. Review new archives explicitly.
     if (archiveRevision) {
-      assert.ok(['act1sandbox', 'act17d1'].includes(id), 'Unaudited archive ' + id);
+      assert.deepEqual([archiveRevision, parts.length], reviewedArchives.get(id), 'Unaudited archive ' + id);
       continue;
     }
     for (const section of parts) {
