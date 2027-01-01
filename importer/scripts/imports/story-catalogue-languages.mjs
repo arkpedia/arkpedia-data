@@ -40,14 +40,55 @@ const archiveDigests = {
   },
 };
 
+const miniRevision = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
+const miniChina = 'c9e02612fd2129653135c27b6e4409440caf14cf';
+const miniDigests = {
+  jp:[
+    'cc1fc074245fa016d65a18313eda9417d29e30d0edde8651cb18edfe33b4d172',
+    'a6bea30cf1a7ab77c8c8d62ed3cf6045bc281ad1a632d5315b12404305615f73',
+    '4c8c658403b3c2687a4e18635f29e0cf47f6b7740d22b271e27e2b8da4b5243c',
+    '95d78e3e91656d23ec951538e6d95c4e58e988527a21089c9df026d8c6c7fddf',
+    '44d06cd9aa67e6efcb80674e23ef348322e26fe0ba7de19d44ad3c58a7217d34',
+    '7094cbd56c0868b290598d9764c95e94970bd91d38155eea58d499d9316d1f8a',
+  ],
+  kr:[
+    '23543a71df00b3b99facd4c1a9784041cfe4ef067ff5949b8e6eeb86032d6afa',
+    'c89179781c87f98a30b91e9cb9b2cec818501109b6c51bad8ade39717330d07b',
+    'ae8ebb7d526da5ed2f7ffd4d3915af91fbdbad44a135aa6c8e36fcc0125f6b26',
+    'e803e12b7c7b5b5a1990f0132f2161d3fdc7fd42f84f53c1e6b37bbda2042eb5',
+    '3fafe0a47047e466787b52d7a8cfed4d548679b297a52e337159b2a13c5af1f0',
+    '0fb74dd98a857148f3649ee0932798ed04eaa774ce3a12df0d63332744fea0ce',
+  ],
+  cn:[
+    'd4627b79f02a1aa7bb2789a2984f495c119b4405ab4d8aa21b50aeafc0426416',
+    'de8dd76f8ba0f56eca056c09a594861ce598bd789155beb2bb3ef8e61f9b830a',
+    'a310f4d5855e14d6c04006e2980039eb817e263edb6f2d909ab9cf4042e2b08c',
+    '949ad6b4601f47769ef74b99590aa7036e878f8bf55b9e59054633ba3753927f',
+    'e9395f329478215874ba777f0adfc7c5b7e8d35347dc3453b40fdbad983a2302',
+    '7eece87209b0571774fee2367b5b96a15a9bf2455d7a82c9e8ad5f31eaedba75',
+  ],
+};
+
 export function archiveFiles(root, language) {
-  if (!Object.hasOwn(archiveLocale, language)) return new Map();
-  return new Map(Object.entries(archiveDigests).map(([key, digest]) => {
-    const file = path.join(root, archiveRevision, archiveLocale[language], 'gamedata/story', key + '.txt');
+  const files = new Map();
+  function add(folder, key, digest) {
+    const file = path.join(root, folder, key + '.txt');
     const bytes = fs.readFileSync(file);
-    assert.equal(createHash('sha256').update(bytes).digest('hex'), digest[language], 'Invalid archive ' + key);
-    return [key, bytes.toString('utf8').replace(/^\uFEFF/, '').trim()];
-  }));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, 'Invalid archive ' + key);
+    files.set(key, bytes.toString('utf8').replace(/^\uFEFF/, '').trim());
+  }
+  if (Object.hasOwn(archiveLocale, language)) {
+    const directory = path.join(archiveRevision, archiveLocale[language], 'gamedata/story');
+    for (const [key, digest] of Object.entries(archiveDigests)) add(directory, key, digest[language]);
+  }
+  if (Object.hasOwn(miniDigests, language)) {
+    const directory = language === 'cn' ? miniChina + '/zh_CN/gamedata/story'
+      : miniRevision + '/gamedata/' + archiveLocale[language] + '/story';
+    for (const [i, digest] of miniDigests[language].entries()) {
+      add(directory, 'activities/act13mini/level_act13mini_st0' + (i + 1), digest);
+    }
+  }
+  return files;
 }
 const git = (args, input) => execFileSync('git', args, {
   input, maxBuffer:64 * 1024 * 1024, env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' },
@@ -212,7 +253,11 @@ export function compileLanguage(source, language, files, app, archived) {
   const episodes = {};
   const issues = [];
   for (const entry of source.entries) {
-    if (entry.archiveRevision && (entry.archiveRevision !== archiveRevision || !archived.size)) continue;
+    const mini = entry.id === 'act13mini';
+    if (entry.archiveRevision) {
+      assert.equal(entry.archiveRevision, mini ? miniRevision : archiveRevision);
+      if (!Object.hasOwn(mini ? miniDigests : archiveLocale, language)) continue;
+    }
     for (const section of entry.sections) {
       const address = entry.id + '/' + section.index;
       let translated;
@@ -228,7 +273,7 @@ export function compileLanguage(source, language, files, app, archived) {
         issues.push({ address, path:section.path, original:section.lines.length, local:rows.length });
         continue;
       }
-      episodes[address] = { path:section.path, archiveRevision:entry.archiveRevision,
+      episodes[address] = { path:section.path, archiveRevision:mini && language === 'cn' ? miniChina : entry.archiveRevision,
         ...(translated.reflowed && { reflowed:true }), rows };
     }
   }

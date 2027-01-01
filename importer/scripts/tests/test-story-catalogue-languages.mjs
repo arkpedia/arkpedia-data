@@ -24,15 +24,22 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
       for (const section of group.sections) {
         const key = group.id + '/' + section.index;
         const entry = data.episodes[key];
-        if ((group.archiveRevision && (!yostar || group.id === 'act13mini')) || (language === 'tw' && absent.has(group.id))) {
+        const mini = group.id === 'act13mini';
+        if ((group.archiveRevision && (mini ? language === 'tw' : !yostar)) || (language === 'tw' && absent.has(group.id))) {
           assert.equal(entry, undefined);
           continue;
         }
         assert.equal(entry.path, section.path);
-        assert.equal(entry.archiveRevision, group.archiveRevision);
+        assert.equal(entry.archiveRevision, mini && language === 'cn' ? 'c9e02612fd2129653135c27b6e4409440caf14cf' : group.archiveRevision);
         if (entry.archiveRevision) {
-          assert.match(entry.path, /^activities\/(?:act1sandbox|act17d1)\/level_/);
-          assert.equal(entry.archiveRevision, '0d714c5426d7f3d947607122eab688fa72d5f4eb');
+          if (mini) {
+            assert.equal(group.archiveRevision, 'e51a17c62db332f19f1b031095c3cd6d2472d5c4');
+            assert.equal(entry.path, 'activities/act13mini/level_act13mini_st0' + (section.index + 1));
+            assert.equal(entry.rows.length, [286,342,412,295,268,301][section.index]);
+          } else {
+            assert.match(entry.path, /^activities\/(?:act1sandbox|act17d1)\/level_/);
+            assert.equal(entry.archiveRevision, '0d714c5426d7f3d947607122eab688fa72d5f4eb');
+          }
           assert.equal(entry.reflowed, undefined);
           archived += entry.rows.length;
         }
@@ -57,8 +64,8 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
       }
     }
     assert.deepEqual([seen.size, Object.keys(data.episodes).length, reflow, decisions],
-      [yostar ? 940 : language === 'tw' ? 931 : 935, seen.size, reflowCount, 226]);
-    assert.equal(archived, yostar ? 276 : 0);
+      [yostar ? 946 : language === 'tw' ? 931 : 941, seen.size, reflowCount, 226]);
+    assert.equal(archived, yostar ? 2180 : language === 'cn' ? 1904 : 0);
     for (const part of [2,3]) {
       const rows = data.episodes['act17d7/' + part].rows;
       assert.ok(rows.every(row => row.text.length > 1 && !/\\$|<@|<\/>/.test(row.text)));
@@ -68,9 +75,9 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
   });
 }
 
-test('the historical archive is restricted to the exact two verified editions', () => {
-  for (const language of ['cn','tw','en','constructor']) assert.equal(archiveFiles('absent', language).size, 0);
-  assert.throws(() => archiveFiles('absent', 'jp'), /ENOENT/);
+test('only the three verified editions can consume historical archives', () => {
+  for (const language of ['tw','en','constructor']) assert.equal(archiveFiles('absent', language).size, 0);
+  for (const language of ['jp','kr','cn']) assert.throws(() => archiveFiles('absent', language), /ENOENT/);
 });
 
 test('prose keeps paragraph order, intact graphemes and all content, leaving impossible alignment for review', () => {

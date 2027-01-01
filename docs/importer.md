@@ -214,7 +214,8 @@ inferred from game triggers and titles. No current Timo CC page was available.
 ### Optional in-battle transcripts
 
 The five `importer/story-battle/*.json` files contain text and response
-options for 179 distinct stages in 70 existing chapters. Each stage keeps
+options for 180 distinct stages in 71 existing chapters. Traditional Chinese
+has 179 stages in 70 chapters. Each stage keeps
 its own stage ID, game level, source paths and exact regional blob IDs.
 Its anchor is a placement hint in the archived catalogue. Never treat it
 as a numbered episode, marked part or progress address.
@@ -222,11 +223,19 @@ as a numbered episode, marked part or progress address.
 From the app root, point `EN` to the pinned `40b8daff` checkout. For a
 complete checkout use `-` for both optional paths. A sparse checkout can
 use a second levels checkout and a Git object pack containing the missing
-blobs. The importer verifies every object against the same tree and
-disables lazy fetching.
+blobs. The importer verifies every primary object against the same tree
+and disables lazy fetching. Set `ARCHIVE` as for the catalogue below.
+BW-S-1 also requires the [archived level and Chinese text](https://github.com/Kengxxiao/ArknightsGameData/tree/c9e02612fd2129653135c27b6e4409440caf14cf/zh_CN/gamedata)
+at `c9e02612…/zh_CN/gamedata`. Its level is
+`levels/activities/act13mini/level_act13mini_sub-1-1.json`.
+Under the corresponding English, Japanese, Korean and Chinese roots,
+include `story/activities/act13mini/level/act13mini_sub1-1_{a,b}.txt`.
+Every archived object has its own Git blob ID. Wave zero calls the two
+scripts in fragments 2 and 5. No Taiwanese script was verified for this
+stage. The menu keeps Chill Out as its final numbered episode.
 
 ~~~sh
-node "$DATA/importer/scripts/imports/story-battle.mjs" "$EN" "$LEVELS" "$OBJECTS" --check
+node "$DATA/importer/scripts/imports/story-battle.mjs" "$EN" "$LEVELS" "$OBJECTS" "$ARCHIVE" --check
 node --test "$DATA/importer/scripts/tests/test-story-battle.mjs"
 ~~~
 
@@ -330,8 +339,11 @@ the 433 distinct script paths, the `text_leave` reply, the Rat King name in
 each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
 Use the same `ARCHIVE` as the English companion. Its `0d714c54…` directory
 must also contain `{ja_JP,ko_KR}/gamedata/story/activities/` with the four
-`act1sandbox` scripts and the `act17d1` opening. Each file is checked
-against its own SHA-256 before parsing.
+`act1sandbox` scripts and the `act17d1` opening. The six `act13mini`
+files `level_act13mini_st01.txt` through `level_act13mini_st06.txt`
+use `e51a17c6…/gamedata/{ja_JP,ko_KR}/story/activities/act13mini`
+and `c9e02612…/zh_CN/gamedata/story/activities/act13mini`. Each file
+is checked against its own SHA-256 before parsing.
 
 ~~~sh
 node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" "$ARCHIVE" --check
@@ -344,11 +356,11 @@ All four languages preserve each choice and section index. Module prose may
 use different paragraph breaks. Only continuous narration can be regrouped,
 with original paragraphs kept in order and divisions at natural sentences
 or the Korean award formula. Such positions are marked approximate.
-Japanese and Korean each supply 940 positions including 276 archived
-lines in five complete scripts. Simplified Chinese supplies 935 positions.
-Traditional Chinese supplies 931, missing four module texts. The six
-`act13mini` positions remain English in all editions, as do the five
-YoStar scripts in the two Chinese editions.
+Japanese and Korean each supply 946 positions including 2,180 archived
+lines in eleven complete scripts. Simplified Chinese supplies 941 positions
+including all six `act13mini` stories. Traditional Chinese supplies 931,
+missing these six texts and four modules. The five YoStar scripts remain
+English in both Chinese editions.
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
