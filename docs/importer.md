@@ -214,7 +214,7 @@ inferred from game triggers and titles. No current Timo CC page was available.
 ### Optional in-battle transcripts
 
 The five `importer/story-battle/*.json` files contain text and response
-options for 178 distinct stages in 70 existing chapters. Each stage keeps
+options for 179 distinct stages in 70 existing chapters. Each stage keeps
 its own stage ID, game level, source paths and exact regional blob IDs.
 Its anchor is a placement hint in the archived catalogue. Never treat it
 as a numbered episode, marked part or progress address.
@@ -248,6 +248,15 @@ checks the chapter, before-episode anchor 20, level, predefined operator,
 enemies, English blob IDs and line counts. This exception establishes
 reading order for that pair alone. The level has no ordinary dialogue
 call, and game trigger timing remains unverified.
+
+Two more level-specific exceptions use the same strict checks. The
+[BB-9 transcript](https://arknights.wiki.gg/wiki/BB-9) corroborates
+17 lines in order. [PRTS](https://prts.wiki/w/BB-9) also identifies
+the three lines in `act33side_09_s`, placed after `e` and before `f`.
+The [TA-11 transcript](https://arknights.timo.beer/side/first-of-a-thousand-autumns/ta-11-battle)
+corroborates all 25 lines of `act49side_11_a`. These references establish
+which existing scripts belong together. The importer reads text only
+from the pinned regional game files.
 
 ### Optional Integrated Strategies and Reclamation Algorithm reading
 

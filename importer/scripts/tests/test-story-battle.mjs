@@ -12,7 +12,7 @@ test('independent stage transcripts preserve published section addresses and exc
   const stages = Object.values(english.chapters).flat();
   const parts = stages.flatMap(stage => stage.parts);
   const rows = parts.flatMap(part => part.rows);
-  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,178,502,1865]);
+  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,179,504,1893]);
   assert.equal(new Set(stages.map(stage => stage.stageId)).size, stages.length);
   assert.equal(new Set(parts.map(part => part.path)).size, parts.length);
   for (const [id, entries] of Object.entries(english.chapters)) for (const stage of entries) {
@@ -75,7 +75,21 @@ for (const language of ['en','jp','kr','cn','tw']) {
     assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
     assert.deepEqual(structure(data), structure(english));
     const rows = Object.values(data.chapters).flat().flatMap(stage => stage.parts).flatMap(part => part.rows);
-    assert.equal(rows.filter(row => row.speaker).length, 1640);
+    assert.equal(rows.filter(row => row.speaker).length, 1668);
+    const babel = data.chapters.act33side.find(s => s.stageId === 'act33side_09');
+    assert.deepEqual([babel.anchor, babel.code], [18, 'BB-9']);
+    assert.deepEqual(babel.parts.map(p => p.path.split('_').at(-1)), ['a1','a2','b','c','e','s','f']);
+    assert.deepEqual(babel.parts.map(p => p.rows.length), [2,4,2,3,2,3,1]);
+    assert.equal(new Set(babel.parts[5].rows.map(row => row.speaker)).size, 1);
+    const cycle = data.chapters.act49side.find(s => s.stageId === 'act49side_11');
+    assert.deepEqual([cycle.anchor, cycle.code, cycle.parts.length], [22, 'TA-11', 1]);
+    assert.equal(cycle.parts[0].path, 'activities/act49side/level/act49side_11_a');
+    assert.equal(cycle.parts[0].rows.length, 25);
+    if (language === 'en') {
+      assert.ok(babel.parts[5].rows.every(row => row.speaker === 'Theresa'));
+      assert.equal(cycle.parts[0].rows[0].speaker, 'Sui');
+      assert.equal(cycle.parts[0].rows.at(-1).speaker, 'Wang');
+    }
     const operation = data.chapters.main_14.find(s => s.stageId === 'main_14-10');
     assert.deepEqual(operation.parts.map(p => [p.path, p.rows.length]), [
       ['obt/tutorial/level/main_14-10_a', 1], ['obt/tutorial/level/main_14-10_b', 3],

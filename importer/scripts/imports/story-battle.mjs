@@ -161,6 +161,30 @@ function stageList(en) {
         ['9dbb3334064cdec0a81defb96536ccc3b0d662d3', 'bb2d7467efcdf19f800b93081c7b06d7923c9d14']);
       source = '14-11';
     }
+    if (stageId === 'act33side_09') {
+      // BB-9 has one additional Theresa speech between the final two
+      // wave messages. All 17 lines match the published operation order.
+      assert.deepEqual([owners, code, title, level, anchor], [['act33side'], 'BB-9', 'The Dust Has Settled',
+        'activities/act33side/level_act33side_09', [18, 'BB-9', 'The Dust Has Settled', 'before']]);
+      assert.ok(detail.enemyDbRefs.some(row => row.id === 'enemy_3006_tersia'));
+      const stem = 'activities/act33side/level/act33side_09_';
+      assert.deepEqual(paths, ['a1','a2','b','c','d','e','f'].map(key => stem + key));
+      assert.equal(en.index.get('story/' + stem + 's.txt'), '31082414e5c09848ad02a73591cc2949797fd300');
+      paths.splice(6, 0, stem + 's');
+      source = 'BB-9';
+    }
+    if (stageId === 'act49side_11') {
+      // The TA-11 level has no ordinary DIALOG action. Its indexed Timo
+      // transcript matches the ordered lines of this exact file.
+      assert.deepEqual([owners, code, title, level, anchor, paths], [['act49side'], 'TA-11', 'Eternal Cycle',
+        'activities/act49side/level_act49side_11', [22, 'TA-11', 'Eternal Cycle', 'before'], []]);
+      assert.ok(detail.predefines.tokenInsts.some(row => row.inst.characterKey === 'trap_330_ycwang'));
+      assert.ok(detail.enemyDbRefs.some(row => row.id === 'enemy_3014_wangw'));
+      const key = 'activities/act49side/level/act49side_11_a';
+      assert.equal(en.index.get('story/' + key + '.txt'), '23ae3953d25073313df69271c0b9f47ddb0099bb');
+      paths.push(key);
+      source = 'TA-11';
+    }
     if (!paths.length) { seen.set(level, null); continue; }
     assert.equal(owners.length, 1, 'Check competing chapter owners ' + stageId);
     assert.ok(code && title, 'Missing stage label ' + stageId);
@@ -275,6 +299,8 @@ function compile(input, stages, language) {
       return rows.length ? [{ path:key, oid:input.index.get('story/' + key + '.txt'), rows }] : [];
     });
     if (stage.source === '14-11') assert.deepEqual(parts.map(part => part.rows.length), [1,3]);
+    if (stage.source === 'BB-9') assert.deepEqual(parts.map(part => part.rows.length), [2,4,2,3,2,3,1]);
+    if (stage.source === 'TA-11') assert.deepEqual(parts.map(part => part.rows.length), [25]);
     if (parts.length) (chapters[id] ??= []).push({ ...stage, parts });
   }
   return { version:1, revision, language, chapters };
