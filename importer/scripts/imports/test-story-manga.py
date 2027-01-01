@@ -26,6 +26,21 @@ def response(name=NAME):
 
 
 class MangaTests(unittest.TestCase):
+    def test_first_publication_rejects_migration_timestamps_and_keeps_known_dates_on_outage(self):
+        body = response()
+        second, first = body['data']['rows']
+        first.update(publishTime=1773891862251, update=1773888164379)
+        second.update(publishTime=1774410300692)
+        dates = self.dest.with_name('story-manga-dates.json')
+        refresh_reader([COMIC], Mock(return_value=json.dumps(body)), self.root, [])
+        self.assertEqual(json.loads(dates.read_text()), {COMIC['id']: '2026-03-19'})
+        refresh_reader([COMIC], Mock(side_effect=TimeoutError()), self.root, [])
+        self.assertEqual(json.loads(dates.read_text()), {COMIC['id']: '2026-03-19'})
+        dates.unlink()
+        first.update(publishTime=1752654882798, update=1739782200000)
+        refresh_reader([COMIC], Mock(return_value=json.dumps(body)), self.root, [])
+        self.assertEqual(json.loads(dates.read_text()), {})
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

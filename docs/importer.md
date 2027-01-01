@@ -164,8 +164,9 @@ tables and scripts. Selecting just `story-reader` also selects `pin-upstream` an
 independently of the map and Timo's catalogue. It adds released main chapters,
 side stories, vignettes and obtainable operators' records. Main chapters using
 `startTime: -1` open at `startShowTime`. Events use `startTime`. Records require
-a Global operator release. The app still handles module entries and external
-catalogue content such as Reclamation Algorithm and side content.
+a Global operator release. The reader also imports Relaunch Anchor from the
+permanent Reclamation Algorithm archive. The app still handles module entries
+and other external catalogue content.
 
 A new group with English dialogue gets its scripts, library link and section
 numbers in one import. Missing scripts hold new groups in quarantine and a
@@ -173,6 +174,293 @@ missing previously published script fails the stage, retaining the previous
 snapshot. Video-only rows have no transcript. When existing chapters gain
 sections, script paths preserve the old indices, including gaps and repeated
 titles. New sections get unused numbers.
+
+The optional `importer/story-catalogue-supplement.json` adds 946 English
+parts for Story package `cd758bf6`. The first 935 use the unmodified [English
+archive at 40b8daff](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda/en/gamedata).
+It includes 490 module descriptions, 224 earlier Integrated Strategies
+bookmarks and 221 other parts. Five more scripts come from the [archived
+English client at 0d714c54](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/tree/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/story/activities).
+The importer checks the exact Git blob for each of the four `act1sandbox`
+scripts and the `act17d1` opening. Another six `act13mini` stories use the
+[reader's English archive at e51a17c6](https://github.com/akgcc/akgcc.github.io/tree/e51a17c62db332f19f1b031095c3cd6d2472d5c4/gamedata/en_US/story/activities/act13mini).
+Both the archived blob IDs and the script paths and names from the current
+`story_review_table` must match. The nightly job leaves this file alone. It
+has no audio and adds no profiles to People. The app verifies a pinned
+revision and digest before splitting the file into individual episodes.
+
+To reproduce this snapshot, use a matching app checkout with dependencies
+installed and the Story parser from `7a4c9dc0`. Run from the app root with
+`DATA` and `EN` set to the absolute paths of the data and English checkouts.
+Point `ARCHIVE` at a directory containing those two archived checkouts,
+each named with its full Git revision. Only the eleven text files are needed.
+
+~~~sh
+node --import tsx "$DATA/importer/scripts/imports/story-catalogue-supplement.mjs" "$EN" "$ARCHIVE"
+node --test "$DATA/importer/scripts/tests/test-story-catalogue-supplement.mjs"
+~~~
+
+The archived catalogue preserves labels and sparse positions. Chapter notes
+and interviews follow numeric file order. Il Siracusano uses the ten named
+task sequences and the destination in each option record. These are mappings
+from the English files. The old catalogue omitted their paths. Confirm the
+assignment against a newer public index before updating the pin. Keep both
+bookmarks where a legacy entry repeats, including IS2's named endings.
+Leave film-only rows and missing scripts external.
+Contingency Contract uses the short `crisis_sys` title sequence for Intro
+and the distinct event-loaded training script for System. The mapping is
+inferred from game triggers and titles. No current Timo CC page was available.
+
+### Optional in-battle transcripts
+
+The five `importer/story-battle/*.json` files contain text and response
+options for 180 distinct stages in 71 existing chapters in each language.
+All five editions have 506 parts and 1,898 rows each, including 1,673
+named turns and 13 decisions offering 18 responses. Each stage keeps
+its own stage ID, game level, source paths and exact regional blob IDs.
+Its anchor is a placement hint in the archived catalogue. Never treat it
+as a numbered episode, marked part or progress address.
+
+From the app root, point `EN` to the pinned `40b8daff` checkout. For a
+complete checkout use `-` for both optional paths. A sparse checkout can
+use a second levels checkout and a Git object pack containing the missing
+blobs. The importer verifies every primary object against the same tree
+and disables lazy fetching. Set `ARCHIVE` as for the catalogue below.
+BW-S-1 also requires the [archived level and Chinese text](https://github.com/Kengxxiao/ArknightsGameData/tree/c9e02612fd2129653135c27b6e4409440caf14cf/zh_CN/gamedata)
+at `c9e02612…/zh_CN/gamedata` and the [Taiwan client](https://github.com/aelurum/ArknightsGameData/tree/4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc/zh_TW/gamedata)
+at `4fca9d4b…/zh_TW/gamedata`. Use both copies of
+`levels/activities/act13mini/level_act13mini_sub-1-1.json`.
+Under the corresponding English, Japanese, Korean and Chinese roots,
+include `story/activities/act13mini/level/act13mini_sub1-1_{a,b}.txt`.
+Every archived object has its own Git blob ID. Both levels must call
+the two scripts in wave zero, fragments 2 and 5. The menu keeps Chill
+Out as its final numbered episode.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-battle.mjs" "$EN" "$LEVELS" "$OBJECTS" "$ARCHIVE" --check
+node --test "$DATA/importer/scripts/tests/test-story-battle.mjs"
+~~~
+
+Level story and dialogue actions follow wave order. Explicit before and
+after keys surround them. The TR-6 closing sequence was checked against
+[the indexed English transcript](https://arknights.timo.beer/main/chapter-0/tr-6-battle)
+on January 1, 2027. GT-4 and 16-17 have exact identifiers in the story
+table and corresponding stage gates. A gate alone is insufficient. The
+AMa-10 terminal names 17-17 as a prerequisite but belongs to the 17-18
+level. Only choices followed by a common predicate are accepted. None
+of the stage data changes the live library, game actions, People or media.
+
+The [14-11 operation transcript](https://arknights.wiki.gg/wiki/14-11)
+and [PRTS](https://prts.wiki/w/14-11) corroborate one opening line by
+Logos and three by Nezzsalem when he is
+the remaining enemy. The output uses only the pinned regional game files
+`obt/tutorial/level/main_14-10_a` and `main_14-10_b`. A dedicated guard
+checks the chapter, before-episode anchor 20, level, predefined operator,
+enemies, English blob IDs and line counts. This exception establishes
+reading order for that pair alone. The level has no ordinary dialogue
+call, and game trigger timing remains unverified.
+
+Two more level-specific exceptions use the same strict checks. The
+[BB-9 transcript](https://arknights.wiki.gg/wiki/BB-9) corroborates
+17 lines in order. [PRTS](https://prts.wiki/w/BB-9) also identifies
+the three lines in `act33side_09_s`, placed after `e` and before `f`.
+The [TA-11 transcript](https://arknights.timo.beer/side/first-of-a-thousand-autumns/ta-11-battle)
+corroborates all 25 lines of `act49side_11_a`. These references establish
+which existing scripts belong together. The importer reads text only
+from the pinned regional game files.
+
+### Optional Integrated Strategies and Reclamation Algorithm reading
+
+`importer/story-lore/*.json` contains text and table relationships, independent
+of numbered episodes. Each language is a separate artifact. Read only the
+selected theme in the browser. The ten English themes contain 11,235 entries.
+Japanese has 11,233, Korean 11,234, Simplified Chinese 11,301 and Traditional
+Chinese 10,209 in nine themes. Count identical scripts with aliases once.
+Differences reflect both repeated scripts and the regional IS7 releases.
+Each edition has the 422 Fungimist records and 418 Fire Within the Sand
+table records plus the latter's 89 scripts after the generic NPC exclusion.
+
+Use the same `40b8daff` checkout, level checkout and local object directory as
+the battle importer. Put the twelve historical and regional JSONs under
+`$HISTORY/<revision>/{en_US,ja_JP,ko_KR,zh_CN,zh_TW}/gamedata/excel/`. The importer
+checks their SHA-256 values before projecting each table.
+
+- `roguelike_table.json` uses [Fungimist's 2021 client](https://github.com/Kengxxiao/ArknightsGameData/blob/1be695b5f0b768dc2db6702fa6d0c9d8438ed601/en_US/gamedata/excel/roguelike_table.json),
+  also used by `scripts/build-is1-archive.mjs`, for English, Japanese and Korean.
+  Use the [June 2021 Taiwan table](https://github.com/aelurum/ArknightsGameData/blob/d410def93ce625273635667a5509073be3dc6b33/zh_TW/gamedata/excel/roguelike_table.json)
+  for Traditional Chinese. The later Taiwan table at `cbe21b11` contains Simplified Chinese.
+- `sandbox_table.json` uses the Fire Within the Sand client for
+  [YoStar regions](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/blob/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/excel/sandbox_table.json),
+  [Simplified Chinese](https://github.com/Kengxxiao/ArknightsGameData/tree/c9e02612fd2129653135c27b6e4409440caf14cf/zh_CN/gamedata)
+  or [Traditional Chinese](https://github.com/aelurum/ArknightsGameData/tree/3c14731ed552fe5e86c9684185423734e4e981c8/zh_TW/gamedata).
+  Include the same revision's `gamedata/story/activities/act1sandbox/`
+  directories `battleavg`, `guide` and `training` beside each edition's Excel
+  directory. Each locale has 90 scripts with an aggregate digest over their
+  relative paths and original bytes. Omit the generic NPC fallback.
+- `sandbox_perm_table.json` uses the [stage importer's YoStar revision](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/blob/57c5d4b7459e0ea015fe3a106a3a89fdbda7d98b/en_US/gamedata/excel/sandbox_perm_table.json)
+  for the missing V3 hierarchy only. V3 dialogue and items, the V2 tables,
+  the Chinese V3 hierarchies and the 13 IS4 challenge books use `40b8daff`.
+- The present game archive repeats its Simplified Chinese IS1 and RA1
+  tables for every language. Use only the IS1 table for Simplified Chinese.
+  Traditional Chinese lacks IS7 at the current pin. The reader discloses
+  the English fallback for this theme.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-lore.mjs" "$EN" "$OBJECTS" "$HISTORY" "$LEVELS" --check
+node --test "$DATA/importer/scripts/tests/test-story-lore.mjs"
+~~~
+
+The four IS2 boss operations use their exact level references. Resolve each
+speaker from the matching portrait followed immediately by its explicit name
+in the regional endings. The IS5 guide uses the DUEL node title and Nymph's
+avatar. Both are transcript additions with no gameplay actions.
+
+IS results come only from `nextSceneId`. When an ending report names an
+event and choice IDs, show those as related choices. Do not reconstruct
+possible outcomes from neighboring names or numbers. RA events list their
+own choice IDs and lack explicit next scenes. Reclamation dialogue decisions
+instead carry numbered values and explicit predicates. Keep nested alternatives
+separate, including conditional responses. For Tales Within the Sand use the
+source NPC dialogue order. The retired Fire Within the Sand game has no such
+table. Group its scripts by their source identifiers without assuming an unlock
+path. The chapter menu links to existing entries and never adds numbered slots.
+
+### Optional activity tutorials
+
+The activity stage table and its level actions identify two BF-1 scripts,
+one BF-3 and five UO-TR-1 scripts. The five language files in
+`importer/story-tutorials` preserve 32 spoken turns and 21 instructions
+each. Resolve the four portrait aliases from the localized game variables,
+operator table and named lines in the BF-3 ending. This text has no
+numbered story slots or simulated player actions.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-tutorials.mjs" "$EN" "$LEVELS" "$OBJECTS" --check
+node --test "$DATA/importer/scripts/tests/test-story-tutorials.mjs"
+~~~
+
+### Optional regional companion text
+
+The four `importer/story-catalogue-languages/*.json` files contain only text
+and reply structure for the immutable English companion. Run from the same
+app root with the pinned `40b8daff` game tree in `EN`. Provide a local Git
+object directory holding the regional blobs as `OBJECTS`, or `-` for a
+complete checkout. No network or media access is needed. The compiler reads
+the 433 distinct script paths, the `text_leave` reply, the Rat King name in
+`level_act5d0_ex01_end`, and the activity, character and module tables in
+each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
+Use the same `ARCHIVE` as the English companion. Its `0d714c54…` directory
+must also contain `{ja_JP,ko_KR}/gamedata/story/activities/` with the four
+`act1sandbox` scripts and the `act17d1` opening. The corresponding
+Chinese texts use `c9e02612…/zh_CN/gamedata/story/activities` and
+`40b8daff…/tw/gamedata/story/activities`. The six `act13mini`
+files `level_act13mini_st01.txt` through `level_act13mini_st06.txt`
+use `e51a17c6…/gamedata/{ja_JP,ko_KR}/story/activities/act13mini`,
+`c9e02612…/zh_CN/gamedata/story/activities/act13mini` and the
+[Traditional Chinese game archive](https://github.com/aelurum/ArknightsGameData/tree/4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc/zh_TW/gamedata/story/activities/act13mini)
+at `4fca9d4b…/zh_TW/gamedata/story/activities/act13mini`. Include its
+`gamedata/excel/story_review_table.json` to verify all six paths and
+their order. Each file is checked against its own SHA-256 before parsing.
+
+~~~sh
+node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" "$ARCHIVE" --check
+node --test "$DATA/importer/scripts/tests/test-story-catalogue-languages.mjs"
+~~~
+
+Omit `--check` to regenerate. Recalculate each file digest in the app's
+catalogue pin after review. Only complete scripts pass structural validation.
+All four languages preserve each choice and section index. Module prose may
+use different paragraph breaks. Only continuous narration can be regrouped,
+with original paragraphs kept in order and divisions at natural sentences
+or the Korean award formula. Such positions are marked approximate.
+Japanese, Korean and Simplified Chinese each supply 946 positions
+including 2,180 lines in eleven archived scripts. Traditional Chinese
+supplies 942, missing only `uniequip_002_aphris`, `uniequip_002_mcnist`,
+`uniequip_003_blaze2` and `uniequip_003_reed2`. The eleven archived
+Traditional Chinese texts differ from their Simplified Chinese
+counterparts and match the full English row structure independently.
+
+For a local, unpublished review, commit verified data in its own worktree
+before setting `revision` in the corresponding app pins under `config/`
+(`story-catalogue-supplement.json`, `story-battle.json` and `story-lore.json`).
+Keep `package` and `source` tied to the existing reader and game archives.
+Update the per-language digests, including the emitted text shard hashes.
+For historical lore, set `archived[theme][language]` to the actual table
+source. In the app worktree, run the following with the local data checkout.
+It reads only pinned Git objects. A missing object should fail the check.
+
+~~~sh
+node scripts/content/seed-story-offline.mjs "$DATA"
+STORY_LOCAL_DATA_ROOT="$DATA" node --test scripts/content/seed-story-offline.test.mjs
+~~~
+
+**Regional Story titles.** `importer/story-language-titles.json` contains
+only chapter, section and in-battle labels for the English reader addresses in
+`cd758bf6`. The importer checks the original Git blob ID of each regional
+table against the [game tree](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda).
+Review titles require the same chapter ID, story ID and script path. The
+English code, name and before/after tag determine the original sparse
+address. All equivalent pairs must agree. Other labels come from archive
+IDs and paths, activity and sandbox topics, operator and equipment IDs,
+Integrated Strategies ending and monthly records, and the confirmed mode
+name in the Stationary Security Service dialogue. The first Integrated
+Strategies season uses historical client titles from `importer/story-lore`,
+including the Traditional Chinese endings, to avoid a duplicated source.
+
+For the 180 battles in 71 chapters, stage IDs, codes and exact level paths
+must match the English transcript. A rerun zone may name the same event.
+Derive each label from its own stage record, including the two different
+`TR-1` operations. The separate `DH-TR-1` debrief retains its code and
+matching level title. The chapter 9 recap uses the linked recap path.
+The 23 named notes in chapters 11–13 match the zone, record, bound stage
+and reward text path. Twelve code-only notes have no localized node title.
+The twelve Reclamation Algorithm episodes match their quest IDs and
+script paths. For the third season the importer reuses the checked lore
+metadata at `57c5d4b7` for EN, JP and KR, plus the seven script addresses
+in `importer/story-supplement/sandbox_2.json`.
+
+Run the following from the data worktree with an existing game checkout
+`$EN` containing the pinned tree. The optional bare object store
+`$OBJECTS` supplies regional blobs. Use `-` for a complete checkout.
+`$TABLES` may contain exact local blobs named
+`<region>-<table>_table.json`, including `tw-story_review_table.json`,
+`tw-stage_table.json` and `tw-zone_table.json`. Supply the same
+`$HISTORY` root as for the historical lore tables above.
+The importer disables Git lazy fetching. Omit `--check` only to regenerate.
+
+~~~sh
+node importer/scripts/imports/story-language-titles.mjs "$EN" "$OBJECTS" "$TABLES" "$HISTORY" --check
+node --test importer/scripts/tests/test-story-language-titles.mjs
+~~~
+
+After a verified local data commit, record the commit, source and package
+in the app's `config/story-language-titles.json`. Use the SHA-256 of the
+exact source file and each compact `JSON.stringify(editions[region])`
+plus one newline as the four output digests. Run the offline seed and cold
+and warm test above. A title alone gives no assurance of a playable script.
+English navigation labels with no verified name remain in English.
+
+**Chapter synopses.** `importer/story-language-synopses.json` is a
+separate, optional projection of the same five game editions at
+`40b8daff`. It verifies 1,962 existing English summaries against the
+original reader, review table, script path and exact `[uc]info` text.
+It adds 14 distinct English summaries for hidden episodes and endings.
+Those follow `story_review_meta` or `roguelike_topic` archive IDs and
+matching script paths. IS2 alternate addresses use their existing
+canonical episode. The separate archive `rawBrief` is never substituted.
+JP, KR and CN each have 1,976 matches. TW has 1,962. These counts exclude
+the four IS2 alternate addresses.
+
+Use the unmodified English reader directory for package `cd758bf6`.
+The optional `$STORY_SYNOPSIS_OBJECTS` Git store contains the regional
+`[uc]info` blobs. The final argument supplies the regional archive tables.
+With a complete local game checkout, omit all three optional arguments.
+The importer verifies every blob against the pinned tree without fetching.
+
+~~~sh
+node importer/scripts/imports/story-language-synopses.mjs "$EN" "$STORY_READER_FIXTURE_DIR" "$STORY_SYNOPSIS_OBJECTS" "$TABLES" "$OBJECTS" --check
+ARKPEDIA_EN="$EN" STORY_READER_FIXTURE_DIR="$STORY_READER_FIXTURE_DIR" STORY_SYNOPSIS_OBJECTS="$STORY_SYNOPSIS_OBJECTS" STORY_REVIEW_TABLES="$TABLES" STORY_TEXT_OBJECTS="$OBJECTS" node --test importer/scripts/tests/test-story-language-synopses.mjs
+~~~
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
@@ -186,11 +474,194 @@ To check discovery and bookmark preservation, run
 The reviewed chronology keeps the scene evidence in `source` and any
 additional dating citation in `sourceRef`.
 
+The same reader import groups story IDs by first Global release day in
+`story-release-dates.json`. Main episodes use the English `stages-content`
+episode labels, including the later event zones. Side stories and vignettes
+use review `startTime`. Records use handbook `storyGetTime` and modules use
+`uniEquipGetTime`. The English tables retain six early CN module batches and
+two mistimed record batches. `story-release-dates.mjs` matches those to their
+Global event or episode using the 2022 dual-region schedule and unlock medals.
+IS uses topic and monthly squad openings, including launch for the first
+squad. Ceobe's Fungimist uses activity `act12d6`. RA and side content use
+their own topic, activity or stage opening. Unknown days stay absent.
+
+The separate manga refresh writes `story-manga-dates.json` after verifying
+the English viewer's complete chapter list. Use chapter 1's UTC publication
+day only if it is earliest and agrees with that chapter's update day. The
+publisher's July 2025 migration replaced older publication timestamps, so
+these series remain undated unless a reliable original date is available.
+
 The reader uses the pinned English AVG directory listings for illustrations.
 A verified update to the bundled inventory is stored in
 `data/story-reader/art.json`. An unavailable or shortened listing keeps the
 last good art revision. A story may arrive before its artwork. The curated
 chronology and NPC roster stay separate from automatic chapter discovery.
+
+The importer’s `scripts/imports/story-portraits.json` lists secondary images
+from the pinned `akgcc/arkdata` character directory. Its `files` list supplies
+missing expressions. Its separate `replacements` list identifies exact
+expression and pose pairs where English artwork revision `c3e445e6` has
+only the face layer. This affects Mon3tr and `avg_npc_2052_1`. The app uses
+the complete matching portrait when displaying those files. The original
+paths remain in both old and newly imported episodes. Inspect the English
+portraits again before moving these replacements to a different revision.
+
+From `importer/`, check the inventory offline with
+`node scripts/imports/sync-story-portraits.mjs <EN-checkout> <unpacked-story-reader> <characters-tree.json> --check`.
+Use the complete Git tree for `assets/avg/characters` at the mirror revision
+in the manifest. Remove `--check` to regenerate the inventory. The app’s
+`scripts/build/build-story-effects.ts` copies that manifest into the reader.
+
+The script importer keeps authored waits on the next numbered row. Pending
+actions flushed at a predicate belong to the branch that ran before that
+test. Keep explicit cast changes across a branch boundary even when the last
+alternative ended on the same pose. For a focus or partial slot change,
+`inheritPortraits` lists the slots the app should retain from the chosen
+path. Test the importer with `node --test scripts/tests/test-story-stage.mjs`.
+The app's `scripts/audits/story-choice-paths.ts` also compares packaged
+reader paths to the raw English commands filtered before import.
+
+### Reviewed story commands
+
+`story-command.mjs` handles unambiguous spellings. `story-repairs.mjs`
+holds scene-specific inferences reviewed against English revision
+`40b8daff`. The CN, JP, KR and TW scripts at this revision carry the
+same malformed commands. Match the precise script, command and nearby
+evidence so upstream corrections take precedence even when choice
+filtering changes line numbers. `storySource` reports the original
+line, effective command and repair name to the offline audit. The
+reader receives only the ordinary text, frames and cues.
+
+For example, the missing waits in `level_act16d5_05_end` and
+`level_act17side_10_end` repeat entrances or exits with known timing.
+Breeze's detached fade belongs to the preceding cast replacement and
+must run exactly once. The estimated 0.7 rain gain and 0.5 soup gain
+come from the same loops fading from silence over two seconds in
+`level_act38side_05_beg` (447–448) and `level_act40side_06_end`
+(393–394).
+
+Keep the original fields and the applied decision visible in the
+audit. These are reader policies for malformed input. Native timing
+and author intent remain uncertain.
+
+- Seven further bare waits and three negative waits have no usable
+  interval. Their reviewed boundaries use `[delay(time=0)]`, keeping
+  both the existing elapsed time and the next text address. Never
+  negate a duration, subtract a prior wait or bypass a blocking action.
+  `[duration]` in `level_st_14-03` and `[]` in Cement's record have
+  no target or value. The observer records `ignored:true` for both.
+- In `level_act15d0_08_beg` (355–358), the blank-duration shake has
+  no strength. Ignore it so the preceding half-second shield impact
+  remains visible. A zero-duration shake would stop the impact. Keep
+  the jump, sound and wait. Six other empty fields retain usable
+  actions. The transparent reset in `level_act16d5_04_beg` (208)
+  remains immediate. The cast swap in `level_act17side_01_end` (578)
+  closes to black before the explicit reveal. A horizontal move keeps
+  its height, the blade and illustration use their centered axes, and
+  the fight sound shares the shake's onset.
+- For the 36 conflicting commands in this review, the final declaration
+  supplies the effective field. This includes zero gain, zero-duration
+  cuts, the second subtitle coordinate pair and the center focus in
+  `level_act49side_03_beg` (416–418). The two `key` fields in
+  `level_act35side_09_end` (183) select the loop. There is no explicit
+  `intro` field. Earlier scene-specific corrections still take precedence.
+- `level_act14side_06_beg` (727–728) pans the current `24_i07`
+  illustration from (490, −270) to (490, −400) over 20 seconds. The
+  reviewed tween omits the stray `image="lungmen"` argument. A
+  corrected source or a newly matching inventory bypasses that repair.
+
+Two reference implementations informed this review. The [scroll parser
+credited by Timo](https://github.com/akgcc/akgcc.github.io/blob/master/js/story.js#L1694-L1709)
+(file blob `381fac1e`) keeps the last repeated key. At revision
+`f4a9a572`, [Myrtle's parser](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/backend/crates/engine-story/src/parser.rs#L198-L221)
+does the same for identical spellings and [drops commands with an empty
+value](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/backend/crates/engine-story/src/parser.rs#L128-L136).
+Arkpedia retains the six usable actions described above. Myrtle's
+[delay handler](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1391-L1394)
+ends a command batch even for a zero wait. Its
+[image tween](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1539-L1558)
+acts on the current image. Treat these as source comparisons only.
+
+For omitted durations, `story-cues.mjs` uses the
+[Blocker](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1347-L1351)
+and [Curtain](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1704-L1721)
+default of 0.4 seconds. Both wait only on an explicit blocking request.
+A curtain clear without a direction always runs alongside the next
+command. The reader format implicitly waits on fades, so the importer
+emits `block:false` for concurrent ones. This lets the 40-second dim in
+`level_main_15-01_end` run with its zoom and dialogue. Keep explicit
+zeroes, including the reviewed reveal in `level_act16d5_04_beg`.
+[FocusOut](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1756-L1758)
+and [picture tweens](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1526-L1567)
+without a duration take effect immediately. Camera effects keep the
+reader's existing visual smoothing.
+
+### Legacy movement and explicit waits
+
+The [Character](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1027-L1035)
+and [CharacterAction](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1575-L1591)
+handlers in that Myrtle revision read `isblock`. Its
+[Dialog](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L826-L839)
+handler clears the text box immediately. Some English scenes rely on the
+order of successive actions. Removing every legacy `block=true` wait
+would erase the exit in `level_act20side_04_end` and the closing dialogue
+fade in `level_main_06-08_beg`.
+
+`story-overlap.mjs` keeps each visual duration. When an explicit delay
+covers a legacy cast change, named action or dialogue fade, the two run
+together. A single immediate sound may accompany the action if the turn
+has no previous audio. A cast clear may share a longer opaque fade. A
+named portrait may continue fading in through the next speaker's line.
+Keep the hold before a shorter wait that leads to another action, or
+when a new portrait inherits a longer move. For a named
+[CharSlot sequence](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1120-L1126),
+`isblock=true,end=false` lets the partner move on the same beat.
+
+The observer keeps the source command and records the reason, duration
+and wait under `overlap`. Only the redundant `block` flag is omitted
+from the serialized cue. Run
+`node --test scripts/tests/test-story-repairs.mjs scripts/tests/test-story-cues.mjs scripts/tests/test-story-overlap.mjs`
+from `importer/`.
+For a complete check, rebuild the reader and compare its section
+paths, row addresses, text, branches and speakers to the previous
+snapshot. A wait can shift the timing of an existing sound, so check
+the app's pinned sound corrections as well as the visual timeline.
+
+### Relaunch Anchor
+
+The Global opening for `sandbox_2` comes from
+`sandbox_perm_table.json` under `basicInfo.sandbox_2.topicStartTime`.
+The seven direct entries in `excel/story_table.json` under
+`Obt/SandboxPerm/sandbox_2/` match the existing
+[Relaunch Anchor](https://arknights.timo.beer/reclamation/relaunch-anchor)
+bookmarks. Keep the prologue, endings 1–4 and parts 1–2 at indices 0–6
+with their existing labels and external links. At English revision
+`40b8daff`, the archive puts `sandbox_2_xb2smy` first (83 words) and
+`sandbox_2_xb2amy` second (177 words). Alphabetizing these keys swaps
+the two parts. Nested guides, training and battle scripts stay separate.
+
+Check the archive order, script IDs, release, chapter and all seven
+bookmarks before importing. A changed mapping or incomplete first import
+leaves the external reader available and holds the group for review.
+A missing or reassigned published script stops the import before writing.
+Run `node --test scripts/tests/test-native-sandbox.mjs` from `importer/`.
+
+The immutable Story package at `cd758bf6` has the external slots but lacks
+the native chapter. The app can use the eight compact reader records under
+`importer/story-supplement/` while that package remains pinned. The same
+directory includes the two date tables for snapshots that lack them. Any
+newer native date table takes precedence over that copy. The English
+source at `e8da5de2` and the package's English revision `40b8daff` produce
+identical `story-reader/sandbox_2.json` records. The manifest records both
+revisions, hashes of the reader records and the original visit counts used
+to place the new chapter in 30 existing profiles.
+
+To reproduce the supplement, import the native chapter and date tables at
+`e8da5de2`, build the full app reader from the reviewed `40b8daff` import and run
+`node scripts/imports/story-supplement.mjs "$COMPILED_READER"` from
+`importer/`. Point `COMPILED_READER` at that build's `public/story-reader`
+directory. The nightly import leaves the supplement alone. It includes
+no media files, source bundles or executable assets.
 
 ### Integrated Strategies
 

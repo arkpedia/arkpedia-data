@@ -72,10 +72,21 @@ test('the IS7 opening keeps the agent in dialogue and both silent appearances on
   const text = opening.text.split('\n');
   const row = text.findIndex(line => line.endsWith('...Hm?'));
   assert.ok(row > 0);
-  assert.ok(text[row - 1].startsWith('[name="Maylander Agent"]'));
-  assert.equal(opening.frames[row - 1].m, 'avg_npc_2046_1$1.png');
+  // Older snapshots attach these cues directly to the next spoken line.
+  // The importer now retains each wait in the source text for the app's
+  // dialogue clock. Neither format inserts a new spoken line.
+  const waits = [1,1.5,1.5,2.5,2.5].map(time => '[Delay(time=' + time + ')]');
+  const timed = text[row - 1].startsWith('[Delay(');
+  const agent = row - 1 - (timed ? waits.length : 0);
+  assert.ok(text[agent].startsWith('[name="Maylander Agent"]'));
+  if (timed) assert.deepEqual(text.slice(agent + 1, row), waits);
+  assert.equal(opening.frames[agent].m, 'avg_npc_2046_1$1.png');
   assert.ok(opening.frames[row].m.startsWith('avg_npc_1663_1/'));
-  const cues = opening.cues[row];
+  const cues = text.slice(agent + 1, row + 1).flatMap((_, i) => opening.cues[agent + 1 + i] ?? []);
+  const appearances = cues.filter(cue => cue.kind === 'tableau' || cue.key === 'd_gen_soldiersrun');
+  assert.deepEqual(appearances.map(cue => [cue.kind, cue.at]), [
+    ['tableau',1], ['sound',4], ['tableau',4], ['sound',6.5],
+  ]);
   assert.deepEqual(cues.filter(cue => cue.kind === 'tableau'), [
     { kind:'tableau', at:1, duration:1.5, m:'avg_4229_aphris_1/avg_4229_aphris_1#9$1.png' },
     { kind:'tableau', at:4, duration:2.5, l:'avg_npc_1271_1$1.png', r:'avg_npc_1272_1$1.png' },
