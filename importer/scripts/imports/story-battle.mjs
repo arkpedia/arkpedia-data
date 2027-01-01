@@ -196,6 +196,8 @@ const strip = text => text.replace(/<(?:@ttu?\.(?:kw|imp)|@tu\.(?:kw|imp)|\/|\/?
 // TR-28 must not consume the following game action as visible text.
 const split = raw => raw.replace(/^\uFEFF/, '').replace(/[ \t]*\\[ \t]*\r?\n[ \t]*/g, ' ').split(/\r?\n/).map(line => line.trim());
 
+export { source as battleSource, split as battleLines };
+
 function speakers(input, scripts) {
   const avatars = JSON.parse(input.read('story/story_variables.json'));
   const names = Object.fromEntries(Object.entries(input.table('character')).map(([key, value]) => [key, value.name]));
