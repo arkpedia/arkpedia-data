@@ -13,6 +13,42 @@ const version = '40b8daff438a09f3b560b807a8b1c69f16545fda';
 const primary = 'f354962b9f7efd446988d5656224ea81d3c688a6a8d11cb2c922ecc750a5a558';
 const locales = ['jp', 'kr', 'cn', 'tw'];
 const absentTW = ['uniequip_002_aphris', 'uniequip_002_mcnist', 'uniequip_003_blaze2', 'uniequip_003_reed2'];
+const archiveRevision = '0d714c5426d7f3d947607122eab688fa72d5f4eb';
+const archiveLocale = { jp:'ja_JP', kr:'ko_KR' };
+// The same historical YoStar client as these five English sections.
+// Do not silently substitute a present-day or different-language file.
+const archiveDigests = {
+  'activities/act1sandbox/level_act1sandbox_entry': {
+    jp:'c451137b4d468df4cd190a7ad6b6b0c49db26bab10e9b3d8a0a22ed9f88f574f',
+    kr:'9341da43188797811d2973c6b21095104bb95ee1fd24ab49d94c0e061130cddb',
+  },
+  'activities/act1sandbox/level_act1sandbox_ending_1': {
+    jp:'9f0e9d24cd3a4b8b9ca737c57a3b617e8636fed974da758bf986a18a235fce39',
+    kr:'e16f2ddc4ae2ac10c3b42970482067d9146722bec2fe33fde9b6f69c5b6edccb',
+  },
+  'activities/act1sandbox/level_act1sandbox_ending_2': {
+    jp:'fc374bbc2cadb539eccd2de50423277786e229f12f59de86eedd59b8af860ef8',
+    kr:'f058f10cad1b853da54d388520293e3a737da8c08f9002280cd506b0ffe68677',
+  },
+  'activities/act1sandbox/level_act1sandbox_ending_3': {
+    jp:'dddc9ed19ce90986dba4f887416ba981b79d391ff0d911786cd333afb87e066d',
+    kr:'37cc616a1aee46038a176d959a1da85b83b11ee30121b8affafb6d0e9ee8fcaa',
+  },
+  'activities/act17d1/level_act17d1_entry': {
+    jp:'d1537ee7a00f33d615efa9798e979a41df6f630a583c01f8f04cd21eeb7a816e',
+    kr:'059b6572053d8e4a88ea1760995a068043ecf13f0c141ea397899703725a934b',
+  },
+};
+
+export function archiveFiles(root, language) {
+  if (!Object.hasOwn(archiveLocale, language)) return new Map();
+  return new Map(Object.entries(archiveDigests).map(([key, digest]) => {
+    const file = path.join(root, archiveRevision, archiveLocale[language], 'gamedata/story', key + '.txt');
+    const bytes = fs.readFileSync(file);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), digest[language], 'Invalid archive ' + key);
+    return [key, bytes.toString('utf8').replace(/^\uFEFF/, '').trim()];
+  }));
+}
 const git = (args, input) => execFileSync('git', args, {
   input, maxBuffer:64 * 1024 * 1024, env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' },
 });
@@ -171,15 +207,20 @@ function translate(section, language, tables, app) {
   return /^\[header\b/i.test(raw) ? app.parseNativeStory(raw) : plain(raw);
 }
 
-export function compileLanguage(source, language, files, app) {
+export function compileLanguage(source, language, files, app, archived) {
   const tables = context(files);
   const episodes = {};
   const issues = [];
   for (const entry of source.entries) {
-    if (entry.archiveRevision) continue;
+    if (entry.archiveRevision && (entry.archiveRevision !== archiveRevision || !archived.size)) continue;
     for (const section of entry.sections) {
       const address = entry.id + '/' + section.index;
-      const translated = translate(section, language, tables, app);
+      let translated;
+      if (entry.archiveRevision) {
+        const raw = archived.get(section.path);
+        assert.ok(raw && section.path.startsWith('activities/' + entry.id + '/'), 'No approved archive ' + address);
+        translated = app.parseNativeStory(app.prepareRegionalDoctorText(raw));
+      } else translated = translate(section, language, tables, app);
       const rows = translated.map(textFields);
       const displayed = app.displayRegionalDoctorLines(rows, language, '');
       const result = app.regionalLines(section.lines, displayed, language, section.path);
@@ -187,16 +228,17 @@ export function compileLanguage(source, language, files, app) {
         issues.push({ address, path:section.path, original:section.lines.length, local:rows.length });
         continue;
       }
-      episodes[address] = { path:section.path, ...(translated.reflowed && { reflowed:true }), rows };
+      episodes[address] = { path:section.path, archiveRevision:entry.archiveRevision,
+        ...(translated.reflowed && { reflowed:true }), rows };
     }
   }
   return { data:{ version:1, package:source.package, revision:version, english:primary, language, episodes }, issues };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [, , repository, objects, mode] = process.argv;
-  assert.ok(repository && (!mode || mode === '--check' || mode === '--report'),
-    'Expected GAME_REPOSITORY OBJECT_DIRECTORY_OR_DASH [--check|--report]');
+  const [, , repository, objects, archive, mode] = process.argv;
+  assert.ok(repository && archive && !archive.startsWith('--') && (!mode || mode === '--check' || mode === '--report'),
+    'Expected GAME_REPOSITORY OBJECT_DIRECTORY_OR_DASH ARCHIVE_ROOT [--check|--report]');
   const load = name => import(pathToFileURL(path.resolve('lib/story', name + '.ts')));
   const app = { ...await load('nativeStory'), ...await load('storyText'), ...await load('storyDoctor'), ...await load('readerLanguage') };
   const bytes = fs.readFileSync(path.join(folder, 'story-catalogue-supplement.json'));
@@ -209,13 +251,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pending = new Map();
   for (const language of locales) {
     const files = regionFiles(repository, objects, language, scripts);
-    const { data, issues } = compileLanguage(source, language, files, app);
+    const archived = archiveFiles(archive, language);
+    const { data, issues } = compileLanguage(source, language, files, app, archived);
     const body = JSON.stringify(data) + '\n';
     console.log(language, Object.keys(data.episodes).length, Buffer.byteLength(body), JSON.stringify(issues));
     if (mode === '--report') continue;
     assert.deepEqual(issues.map(row => row.path).sort(), language === 'tw' ? absentTW : []);
     assert.ok(issues.every(row => row.local === 0), 'Review regional alignment before writing ' + language);
-    assert.equal(Object.keys(data.episodes).length + issues.length, 935);
+    assert.equal(Object.keys(data.episodes).length + issues.length, 935 + archived.size);
     assert.ok(Buffer.byteLength(body) <= 5 * 1024 * 1024, 'Review regional file size');
     pending.set(path.join(destination, language + '.json'), body);
   }

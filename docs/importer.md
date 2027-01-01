@@ -309,9 +309,13 @@ complete checkout. No network or media access is needed. The compiler reads
 the 433 distinct script paths, the `text_leave` reply, the Rat King name in
 `level_act5d0_ex01_end`, and the activity, character and module tables in
 each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
+Use the same `ARCHIVE` as the English companion. Its `0d714c54…` directory
+must also contain `{ja_JP,ko_KR}/gamedata/story/activities/` with the four
+`act1sandbox` scripts and the `act17d1` opening. Each file is checked
+against its own SHA-256 before parsing.
 
 ~~~sh
-node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" --check
+node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" "$ARCHIVE" --check
 node --test "$DATA/importer/scripts/tests/test-story-catalogue-languages.mjs"
 ~~~
 
@@ -320,9 +324,12 @@ catalogue pin after review. Only complete scripts pass structural validation.
 All four languages preserve each choice and section index. Module prose may
 use different paragraph breaks. Only continuous narration can be regrouped,
 with original paragraphs kept in order and divisions at natural sentences
-or the Korean award formula. Such positions are marked approximate. The
-eleven archive-only scripts and four absent Traditional Chinese modules
-remain in English. They cannot acquire translations from a different region.
+or the Korean award formula. Such positions are marked approximate.
+Japanese and Korean each supply 940 positions including 276 archived
+lines in five complete scripts. Simplified Chinese supplies 935 positions.
+Traditional Chinese supplies 931, missing four module texts. The six
+`act13mini` positions remain English in all editions, as do the five
+YoStar scripts in the two Chinese editions.
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
