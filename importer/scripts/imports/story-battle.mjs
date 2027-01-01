@@ -287,7 +287,59 @@ export function transcript(raw, identify) {
   return rows;
 }
 
-function compile(input, stages, language) {
+// The primary tree contains the BW operation metadata but omits all of
+// its level and dialogue files. These mirrors retain the original assets.
+// Require the exact level, trigger sequence and both files for an edition.
+const bwArchive = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
+const bwChinese = 'c9e02612fd2129653135c27b6e4409440caf14cf';
+const bwFiles = {
+  en:[bwArchive, 'gamedata/en_US', 'e48fbab6a1575eebaa594f59de9dc2a459ca236b', '9aa20bcb496c540f215a225e31abada34f89060b'],
+  jp:[bwArchive, 'gamedata/ja_JP', 'a4bf24ac05e01e4c308f13f667afbb4aa6e422b3', 'fbe4ca8761d4afd57463c5379bea39765f55ebb6'],
+  kr:[bwArchive, 'gamedata/ko_KR', '9fbc5e93189fb61dcbc4f4a4843fa7adc53a5a7e', '055c672d4493ebc691d9bd9f014733597472cfb6'],
+  cn:[bwChinese, 'zh_CN/gamedata', 'a2a1c6adcd36a4bebfe9d7131c35f56f37238397', '084c2877d713aadc6984ddc28c39fccf565ba190'],
+};
+function checkedArchive(directory, file, oid) {
+  const bytes = fs.readFileSync(path.join(directory, file));
+  assert.equal(digest(bytes), oid, 'Wrong archived source ' + file);
+  return bytes.toString('utf8').replace(/^\uFEFF/, '');
+}
+
+export function archivedStage(en, directory) {
+  const { stageId, zoneId, code, name:title, levelId } = en.table('stage').stages.act13mini_s01;
+  const level = normalize(levelId);
+  assert.deepEqual([stageId, zoneId, code, title, level], ['act13mini_s01', 'act13mini_zone1',
+    'BW-S-1', 'Protect Ah Gen', 'activities/act13mini/level_act13mini_sub-1-1']);
+  assert.ok(!en.index.has('levels/' + level + '.json'));
+  const file = bwChinese + '/zh_CN/gamedata/levels/' + level + '.json';
+  const raw = checkedArchive(directory, file, 'd4d79b706ab3c54c43b1ef35d40e910379bcf6c4');
+  // The archived Kengxxiao level uses numeric action kinds. This exact
+  // file has two type-2 actions in wave 0, fragments 2 and 5.
+  const paths = JSON.parse(raw).waves.flatMap(wave => wave.fragments.flatMap(fragment =>
+    fragment.actions.filter(action => action.actionType === 2).map(action => action.key)));
+  assert.deepEqual(paths, ['activities/act13mini/level/act13mini_sub1-1_a', 'activities/act13mini/level/act13mini_sub1-1_b']);
+  const book = en.table('story_review').act13mini.infoUnlockDatas;
+  assert.deepEqual(book.map(item => item.storyTxt), [1,2,3,4,5,6].map(i => 'activities/act13mini/level_act13mini_st0' + i));
+  // Timo ends this vignette with Chill Out, eight battle-only entries
+  // and the BW-S-1 dialogue. The last numbered story remains position 5.
+  assert.equal(book[5].storyName, 'Chill Out');
+  return { stageId, code, title, anchor:5, source:'BW-S-1', level, paths };
+}
+
+function archiveTranscript(stage, directory, language, identify, input) {
+  const [archiveRevision, locale, ...hashes] = bwFiles[language];
+  const { paths, ...header } = stage;
+  const parts = paths.map((key, i) => {
+    assert.ok(!input.index.has('story/' + key + '.txt'));
+    const raw = checkedArchive(directory, archiveRevision + '/' + locale + '/story/' + key + '.txt', hashes[i]);
+    const rows = transcript(raw, identify);
+    assert.equal(rows.length, i === 0 ? 3 : 2);
+    assert.ok(rows.every(row => row.speaker && row.text));
+    return { path:key, archiveRevision, oid:hashes[i], rows };
+  });
+  return { ...header, parts };
+}
+
+function compile(input, stages, language, archive, bw) {
   const requested = stages.flatMap(stage => stage.paths);
   assert.equal(new Set(requested).size, requested.length, 'Duplicate stage binding');
   const scripts = input.scripts(requested);
@@ -303,6 +355,16 @@ function compile(input, stages, language) {
     if (stage.source === 'TA-11') assert.deepEqual(parts.map(part => part.rows.length), [25]);
     if (parts.length) (chapters[id] ??= []).push({ ...stage, parts });
   }
+  if (Object.hasOwn(bwFiles, language)) {
+    assert.ok(!chapters.act13mini);
+    // The NPC portrait is followed by an explicitly named Ink Spirit
+    // line in each matching region's Invitation to Wine 04 before-story.
+    const reference = input.read('story/activities/act15side/level_act15side_04_beg.txt');
+    const spirit = /\[Character\(name="avg_npc_143#1",[^\]]+\]\s*\[delay\([^\]]+\]\s*\[name="([^"]+)"\]/i.exec(reference);
+    assert.ok(spirit && JSON.parse(input.read('story/story_variables.json')).avatar_spsbr === 'npc_143');
+    const name = head => head === '$avatar_spsbr' ? spirit[1] : identify(head);
+    chapters.act13mini = [archiveTranscript(bw, archive, language, name, input)];
+  }
   return { version:1, revision, language, chapters };
 }
 
@@ -312,18 +374,24 @@ export function structure(data) {
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  const [repo, levels, pack, option] = process.argv.slice(2);
-  assert.ok(repo && levels && pack, 'Pass the local source checkout, level checkout or -, and object pack or -');
+  const [repo, levels, pack, archive, option] = process.argv.slice(2);
+  assert.ok(repo && levels && pack && archive && !archive.startsWith('--') && (!option || option === '--check'),
+    'Pass the source checkout, level checkout or -, object pack or -, and archived game text folder');
   const en = source(repo, levels, pack, 'en');
+  const bw = archivedStage(en, archive);
   const stages = stageList(en);
   const directory = path.join(root, 'story-battle');
   if (option !== '--check') fs.mkdirSync(directory, { recursive:true });
   let primary;
   for (const language of languages) {
-    const data = compile(language === 'en' ? en : source(repo, levels, pack, language), stages, language);
+    const data = compile(language === 'en' ? en : source(repo, levels, pack, language), stages, language, archive, bw);
     const shape = structure(data);
     if (!primary) primary = shape;
-    else assert.deepEqual(shape, primary, 'Battle scripts must retain the English stage and choice addresses');
+    else {
+      const expected = { ...primary };
+      if (!Object.hasOwn(bwFiles, language)) delete expected.act13mini;
+      assert.deepEqual(shape, expected, 'Battle scripts must retain the English stage and choice addresses');
+    }
     const bytes = JSON.stringify(data) + '\n';
     const file = path.join(directory, language + '.json');
     if (option === '--check') assert.equal(fs.readFileSync(file, 'utf8'), bytes);
