@@ -31,7 +31,7 @@ test('a pinned companion contains readable, silent sections without modifying Pe
       }
     }
   }
-  assert.deepEqual(counts, { module:490, rogue:224, sandbox:9, main:36, side:149, extra:31, mini:6 });
+  assert.deepEqual(counts, { module:490, rogue:224, sandbox:9, main:36, side:149, extra:32, mini:6 });
 });
 
 test('the archived sources supply only the three absent event groups and keep their sparse bookmarks', () => {
@@ -53,8 +53,11 @@ test('catalogue labels and holes retain their original indices', () => {
   assert.equal(section('act29side', 24).path, 'activities/act29side/chat_1');
   assert.equal(section('act29side', 52).path, 'activities/act29side/mark/mark1');
   assert.equal(section('act42side', 29).path, 'activities/act42side/mark/mark5');
-  assert.equal(section('act5d1', 0), undefined);
+  assert.equal(section('act5d1', 0).path, 'obt/rune/ui_rune_overall_cc');
+  assert.equal(section('act5d1', 0).lines.length, 20);
+  assert.equal(section('act5d1', 0).lines.at(-1).text, "——'Contingency Contract'");
   assert.equal(section('act5d1', 1).path, 'activities/act5d1/ui_act5d1_cc');
+  assert.equal(section('act5d1', 1).lines.length, 93);
   assert.equal(section('act17d7', 2).lines.length + section('act17d7', 3).lines.length, 14);
   assert.equal(section('rogue_1', 0).path, section('rogue_1', 5).path);
   assert.ok(section('uniequip_003_agoat2', 0).lines.some(row => row.text.startsWith('[Name]')));

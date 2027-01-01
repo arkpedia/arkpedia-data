@@ -175,11 +175,11 @@ snapshot. Video-only rows have no transcript. When existing chapters gain
 sections, script paths preserve the old indices, including gaps and repeated
 titles. New sections get unused numbers.
 
-The optional `importer/story-catalogue-supplement.json` adds 945 English
-parts for Story package `cd758bf6`. The first 934 use the unmodified [English
+The optional `importer/story-catalogue-supplement.json` adds 946 English
+parts for Story package `cd758bf6`. The first 935 use the unmodified [English
 archive at 40b8daff](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda/en/gamedata).
 It includes 490 module descriptions, 224 earlier Integrated Strategies
-bookmarks and 220 other parts. Five more scripts come from the [archived
+bookmarks and 221 other parts. Five more scripts come from the [archived
 English client at 0d714c54](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/tree/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/story/activities).
 The importer checks the exact Git blob for each of the four `act1sandbox`
 scripts and the `act17d1` opening. Another six `act13mini` stories use the
@@ -207,6 +207,9 @@ from the English files. The old catalogue omitted their paths. Confirm the
 assignment against a newer public index before updating the pin. Keep both
 bookmarks where a legacy entry repeats, including IS2's named endings.
 Leave film-only rows and missing scripts external.
+Contingency Contract uses the short `crisis_sys` title sequence for Intro
+and the distinct event-loaded training script for System. The mapping is
+inferred from game triggers and titles. No current Timo CC page was available.
 
 ### Optional regional companion text
 
@@ -215,7 +218,7 @@ and reply structure for the immutable English companion. Run from the same
 app root with the pinned `40b8daff` game tree in `EN`. Provide a local Git
 object directory holding the regional blobs as `OBJECTS`, or `-` for a
 complete checkout. No network or media access is needed. The compiler reads
-the 432 distinct script paths, the `text_leave` reply, the Rat King name in
+the 433 distinct script paths, the `text_leave` reply, the Rat King name in
 `level_act5d0_ex01_end`, and the activity, character and module tables in
 each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
 

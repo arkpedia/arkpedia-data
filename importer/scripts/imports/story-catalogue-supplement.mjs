@@ -289,7 +289,13 @@ export function buildSupplement(root, app, archive) {
       } else throw Error('Unexpected extra ' + id + '/' + index);
     }
   }
-  for (const [id, index, key] of [['act5d1', 1, 'activities/act5d1/ui_act5d1_cc'], ['legion', 0, 'obt/legion/system_legion_01']]) {
+  // Source-inferred CC matching. The short crisis_sys intro closes on
+  // the CC title card. The separate event script includes system training.
+  for (const [id, index, key] of [
+    ['act5d1', 0, 'obt/rune/ui_rune_overall_cc'],
+    ['act5d1', 1, 'activities/act5d1/ui_act5d1_cc'],
+    ['legion', 0, 'obt/legion/system_legion_01'],
+  ]) {
     put(id, chapters[id][index], key, episode(key));
   }
   const mini = table('story_review').act13mini.infoUnlockDatas;

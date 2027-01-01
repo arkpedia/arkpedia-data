@@ -10,7 +10,7 @@ import { chatLines } from './story-catalogue-supplement.mjs';
 
 const folder = fileURLToPath(new URL('../../', import.meta.url));
 const version = '40b8daff438a09f3b560b807a8b1c69f16545fda';
-const primary = 'b117389625cfd806fe29604b5a8765260e7d0b424d22dd0fbd94d22f97dc4984';
+const primary = '70ea2f49ddc127b5018b486e6b0697ed9541152ac74c964953c8aae807178d2c';
 const locales = ['jp', 'kr', 'cn', 'tw'];
 const absentTW = ['uniequip_002_aphris', 'uniequip_002_mcnist', 'uniequip_003_blaze2', 'uniequip_003_reed2'];
 const git = (args, input) => execFileSync('git', args, {
@@ -217,7 +217,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (mode === '--report') continue;
     assert.deepEqual(issues.map(row => row.path).sort(), language === 'tw' ? absentTW : []);
     assert.ok(issues.every(row => row.local === 0), 'Review regional alignment before writing ' + language);
-    assert.equal(Object.keys(data.episodes).length + issues.length, 934);
+    assert.equal(Object.keys(data.episodes).length + issues.length, 935);
     assert.ok(Buffer.byteLength(body) <= 5 * 1024 * 1024, 'Review regional file size');
     pending.set(path.join(destination, language + '.json'), body);
   }

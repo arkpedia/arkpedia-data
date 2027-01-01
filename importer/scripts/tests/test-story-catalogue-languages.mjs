@@ -49,7 +49,7 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
       }
     }
     assert.deepEqual([seen.size, Object.keys(data.episodes).length, reflow, decisions],
-      [language === 'tw' ? 930 : 934, seen.size, reflowCount, 226]);
+      [language === 'tw' ? 931 : 935, seen.size, reflowCount, 226]);
   });
 }
 
