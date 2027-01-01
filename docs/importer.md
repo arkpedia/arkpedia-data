@@ -175,6 +175,31 @@ snapshot. Video-only rows have no transcript. When existing chapters gain
 sections, script paths preserve the old indices, including gaps and repeated
 titles. New sections get unused numbers.
 
+The optional `importer/story-catalogue-supplement.json` adds 934 English
+parts for Story package `cd758bf6`. Its source is the unmodified [English
+archive at 40b8daff](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda/en/gamedata).
+It includes 490 module descriptions, 224 earlier Integrated Strategies
+bookmarks and 220 other parts. The nightly job leaves this file alone. It
+has no audio and adds no profiles to People. The app verifies a pinned
+revision and digest before splitting the file into individual episodes.
+
+To reproduce this snapshot, use a matching app checkout with dependencies
+installed and the Story parser from `7a4c9dc0`. Run from the app root with
+`DATA` and `EN` set to the absolute paths of the two source checkouts.
+
+~~~sh
+node --import tsx "$DATA/importer/scripts/imports/story-catalogue-supplement.mjs" "$EN"
+node --test "$DATA/importer/scripts/tests/test-story-catalogue-supplement.mjs"
+~~~
+
+The archived catalogue preserves labels and sparse positions. Chapter notes
+and interviews follow numeric file order. Il Siracusano uses the ten named
+task sequences and the destination in each option record. These are mappings
+from the English files. The old catalogue omitted their paths. Confirm the
+assignment against a newer public index before updating the pin. Keep both
+bookmarks where a legacy entry repeats, including IS2's named endings.
+Leave film-only rows and missing scripts external.
+
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
 that catalogue and restores its own published section numbers for each ID in

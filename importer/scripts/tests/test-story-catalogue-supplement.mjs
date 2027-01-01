@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { chatLines, legacyRogue } from '../imports/story-catalogue-supplement.mjs';
+
+const data = JSON.parse(fs.readFileSync(new URL('../../story-catalogue-supplement.json', import.meta.url)));
+const groups = new Map(data.entries.map(row => [row.id, row]));
+const section = (id, i) => groups.get(id).sections.find(s => s.index === i);
+
+test('a pinned companion contains readable, silent sections without modifying People', () => {
+  assert.equal(data.package, 'cd758bf6e2f24b61805c019f63c70f64c2940dc2');
+  assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
+  assert.equal(data.artRevision, 'c3e445e67f358120b445f98e9f59cc3ca65d0a5d');
+  assert.equal(groups.size, 555);
+  assert.equal(data.entries.length, groups.size);
+  const counts = {};
+  for (const { id, category, sections } of data.entries) {
+    assert.match(id, /^[a-z0-9_]+$/);
+    counts[category] = (counts[category] || 0) + sections.length;
+    let previous = -1;
+    for (const { index, title, path, lines } of sections) {
+      assert.ok(Number.isSafeInteger(index) && index > previous);
+      previous = index;
+      assert.ok(title?.trim() && lines.length);
+      if (category === 'module') assert.equal(path, id);
+      else assert.match(path, /^(?:obt|activities)\/[a-z0-9_/-]+$/);
+      for (const row of lines) {
+        assert.ok(row.text?.trim());
+        assert.equal(row.person, undefined);
+        for (const cue of [...row.cues ?? [], ...row.endCues ?? []]) assert.doesNotMatch(cue.kind, /music|sound/i);
+      }
+    }
+  }
+  assert.deepEqual(counts, { module:490, rogue:224, sandbox:5, main:36, side:149, extra:30 });
+});
+
+test('catalogue labels and holes retain their original indices', () => {
+  assert.deepEqual(groups.get('sandbox_1').sections.map(s => s.index), [0,1,3,5,7]);
+  assert.ok(!groups.has('sandbox_2') && !groups.has('rogue_6') && !groups.has('main_14'));
+  assert.equal(section('main_9', 0).path, 'obt/main/level_main_9_chapter_recap');
+  assert.equal(section('main_10', 29).path, 'obt/record/main_10/text_main_10_note_1');
+  assert.equal(section('act29side', 24).path, 'activities/act29side/chat_1');
+  assert.equal(section('act29side', 52).path, 'activities/act29side/mark/mark1');
+  assert.equal(section('act42side', 29).path, 'activities/act42side/mark/mark5');
+  assert.equal(section('act5d1', 0), undefined);
+  assert.equal(section('act5d1', 1).path, 'activities/act5d1/ui_act5d1_cc');
+  assert.equal(section('act17d7', 2).lines.length + section('act17d7', 3).lines.length, 14);
+  assert.equal(section('rogue_1', 0).path, section('rogue_1', 5).path);
+  assert.ok(section('uniequip_003_agoat2', 0).lines.some(row => row.text.startsWith('[Name]')));
+  assert.ok(section('uniequip_002_mcnist', 0).lines.every(row => row.kind === 'narration'));
+});
+
+test('IS opens only with a real prologue, preserving monthly floor and script identity', () => {
+  const detail = { archiveComp: { chat: { chat: { a: { clientChatItemData: [
+    { chatStoryId:'Obt/Rogue/Month', chatFloor:3 },
+  ] } } } }, endings: { ending_1: { name:'Return' } }, monthSquad: { month_team_1: { chatId:'a', teamName:'Week' } } };
+  const [theme, monthly] = legacyRogue('rogue_2', { name:'Depths' }, detail, {}, () => false);
+  assert.deepEqual(theme.rows.map(row => row.storyTxt), ['obt/roguelike/ro2/level_rogue2_ending_1']);
+  assert.deepEqual(monthly.rows, [{ storyName:'Floor 3', storyTxt:'Obt/Rogue/Month' }]);
+  const rows = section('rogue_1_month_team_1', 0).lines;
+  assert.ok(!rows.some(row => row.text.includes('MAIN_LOG_')));
+  assert.ok(rows.some(row => row.speaker));
+});
+
+test('companion options follow exact table targets and reject foreign scripts and unrecognized commands', () => {
+  const key = 'activities/act21side/task/text_a';
+  const options = { answer: { optionScript:key, optionDesc:'Reply', optionGoToScript:key + '_b' } };
+  const line = (text, speaker) => ({ text, speaker });
+  const script = path => { assert.equal(path, key + '_b'); return '[Dialog(head="known")]Response'; };
+  const raw = '[Narration]Start\n[OptionBranch(option0="answer")]';
+  const rows = chatLines(raw, { known:'Name' }, line, { key, options, script });
+  assert.deepEqual(rows[1].decision, [{ label:'Reply', value:'1' }]);
+  assert.deepEqual(rows[2].branch, { decision:1, values:['1'] });
+  assert.deepEqual(rows[3], { speaker:'Name', text:'Response' });
+  options.answer.optionGoToScript = 'activities/other/text_b';
+  assert.throws(() => chatLines(raw, {}, line, { key, options, script }));
+  assert.throws(() => chatLines('[Unknown]no', {}, line), /Unknown archive directive/);
+  const choices = groups.get('act21side').sections.flatMap(s => s.lines).filter(l => l.decision);
+  assert.equal(choices.length, 17);
+  assert.equal(choices.flatMap(row => row.decision).length, 38);
+});
