@@ -215,7 +215,8 @@ inferred from game triggers and titles. No current Timo CC page was available.
 
 The five `importer/story-battle/*.json` files contain text and response
 options for 180 distinct stages in 71 existing chapters in each language.
-Each stage keeps
+All five editions have 506 parts and 1,898 rows each, including 1,673
+named turns and 13 decisions offering 18 responses. Each stage keeps
 its own stage ID, game level, source paths and exact regional blob IDs.
 Its anchor is a placement hint in the archived catalogue. Never treat it
 as a numbered episode, marked part or progress address.
@@ -273,6 +274,11 @@ from the pinned regional game files.
 `importer/story-lore/*.json` contains text and table relationships, independent
 of numbered episodes. Each language is a separate artifact. Read only the
 selected theme in the browser. The ten English themes contain 11,235 entries.
+Japanese has 11,233, Korean 11,234, Simplified Chinese 11,301 and Traditional
+Chinese 10,209 in nine themes. Count identical scripts with aliases once.
+Differences reflect both repeated scripts and the regional IS7 releases.
+Each edition has the 422 Fungimist records and 418 Fire Within the Sand
+table records plus the latter's 89 scripts after the generic NPC exclusion.
 
 Use the same `40b8daff` checkout, level checkout and local object directory as
 the battle importer. Put the twelve historical and regional JSONs under
@@ -369,9 +375,24 @@ with original paragraphs kept in order and divisions at natural sentences
 or the Korean award formula. Such positions are marked approximate.
 Japanese, Korean and Simplified Chinese each supply 946 positions
 including 2,180 lines in eleven archived scripts. Traditional Chinese
-supplies 942, missing only four modules. The eleven archived Traditional
-Chinese texts differ from their Simplified Chinese
+supplies 942, missing only `uniequip_002_aphris`, `uniequip_002_mcnist`,
+`uniequip_003_blaze2` and `uniequip_003_reed2`. The eleven archived
+Traditional Chinese texts differ from their Simplified Chinese
 counterparts and match the full English row structure independently.
+
+For a local, unpublished review, commit verified data in its own worktree
+before setting `revision` in the corresponding app pins under `config/`
+(`story-catalogue-supplement.json`, `story-battle.json` and `story-lore.json`).
+Keep `package` and `source` tied to the existing reader and game archives.
+Update the per-language digests, including the emitted text shard hashes.
+For historical lore, set `archived[theme][language]` to the actual table
+source. In the app worktree, run the following with the local data checkout.
+It reads only pinned Git objects. A missing object should fail the check.
+
+~~~sh
+node scripts/content/seed-story-offline.mjs "$DATA"
+STORY_LOCAL_DATA_ROOT="$DATA" node --test scripts/content/seed-story-offline.test.mjs
+~~~
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
