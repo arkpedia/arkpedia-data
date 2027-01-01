@@ -1,0 +1,196 @@
+/** Offline projection of authored IS and RA archive text. Never guess an
+ * event graph by splitting a filename or similarly numbered choice IDs. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
+const languages = ['en','jp','kr','cn','tw'];
+const archived = {
+  // Kengxxiao/ArknightsGameData. The English checksum is shared with the
+  // existing Fungimist planner's build-is1-archive.mjs.
+  roguelike: {
+    revision:'1be695b5f0b768dc2db6702fa6d0c9d8438ed601',
+    en_US:'d8fe7ba54565f52f5cb8ce96997f2aa3ae59688f1df3505fd03a38dbacffe11d',
+    ja_JP:'f5df7fce3d66815a41d16d69352807bb56e18394026c28ce448c772009b6b19b',
+    ko_KR:'203bbedc8bd51cb89956e3d701b9c5572a6167bcaeb184da2919f6ef811b6339',
+  },
+  // PuppiizSunniiz/ArknightsGameData_YoStar, the same client revision
+  // as the Fire Within the Sand opening and ending scripts.
+  sandbox: {
+    revision:'0d714c5426d7f3d947607122eab688fa72d5f4eb',
+    en_US:'b5d208df03bea5a9169407e690646e332ed78ab9ef66adf22f8e2db58a045159',
+    ja_JP:'f12f3c0076993e787cd4032f31ccb58fb5d814850db6b43f28e700aeccaaed43',
+    ko_KR:'6ed457d4ef8498a05abe17203abab96e043c1a90d89f72d2e0492f526fb4996d',
+  },
+};
+const locale = { en:'en_US', jp:'ja_JP', kr:'ko_KR' };
+const git = args => execFileSync('git', args, {
+  env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' }, maxBuffer:64 * 1024 * 1024,
+});
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+function table(repo, pack, history, language, name) {
+  const historical = archived[name];
+  const file = 'gamedata/excel/' + name + '_table.json';
+  if (historical && locale[language]) {
+    const bytes = fs.readFileSync(path.join(history, historical.revision, locale[language], file));
+    assert.equal(sha256(bytes), historical[locale[language]], 'Wrong archive for ' + language + '/' + name);
+    return { source:historical.revision, table:JSON.parse(bytes) };
+  }
+  // In the current archive every legacy IS1/RA1 blob is the same Simplified
+  // Chinese file. It must not appear under the other language labels.
+  if (historical) assert.equal(language, 'cn');
+  const filename = language + '/' + file;
+  const hash = git(['-C', repo, 'rev-parse', '--verify', revision + ':' + filename]).toString().trim();
+  assert.match(hash, /^[a-f0-9]{40}$/);
+  const input = language === 'en' || historical || pack === '-' ? ['-C', repo] : ['--git-dir=' + pack];
+  const bytes = git([...input, 'cat-file', 'blob', hash]);
+  const digest = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+  assert.equal(digest, hash);
+  return { source:revision, table:JSON.parse(bytes) };
+}
+
+const values = rows => Object.values(rows ?? {});
+// Retain actual terms in angle brackets. They are not HTML.
+export function cleanLore(value) {
+  if (typeof value !== 'string') return;
+  const text = value.replace(/<(?:@[\w.]+|\/|color=#[\da-f]+|\/color|\/?i|\/?b)>/gi, '')
+    .replace(/\\n|\r\n?/g, '\n').trim();
+  return text || undefined;
+}
+
+function records() {
+  const groups = {};
+  const keys = new Set();
+  function add(kind, id, title, text, detail, extra) {
+    title = cleanLore(title);
+    text = cleanLore(text);
+    detail = cleanLore(detail);
+    if (!title && !text && !detail) return;
+    assert.ok(title && typeof id === 'string' && /^[\w-]+$/.test(id), 'Missing title or ID in ' + kind + '/' + id);
+    const key = kind + '/' + id;
+    assert.ok(!keys.has(key), 'Duplicate record ' + key);
+    keys.add(key);
+    const row = { id, title, text, detail:detail === text ? undefined : detail, ...extra };
+    (groups[kind] ??= []).push(row);
+  }
+  function finish() {
+    for (const scene of groups.scene ?? []) for (const key of scene.choices ?? []) {
+      assert.ok(keys.has('choice/' + key), 'Missing choice ' + key);
+    }
+    for (const choice of groups.choice ?? []) if (choice.next) {
+      assert.ok(keys.has('scene/' + choice.next), 'Missing outcome ' + choice.next);
+    }
+    return groups;
+  }
+  return { add, finish };
+}
+
+export function strategies(topic) {
+  const { add, finish } = records();
+  // Other choices have no explicit originating scene in these tables.
+  // The ending report links a subset. It does not define every possible
+  // option in the game or the conditions for selecting one.
+  const related = new Map();
+  for (const event of values(topic.endingDetailList)) {
+    const scene = event.choiceSceneId;
+    if (!Object.hasOwn(topic.choiceScenes, scene)) continue;
+    for (const id of values(event.paramList)) {
+      if (!Object.hasOwn(topic.choices, id)) continue;
+      if (!related.has(scene)) related.set(scene, new Set());
+      related.get(scene).add(id);
+    }
+  }
+  for (const v of values(topic.choiceScenes)) {
+    const ids = related.get(v.id);
+    add('scene', v.id, v.title, v.description, null, ids ? { choices:[...ids] } : {});
+  }
+  for (const v of values(topic.choices)) {
+    add('choice', v.id, v.title, v.description, null, v.nextSceneId ? { next:v.nextSceneId } : {});
+  }
+  const floors = new Set();
+  for (const v of values(topic.zones)) {
+    const copy = JSON.stringify([v.name, v.description, v.endingDescription]);
+    if (floors.has(copy)) continue;
+    floors.add(copy);
+    add('floor', v.id, v.name, v.description, v.endingDescription);
+  }
+  for (const v of values(topic.stages)) if (v.isBoss) add('boss', v.id, v.name, v.description, v.eliteDesc);
+  for (const v of values(topic.items ?? topic.itemTable?.items)) if (v.type === 'RELIC') {
+    add('collectible', v.id, v.name, v.description, v.usage);
+  }
+  for (const v of values(topic.endings)) add('ending', v.id, v.name, v.description ?? v.desc);
+  return finish();
+}
+
+export function reclamation(theme, items, prefix) {
+  const { add, finish } = records();
+  const entrances = new Set(values(theme?.eventData ?? theme?.eventDatas).map(event => event.enterSceneId ?? event.eventSceneId));
+  for (const v of values(theme?.eventSceneData ?? theme?.eventSceneDatas)) {
+    const id = v.eventSceneId ?? v.choiceSceneId;
+    const choices = v.choiceIds ?? v.choices;
+    add('scene', id, v.title, v.desc ?? v.description, null, {
+      choices:choices?.length ? choices : undefined, entrance:entrances.has(id) || undefined,
+    });
+  }
+  // A type such as NEXT or TRADE does not identify a target. Even where
+  // a suffix appears to match, show only the supplied text of that choice.
+  for (const v of values(theme?.eventChoiceData ?? theme?.eventChoiceDatas)) {
+    add('choice', v.choiceId, v.title, v.desc ?? v.description);
+  }
+  for (const v of values(theme?.questLineData)) add('route', v.questLineId, v.questLineTitle, v.questLineDesc);
+  for (const v of values(theme?.questData)) if (v.isDisplay) {
+    add('quest', v.questId, v.questTitle, v.questDesc, v.questTargetDesc);
+  }
+  for (const v of values(theme?.stageData ?? theme?.stageDatas)) add('stage', v.stageId, v.name, v.description);
+  for (const v of values(items)) if (v.itemId.startsWith(prefix + '_') && v.itemType !== 'PLACEHOLDER') {
+    add('item', v.itemId, v.itemName, v.itemDesc, v.itemUsage);
+  }
+  return finish();
+}
+
+function compile(repo, pack, history, language) {
+  const read = name => table(repo, pack, history, language, name);
+  const themes = {};
+  if (language !== 'tw') {
+    const first = read('roguelike');
+    themes.rogue_0 = { source:first.source, groups:strategies(first.table) };
+    const desert = read('sandbox');
+    themes.act1sandbox = { source:desert.source, groups:reclamation(desert.table.sandboxActTables.act1sandbox,
+      desert.table.itemDatas, 'sandbox_0') };
+  }
+  const topics = read('roguelike_topic').table.details;
+  for (let number = 1; number <= 6; number++) {
+    const id = 'rogue_' + number;
+    if (language === 'tw' && number === 6) { assert.equal(topics[id], undefined); continue; }
+    themes[id] = { source:revision, groups:strategies(topics[id]) };
+  }
+  const ra = read('sandbox_perm').table;
+  for (const id of ['sandbox_1', 'sandbox_2']) {
+    const detail = ra.detail.SANDBOX_V2?.[id];
+    const groups = reclamation(detail, ra.itemData, id);
+    if (!Object.keys(groups).length) continue;
+    assert.equal(ra.basicInfo[id].topicId, id);
+    themes[id] = { source:revision, groups };
+  }
+  return { version:1, revision, language, themes };
+}
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  const [repo, pack, history, option] = process.argv.slice(2);
+  assert.ok(repo && pack && history, 'Pass source checkout, regional object directory or -, and historical table folder');
+  const folder = path.join(root, 'story-lore');
+  if (option !== '--check') fs.mkdirSync(folder, { recursive:true });
+  for (const language of languages) {
+    const data = compile(repo, pack, history, language);
+    const bytes = JSON.stringify(data) + '\n';
+    const file = path.join(folder, language + '.json');
+    if (option === '--check') assert.ok(fs.readFileSync(file, 'utf8') === bytes, 'Stale lore projection ' + language);
+    else fs.writeFileSync(file, bytes);
+    console.log(language, Object.keys(data.themes).length, Buffer.byteLength(bytes), sha256(bytes));
+  }
+}

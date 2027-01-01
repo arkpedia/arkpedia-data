@@ -240,6 +240,37 @@ level. Two similarly named Logos files lack a verified trigger. Only
 choices followed by a common predicate are accepted. None of the stage
 data changes the live library, game actions, People or media.
 
+### Optional Integrated Strategies and Reclamation Algorithm reading
+
+`importer/story-lore/*.json` contains text and table relationships, independent
+of numbered episodes. Each language is a separate artifact. Read only the
+selected theme in the browser. The ten English themes contain 10,690 entries.
+
+Use the same `40b8daff` checkout and local object directory as the battle
+importer. For historical tables, put the six original JSONs under
+`$HISTORY/<revision>/{en_US,ja_JP,ko_KR}/gamedata/excel/`. The importer
+checks all six SHA-256 values before projecting each table.
+
+- `roguelike_table.json` uses [Fungimist's 2021 client](https://github.com/Kengxxiao/ArknightsGameData/blob/1be695b5f0b768dc2db6702fa6d0c9d8438ed601/en_US/gamedata/excel/roguelike_table.json),
+  also used by `scripts/build-is1-archive.mjs`.
+- `sandbox_table.json` uses [the Fire Within the Sand client](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/blob/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/excel/sandbox_table.json).
+- The present game archive repeats its Simplified Chinese IS1 and RA1
+  tables for every language. Use these files only for Chinese. Traditional
+  Chinese also lacks IS7 at the current pin. Missing themes use English
+  with an explicit fallback in the reader.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-lore.mjs" "$EN" "$OBJECTS" "$HISTORY" --check
+node --test "$DATA/importer/scripts/tests/test-story-lore.mjs"
+~~~
+
+IS results come only from `nextSceneId`. When an ending report names an
+event and choice IDs, show those as related choices. Do not reconstruct
+possible outcomes from neighboring names or numbers. RA events list their
+own choice IDs and lack explicit next scenes. Item IDs beginning with
+`sandbox_2_` belong to Relaunch Anchor even though this snapshot has no
+corresponding event graph. Keep them separate from Tales Within the Sand.
+
 ### Optional regional companion text
 
 The four `importer/story-catalogue-languages/*.json` files contain only text
