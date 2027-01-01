@@ -440,6 +440,28 @@ plus one newline as the four output digests. Run the offline seed and cold
 and warm test above. A title alone gives no assurance of a playable script.
 English navigation labels with no verified name remain in English.
 
+**Chapter synopses.** `importer/story-language-synopses.json` is a
+separate, optional projection of the same five game editions at
+`40b8daff`. It verifies 1,962 existing English summaries against the
+original reader, review table, script path and exact `[uc]info` text.
+It adds 14 distinct English summaries for hidden episodes and endings.
+Those follow `story_review_meta` or `roguelike_topic` archive IDs and
+matching script paths. IS2 alternate addresses use their existing
+canonical episode. The separate archive `rawBrief` is never substituted.
+JP, KR and CN each have 1,976 matches. TW has 1,962. These counts exclude
+the four IS2 alternate addresses.
+
+Use the unmodified English reader directory for package `cd758bf6`.
+The optional `$STORY_SYNOPSIS_OBJECTS` Git store contains the regional
+`[uc]info` blobs. The final argument supplies the regional archive tables.
+With a complete local game checkout, omit all three optional arguments.
+The importer verifies every blob against the pinned tree without fetching.
+
+~~~sh
+node importer/scripts/imports/story-language-synopses.mjs "$EN" "$STORY_READER_FIXTURE_DIR" "$STORY_SYNOPSIS_OBJECTS" "$TABLES" "$OBJECTS" --check
+ARKPEDIA_EN="$EN" STORY_READER_FIXTURE_DIR="$STORY_READER_FIXTURE_DIR" STORY_SYNOPSIS_OBJECTS="$STORY_SYNOPSIS_OBJECTS" STORY_REVIEW_TABLES="$TABLES" STORY_TEXT_OBJECTS="$OBJECTS" node --test importer/scripts/tests/test-story-language-synopses.mjs
+~~~
+
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
 that catalogue and restores its own published section numbers for each ID in
