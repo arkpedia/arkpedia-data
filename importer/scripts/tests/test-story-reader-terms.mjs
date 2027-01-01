@@ -8,10 +8,10 @@ const bytes = readFileSync(new URL('../../story-reader-terms.json', import.meta.
 const { version, revision, terms, tables } = JSON.parse(bytes);
 
 test('curated definitions have a stable source, unambiguous aliases and no character entries', () => {
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), '65b5709ec93f630a4699662941063560280b5771192d8f234254677b8d3691c0');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), '02d9323858fe6a028865b3c68b189e1156977d3fc3bb2bb47f1b47e51db6bba2');
   assert.equal(version, 1);
   assert.equal(revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
-  assert.equal(terms.length, 39);
+  assert.equal(terms.length, 59);
   assert.equal(new Set(terms.map(row => row.id)).size, terms.length);
   assert.equal(new Set(terms.map(row => row.source).filter(key => key.startsWith('en/tip_table/'))).size, 8);
   for (const { id, description, source } of terms) {
