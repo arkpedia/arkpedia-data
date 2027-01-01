@@ -208,6 +208,31 @@ assignment against a newer public index before updating the pin. Keep both
 bookmarks where a legacy entry repeats, including IS2's named endings.
 Leave film-only rows and missing scripts external.
 
+### Optional regional companion text
+
+The four `importer/story-catalogue-languages/*.json` files contain only text
+and reply structure for the immutable English companion. Run from the same
+app root with the pinned `40b8daff` game tree in `EN`. Provide a local Git
+object directory holding the regional blobs as `OBJECTS`, or `-` for a
+complete checkout. No network or media access is needed. The compiler reads
+the 432 distinct script paths, the `text_leave` reply, the Rat King name in
+`level_act5d0_ex01_end`, and the activity, character and module tables in
+each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
+
+~~~sh
+node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" --check
+node --test "$DATA/importer/scripts/tests/test-story-catalogue-languages.mjs"
+~~~
+
+Omit `--check` to regenerate. Recalculate each file digest in the app's
+catalogue pin after review. Only complete scripts pass structural validation.
+All four languages preserve each choice and section index. Module prose may
+use different paragraph breaks. Only continuous narration can be regrouped,
+with original paragraphs kept in order and divisions at natural sentences
+or the Korean award formula. Such positions are marked approximate. The
+eleven archive-only scripts and four absent Traditional Chinese modules
+remain in English. They cannot acquire translations from a different region.
+
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
 that catalogue and restores its own published section numbers for each ID in

@@ -1,0 +1,230 @@
+/** Compile opt-in text for the English catalogue supplement only.
+ * All source lookups are offline at a fixed Git tree, with lazy fetch disabled. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chatLines } from './story-catalogue-supplement.mjs';
+
+const folder = fileURLToPath(new URL('../../', import.meta.url));
+const version = '40b8daff438a09f3b560b807a8b1c69f16545fda';
+const primary = 'b117389625cfd806fe29604b5a8765260e7d0b424d22dd0fbd94d22f97dc4984';
+const locales = ['jp', 'kr', 'cn', 'tw'];
+const absentTW = ['uniequip_002_aphris', 'uniequip_002_mcnist', 'uniequip_003_blaze2', 'uniequip_003_reed2'];
+const git = (args, input) => execFileSync('git', args, {
+  input, maxBuffer:64 * 1024 * 1024, env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' },
+});
+
+/** The separate object directory is optional when a full local checkout exists. */
+export function regionFiles(repository, objects, language, paths) {
+  assert.ok(locales.includes(language));
+  const prefix = language + '/gamedata/';
+  const list = git(['-C', repository, 'ls-tree', '-r', '--format=%(objectname) %(path)', version, '--', prefix]);
+  const tree = new Map(list.toString('utf8').trim().split('\n').map(row => [row.slice(41 + prefix.length), row.slice(0, 40)]));
+  const input = objects && objects !== '-' ? ['--git-dir=' + objects] : ['-C', repository];
+  const oid = name => {
+    const id = tree.get(name);
+    assert.ok(id && /^[a-f0-9]{40}$/.test(id), 'No pinned source for ' + prefix + name);
+    return id;
+  };
+  const names = [...new Set([...paths, 'activities/act21side/task/text_leave', 'activities/act5d0/level_act5d0_ex01_end'])];
+  const hashes = names.map(key => oid('story/' + key + '.txt'));
+  const buffer = git([...input, 'cat-file', '--batch'], hashes.join('\n') + '\n');
+  let cursor = 0;
+  const scripts = new Map(names.map((name, i) => {
+    const start = buffer.indexOf(10, cursor) + 1;
+    const [id, type, size] = buffer.toString('ascii', cursor, start - 1).split(' ');
+    assert.ok(id === hashes[i] && type === 'blob' && Number(size) > 0, 'Missing verified text ' + name);
+    cursor = start + Number(size) + 1;
+    return [name, buffer.toString('utf8', start, cursor - 1).replace(/^\uFEFF/, '').trim()];
+  }));
+  assert.equal(cursor, buffer.length);
+  return {
+    table: name => JSON.parse(git([...input, 'cat-file', 'blob', oid('excel/' + name + '_table.json')]).toString('utf8')),
+    script: name => {
+      assert.ok(scripts.has(name), 'Unexpected script ' + name);
+      return scripts.get(name);
+    },
+  };
+}
+
+function context({ table, script }) {
+  const activity = table('activity');
+  const actors = Object.fromEntries(Object.entries(table('character')).map(([id, actor]) => [id, actor.name]));
+  const equip = table('uniequip').equipDict;
+  const interviews = new Map(Object.values(activity.activity.TYPE_ACT29SIDE.act29side.investDataMap)
+    .map(row => [row.storyId.toLowerCase(), row.investNpcName]));
+  const story = activity.siracusaData;
+  const names = {};
+  for (const card of Object.values(story.charCardMap)) {
+    const head = card.avgChar.split('#')[0].replace(/^(?:avg|char)_(?:npc_)?/, 'npc_');
+    names[head] = card.charCardName;
+  }
+  const item = Object.fromEntries(Object.entries(story.itemCardInfoMap).map(([id, row]) => [id, row.cardName]));
+  // The popup headers use avatar IDs. The third named utterance of EX-1
+  // is Rat King in each of the five source clients at this pin.
+  const cast = [...script('activities/act5d0/level_act5d0_ex01_end').matchAll(/\[name="([^"]+)"\]/gi)];
+  assert.equal(cast.length, 133);
+  const avatars = { emperor:actors.trap_035_emperor, mousek:cast[2][1] };
+  return { equip, actors, names, avatars, interviews, item, options:story.optionInfoMap, script };
+}
+
+/** Retain only copy, structural checks and text styling. Media, timing,
+ * line IDs and navigation belong to the canonical English rows. */
+export function textFields(row) {
+  const { kind, text, speaker, card, caption, decision, branch, join, stageText } = row;
+  return { kind, text, speaker, card, caption, decision, branch, join, stageText };
+}
+
+// The Korean client puts the entire badge certificate and quotation on
+// one line. Its fixed salutation, award formula, and quote correspond to
+// five separate English rows. Two certificates separate the issuing office.
+function badge(text, source) {
+  if (![5, 6].includes(source.length) || source.at(-3).text !== 'In witness whereof,') return;
+  const result = /^(.+?(?:획득|개방),)\s*(.+?(?:승인한다|완료)\.)\s*(이에 따라)\s*(특별히 본 배지를 수여한다\.)\s*(.+)$/u.exec(text);
+  if (!result) return;
+  const [, opening, issue, witness, award, quote] = result;
+  if (source.length === 5) return [opening, issue, witness, award, quote];
+  const office = /^(외근부의 결정에 따라)\s*(.+)$/u.exec(issue);
+  if (office) return [opening, office[1], office[2], witness, award, quote];
+}
+
+/** Plain module stories have a single text field, no choices, timed cues
+ * or speaker identities. Retain every source paragraph. When there are
+ * fewer, break only between sentences or known certificate clauses. */
+export function proseParts(raw, source, language) {
+  const parts = raw.replace(/\r\n?/g, '\n').trim().split(/\n(?=[^\n])/u).filter(value => value.trim());
+  if (parts.length === source.length || !parts.length) return parts;
+  assert.ok(source.length && source.every(row => row.kind === 'narration' && !row.speaker && !row.decision &&
+    !row.branch && !row.frame && !row.cues && !row.endCues && !row.caption && !row.card &&
+    row.stageText?.every(cue => cue.kind === 'speech') !== false), 'Only continuous prose can be reflowed');
+  if (language === 'kr' && parts.length === 1) {
+    const certificate = badge(parts[0], source);
+    if (certificate) return certificate;
+  }
+  if (parts.length > source.length) {
+    // Keep paragraph order, grouping only adjacent paragraphs. Weight
+    // by English reading length to avoid tiny first or last pages.
+    const length = source.reduce((sum, row) => sum + row.text.length, 0);
+    const size = parts.reduce((sum, row) => sum + row.length, 0);
+    let cursor = 0, used = 0, goal = 0;
+    return source.map((row, i) => {
+      goal += size * row.text.length / length;
+      const start = cursor;
+      used += parts[cursor++].length;
+      const end = parts.length - (source.length - i - 1);
+      while (cursor < end && (i === source.length - 1 || used + parts[cursor].length / 2 < goal)) {
+        used += parts[cursor++].length;
+      }
+      return parts.slice(start, cursor).join('\n');
+    });
+  }
+  while (parts.length < source.length) {
+    let best;
+    for (const [i, text] of parts.entries()) {
+      const ends = text.matchAll(/(?:[。！？!?…]+|\.(?=\s))[”’」』）"']*(?=\s|[\p{L}「『“])/gu);
+      for (const match of ends) {
+        const at = match.index + match[0].length;
+        const weight = Math.min(at, text.length - at);
+        if (text.slice(at).trim() && weight > (best?.weight ?? 0)) best = { i, at, weight };
+      }
+    }
+    if (!best) break;
+    const { i, at } = best;
+    parts.splice(i, 1, parts[i].slice(0, at), parts[i].slice(at));
+  }
+  return parts;
+}
+
+function translate(section, language, tables, app) {
+  const key = section.path;
+  const { script, interviews, actors, names, avatars, item, options } = tables;
+  const line = (value, speaker) => {
+    const text = app.cleanStoryText(value);
+    const ink = app.speechText(value);
+    return { kind:speaker ? 'dialogue' : 'narration', text, speaker, ...(ink && { stageText:[ink] }) };
+  };
+  const plain = raw => raw.split(/\r?\n/).map(value => line(value)).filter(row => row.text);
+  if (key.startsWith('uniequip_')) {
+    const mod = tables.equip[key];
+    if (!mod?.uniEquipDesc?.trim()) return [];
+    assert.equal(mod.uniEquipId, key);
+    const output = proseParts(mod.uniEquipDesc, section.lines, language).map(value => line(value));
+    const original = plain(mod.uniEquipDesc);
+    assert.equal(output.map(row => row.text).join('').replace(/\s/gu, ''),
+      original.map(row => row.text).join('').replace(/\s/gu, ''), 'Changed prose in ' + key);
+    if (original.length !== output.length) output.reflowed = true;
+    return output;
+  }
+  const raw = app.prepareRegionalDoctorText(script(key));
+  if (key.startsWith('activities/act21side/task/')) return chatLines(raw, names, line, { item, options, script, key });
+  if (key.startsWith('activities/act29side/chat_')) {
+    assert.ok(interviews.has(key));
+    return chatLines(raw, { answer:interviews.get(key) }, line);
+  }
+  if (key.startsWith('obt/rogue/month_chat_')) return chatLines(raw.replace(/^\/\/.*$/gm, ''), actors, line);
+  if (key.startsWith('activities/act17d7/act17d7_01')) {
+    const popup = [...raw.matchAll(/^\[PopupDialog\(dialogHead="\$avatar_(\w+)".*?\]\s*(.+)$/gmi)];
+    assert.equal(popup.length, raw.match(/^\[PopupDialog/gmi)?.length);
+    return popup.map(([, head, text]) => line(text, avatars[head]));
+  }
+  return /^\[header\b/i.test(raw) ? app.parseNativeStory(raw) : plain(raw);
+}
+
+export function compileLanguage(source, language, files, app) {
+  const tables = context(files);
+  const episodes = {};
+  const issues = [];
+  for (const entry of source.entries) {
+    if (entry.archiveRevision) continue;
+    for (const section of entry.sections) {
+      const address = entry.id + '/' + section.index;
+      const translated = translate(section, language, tables, app);
+      const rows = translated.map(textFields);
+      const displayed = app.displayRegionalDoctorLines(rows, language, '');
+      const result = app.regionalLines(section.lines, displayed, language, section.path);
+      if (!result || result.english.size || rows.some(row => !row.text?.trim())) {
+        issues.push({ address, path:section.path, original:section.lines.length, local:rows.length });
+        continue;
+      }
+      episodes[address] = { path:section.path, ...(translated.reflowed && { reflowed:true }), rows };
+    }
+  }
+  return { data:{ version:1, package:source.package, revision:version, english:primary, language, episodes }, issues };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [, , repository, objects, mode] = process.argv;
+  assert.ok(repository && (!mode || mode === '--check' || mode === '--report'),
+    'Expected GAME_REPOSITORY OBJECT_DIRECTORY_OR_DASH [--check|--report]');
+  const load = name => import(pathToFileURL(path.resolve('lib/story', name + '.ts')));
+  const app = { ...await load('nativeStory'), ...await load('storyText'), ...await load('storyDoctor'), ...await load('readerLanguage') };
+  const bytes = fs.readFileSync(path.join(folder, 'story-catalogue-supplement.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), primary);
+  const source = JSON.parse(bytes.toString('utf8'));
+  assert.equal(source.revision, version);
+  const scripts = source.entries.filter(entry => !entry.archiveRevision && entry.category !== 'module')
+    .flatMap(entry => entry.sections.map(row => row.path));
+  const destination = path.join(folder, 'story-catalogue-languages');
+  const pending = new Map();
+  for (const language of locales) {
+    const files = regionFiles(repository, objects, language, scripts);
+    const { data, issues } = compileLanguage(source, language, files, app);
+    const body = JSON.stringify(data) + '\n';
+    console.log(language, Object.keys(data.episodes).length, Buffer.byteLength(body), JSON.stringify(issues));
+    if (mode === '--report') continue;
+    assert.deepEqual(issues.map(row => row.path).sort(), language === 'tw' ? absentTW : []);
+    assert.ok(issues.every(row => row.local === 0), 'Review regional alignment before writing ' + language);
+    assert.equal(Object.keys(data.episodes).length + issues.length, 934);
+    assert.ok(Buffer.byteLength(body) <= 5 * 1024 * 1024, 'Review regional file size');
+    pending.set(path.join(destination, language + '.json'), body);
+  }
+  if (mode === '--check') {
+    for (const [name, body] of pending) assert.ok(fs.readFileSync(name, 'utf8') === body, 'Stale regional story data ' + name);
+  } else if (!mode) {
+    fs.mkdirSync(destination, { recursive:true });
+    for (const [name, body] of pending) fs.writeFileSync(name, body);
+  }
+}
