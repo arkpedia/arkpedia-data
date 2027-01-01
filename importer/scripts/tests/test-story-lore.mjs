@@ -95,8 +95,29 @@ test('the 13 IS4 challenge books follow the archive sort IDs, not lexicographic 
   assert.equal(rows.at(-1).text, 'Vision of Endings');
 });
 
+test('Reclamation route IDs match the reference menu, preserving the source dialogue order', () => {
+  const wordCount = lines => lines.reduce((n, line) => n + (line.choices
+    ? line.choices.reduce((sum, choice) => sum + wordCount(choice.lines), 0)
+    : line.text.replace(/<[^>]+>/g, '').split(/\s+/).filter(word => /[a-z0-9]/i.test(word)).length), 0);
+  const totals = theme => theme.routes.map(route => route.parts.reduce((n, key) =>
+    n + wordCount(theme.groups.dialogue.find(row => row.id === key).lines), 0));
+  const first = english.themes.act1sandbox;
+  const second = english.themes.sandbox_1;
+  assert.deepEqual(first.routes.map(route => route.id), ['main-1-click','mantic-1-click','trademan-1-click']);
+  assert.deepEqual(first.routes.map(route => route.after), [0,4,4]);
+  assert.deepEqual(first.routes.map(route => route.parts.length), [27,7,4]);
+  assert.deepEqual(totals(first), [8308,1588,1712]);
+  assert.deepEqual(second.routes.map(route => route.id),
+    ['main1-1-op','main2-1-op','main3-1-op','miner-1-op','xbele-1-ed','clking-1-react','cook-1-op']);
+  assert.deepEqual(second.routes.map(route => route.after), [1,3,5,7,7,7,7]);
+  assert.deepEqual(totals(second), [983,682,706,235,257,328,623]);
+  assert.equal(second.routes[0].parts[2], 'dialog_sandbox_1_main1_3_op');
+  assert.equal(second.routes[0].parts[3], 'dialog_sandbox_1_main1_3_ed');
+  assert.equal(second.routes[6].parts[2], 'dialog_sandbox_1_cook_tuye');
+});
+
 for (const [language, themes, count, targets] of [
-  ['en',10,11150,2909], ['jp',10,11148,2909], ['kr',10,11150,2909],
+  ['en',10,11234,2909], ['jp',10,11232,2909], ['kr',10,11233,2909],
   ['cn',10,11216,2928], ['tw',7,9284,2525],
 ]) test(language + ' has independently sourced text and complete in-theme references', () => {
   const data = read(language);
@@ -114,6 +135,7 @@ for (const [language, themes, count, targets] of [
       lookup.set(row.kind + '/' + alias, row);
     }
     for (const row of entries(english.themes[id].groups)) {
+      if (id === 'act1sandbox' && language === 'cn' && row.lines) continue;
       const current = lookup.get(row.kind + '/' + row.id);
       assert.ok(current);
       assert.equal(current.next, row.next);
@@ -133,6 +155,25 @@ for (const [language, themes, count, targets] of [
     }
   }
   assert.deepEqual([total, next], [count,targets]);
+  for (const id of ['act1sandbox','sandbox_1']) {
+    if (id === 'act1sandbox' && ['cn','tw'].includes(language)) {
+      assert.equal(data.themes[id]?.routes, undefined);
+      continue;
+    }
+    const shape = theme => theme.routes.map(({ id, after, parts }) => ({ id, after, parts }));
+    assert.deepEqual(shape(data.themes[id]), shape(english.themes[id]));
+    const remaining = new Set(data.themes[id].groups.dialogue.map(row => row.id));
+    for (const route of data.themes[id].routes) {
+      assert.ok(route.title.trim());
+      for (const key of route.parts) assert.ok(remaining.delete(key));
+    }
+    if (id === 'act1sandbox') {
+      const historical = entries(data.themes[id].groups).filter(row => row.lines);
+      assert.equal(historical.flatMap(row => [row.id,...(row.aliases ?? [])]).length, 89);
+      assert.equal(historical.filter(row => row.kind === 'guide').length, 17);
+      assert.ok(!historical.some(row => row.id === 'dialog_sandbox_0_default'));
+    }
+  }
   const first = data.themes.sandbox_1.groups;
   const second = data.themes.sandbox_2.groups;
   assert.equal(data.themes.sandbox_2.metadata, ['cn','tw'].includes(language) ? undefined :

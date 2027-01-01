@@ -1,6 +1,9 @@
 /** Only the text of the verified challenge books, Reclamation field
  * conversations and guide prompts. No gameplay action is replayed. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { battleLines, transcript } from './story-battle.mjs';
 
 const values = group => Object.values(group ?? {});
@@ -114,7 +117,8 @@ export function fieldTranscript(raw, clean) {
       if (!text) continue;
       assert.ok(active && ['plain','name','isavatarright','dialog'].includes(cmd), 'Unmapped field text ' + cmd);
       const speaker = cmd === 'name' ? clean(attr(line, 'name')) : undefined;
-      if (cmd === 'name') assert.ok(speaker);
+      // An explicit empty name in Fire Within the Sand is narration.
+      if (cmd === 'name') assert.notEqual(attr(line, 'name'), undefined);
       active.push(speaker ? { speaker, text } : { text });
     }
   }
@@ -148,12 +152,15 @@ export function reclamationScripts(source, id, theme, levels, clean) {
   // Use natural archive sorting (1, 2, 10) for filenames only. This
   // display order carries no implication about progression or triggers.
   paths.sort(new Intl.Collator('en', { numeric:true }).compare);
-  const scripts = source.scripts(paths);
+  return scriptRows(source, id, source.scripts(paths), bound, clean);
+}
+
+function scriptRows(source, id, scripts, bound, clean, units = {}) {
   const variables = JSON.parse(source.read('story/story_variables.json'));
   const characters = source.table('character');
   const identify = head => {
     const key = head?.startsWith('$') ? variables[head.slice(1)] : head;
-    return key ? characters[key]?.name : undefined;
+    return key ? characters[key]?.name ?? units[key]?.name : undefined;
   };
   const groups = {}, seen = new Map(), empty = [], unbound = [];
   for (const [key, raw] of scripts) {
@@ -163,7 +170,12 @@ export function reclamationScripts(source, id, theme, levels, clean) {
     const name = key.split('/').at(-1);
     if (!lines.length) { empty.push(name); continue; }
     const { named, title } = titleOf(lines);
-    const kind = !field ? 'guide' : !bound.has(key) ? 'other' : named ? 'dialogue' : 'message';
+    if (name === 'dialog_sandbox_0_default') {
+      // Every fallback interaction in RA1 points to this one placeholder.
+      assert.equal(lines.length, 1);
+      continue;
+    }
+    const kind = !field ? 'guide' : bound && !bound.has(key) ? 'other' : named ? 'dialogue' : 'message';
     if (kind === 'other') unbound.push(name);
     const signature = JSON.stringify([kind, lines]);
     const duplicate = seen.get(signature);
@@ -175,10 +187,75 @@ export function reclamationScripts(source, id, theme, levels, clean) {
     seen.set(signature, row);
     (groups[kind] ??= []).push(row);
   }
-  assert.deepEqual(empty.sort(), id === 'sandbox_1' ? [] : [
+  assert.deepEqual(empty.sort(), id !== 'sandbox_2' ? [] : [
     'dialog_sandbox2_11_b','dialog_sandbox2_11_c','dialog_sandbox_2_main1_6_op',
     'dialog_sandbox_2_main2_7_op','dialog_sandbox_2_main3_7_op','dialog_sandbox_2_main4_7_op',
   ]);
-  assert.deepEqual(unbound, id === 'sandbox_1' ? [] : ['dialog_sandbox2_11_a']);
+  assert.deepEqual(unbound, id !== 'sandbox_2' ? [] : ['dialog_sandbox2_11_a']);
   return groups;
+}
+
+const original = {
+  en_US:'04bfca5f017d591650fb08b02e739238f975fbeb3fc06e2a72df6944725ece58',
+  ja_JP:'88fb10f7e0ca99517a0823c7dd3ad96ef9fe0c5294e7e36c0172c305dd9f6b7c',
+  ko_KR:'ed65c19087baae8958b876cb270c717e1d4c33a9b937d77286ff065ad7df3cde',
+};
+
+export function originalScripts(source, home, language, theme, clean) {
+  const root = path.join(home, language, 'gamedata/story/activities/act1sandbox');
+  const scripts = new Map();
+  const digest = createHash('sha256');
+  for (const [directory, count] of [['battleavg',73],['training',8],['guide',9]]) {
+    const files = fs.readdirSync(path.join(root, directory)).filter(file => file.endsWith('.txt')).sort();
+    assert.equal(files.length, count);
+    for (const name of files) {
+      const key = directory + '/' + name;
+      const bytes = fs.readFileSync(path.join(root, key));
+      digest.update(key + '\0').update(bytes).update('\0');
+      scripts.set('act1sandbox/' + key.slice(0,-4), bytes.toString('utf8'));
+    }
+  }
+  assert.equal(digest.digest('hex'), original[language], 'Wrong Fire Within the Sand scripts for ' + language);
+  return scriptRows(source, 'act1sandbox', scripts, undefined, clean, theme.unitData);
+}
+
+// The Timo chapter menu determines which source group belongs between two
+// numbered scenes. Keep the game's dialogData order within each RA2 group.
+// For example cook_tuye occurs before cook_3_react and main1_3_op precedes
+// main1_3_ed. Sorting those by their names would break the conversations.
+export function desertRoutes(theme, groups) {
+  const menu = [
+    ['main1','mainline1a',1,7], ['main2','mainline2a',3,5], ['main3','mainline3a',5,5],
+    ['miner','sideline_miner',7,2], ['xbele','sideline_xbele',7,3],
+    ['clking','sideline_clking',7,2], ['cook','sideline_cook',7,9],
+  ];
+  const pool = new Set(groups.dialogue.map(row => row.id));
+  return menu.map(([name, line, after, count]) => {
+    const parts = values(theme.dialogData).filter(row => row.dialogId.startsWith('dialog_sandbox_1_' + name + '_'))
+      .map(row => pathKey(row.avgId).split('/').at(-1));
+    assert.equal(parts.length, count);
+    assert.ok(parts.every(key => pool.delete(key)));
+    const title = theme.questLineData[line].questLineTitle;
+    const id = parts[0].slice('dialog_sandbox_1_'.length).replaceAll('_','-');
+    return { id, title, after, parts };
+  });
+}
+
+// The retired activity has no dialogData. Keep its market interactions
+// separate and expose the named event groups in source-ID order only.
+// "appear" and "click" are separate scripts, as are the A/B variants.
+export function originalRoutes(groups) {
+  const natural = new Intl.Collator('en', { numeric:true });
+  const lists = [['main',0,27],['mantic',4,7],['trademan',4,4]];
+  return lists.map(([name,after,count]) => {
+    const prefix = 'dialog_sandbox_0_' + name + '_';
+    const parts = groups.dialogue.map(row => row.id).filter(id => id.startsWith(prefix) && !id.includes('_market_'))
+      .sort(natural.compare);
+    assert.equal(parts.length, count);
+    assert.equal(parts[0], prefix + '1_click');
+    const first = groups.dialogue.find(row => row.id === parts[0]);
+    const title = name === 'main' ? 'Main quest' : first.lines[0].speaker;
+    assert.ok(title);
+    return { id:name + '-1-click', title, after, parts };
+  });
 }

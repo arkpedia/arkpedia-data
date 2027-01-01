@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { battleSource } from './story-battle.mjs';
-import { challengeBooks, levelBindings, reclamationScripts } from './story-lore-scripts.mjs';
+import { challengeBooks, desertRoutes, levelBindings, originalRoutes, originalScripts, reclamationScripts } from './story-lore-scripts.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
@@ -171,8 +171,12 @@ function compile(repo, pack, history, language, levels) {
     const first = read('roguelike');
     themes.rogue_0 = { source:first.source, groups:strategies(first.table) };
     const desert = read('sandbox');
-    themes.act1sandbox = { source:desert.source, groups:reclamation(desert.table.sandboxActTables.act1sandbox,
-      desert.table.itemDatas, 'sandbox_0') };
+    const theme = desert.table.sandboxActTables.act1sandbox;
+    const groups = reclamation(theme, desert.table.itemDatas, 'sandbox_0');
+    if (locale[language]) {
+      Object.assign(groups, originalScripts(source, path.join(history, desert.source), locale[language], theme, cleanLore));
+    }
+    themes.act1sandbox = { source:desert.source, groups, routes:locale[language] ? originalRoutes(groups) : undefined };
   }
   const topics = read('roguelike_topic').table.details;
   for (let number = 1; number <= 6; number++) {
@@ -194,7 +198,8 @@ function compile(repo, pack, history, language, levels) {
     assert.equal(ra.basicInfo[id].topicId, id);
     const scripts = reclamationScripts(source, id, detail, levels, cleanLore);
     Object.assign(groups, scripts);
-    themes[id] = { source:revision, metadata:mirror?.source, groups };
+    const routes = id === 'sandbox_1' ? desertRoutes(detail, groups) : undefined;
+    themes[id] = { source:revision, metadata:mirror?.source, groups, routes };
   }
   return { version:1, revision, language, themes };
 }
