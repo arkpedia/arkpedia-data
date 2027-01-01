@@ -18,6 +18,14 @@ const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
 // These expired events have no source scripts at the primary revision.
 // Git blob IDs from PuppiizSunniiz/ArknightsGameData_YoStar, en_US.
 const archiveRevision = '0d714c5426d7f3d947607122eab688fa72d5f4eb';
+// The current English review table still provides the six exact script
+// names, but their bodies survive only in the akgcc.github.io archive.
+const miniRevision = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
+const miniBlobs = [
+  'df5d05f49b09069cf5be50274713e25140c01752', '3eac8fb8f8b84bcdbcc662015fb2b2e39fbf65a0',
+  '717777365799b90b10d61a6c0f555094988ae330', '931c23dda75d913a8f1d873668899410fd344893',
+  '646b656e30d03b895b5bd651e96d2690645c5516', '9153f36502f20a4dd2b87064bb333b9664063f9b',
+];
 const archived = {
   act1sandbox: [
     ['Intro', 'entry', '13d028d4184ea33ce2e4a45d24eea068781f72ed'],
@@ -284,18 +292,23 @@ export function buildSupplement(root, app, archive) {
   for (const [id, index, key] of [['act5d1', 1, 'activities/act5d1/ui_act5d1_cc'], ['legion', 0, 'obt/legion/system_legion_01']]) {
     put(id, chapters[id][index], key, episode(key));
   }
-  for (const [id, rows] of Object.entries(archived)) {
+  const mini = table('story_review').act13mini.infoUnlockDatas;
+  assert.equal(mini.length, miniBlobs.length);
+  const events = { ...archived, act13mini: mini.map(({ storyName }, i) => [storyName, 'st0' + (i + 1), miniBlobs[i]]) };
+  for (const [id, rows] of Object.entries(events)) {
+    const [version, folder] = id === 'act13mini' ? [miniRevision, 'gamedata/en_US/story'] : [archiveRevision, 'en_US/gamedata/story'];
     assert.ok(!output.has(id));
     assert.deepEqual(chapters[id].map(slot => slot[2]), rows.map(row => row[0]));
     for (const [i, [, suffix, blob]] of rows.entries()) {
       const key = 'activities/' + id + '/level_' + id + '_' + suffix;
+      if (id === 'act13mini') assert.equal(mini[i].storyTxt, key);
       assert.ok(!fs.existsSync(path.join(game, 'story', key + '.txt')), 'Use the primary source for ' + key);
-      const file = path.resolve(archive, 'en_US/gamedata/story', key + '.txt');
+      const file = path.resolve(archive, version, folder, key + '.txt');
       const raw = fs.readFileSync(file);
       assert.equal(execFileSync('git', ['hash-object', '--stdin'], { input: raw, encoding: 'utf8' }).trim(), blob, key);
       put(id, chapters[id][i], key, episode(key, raw.toString('utf8').replace(/^\uFEFF/, '').trim()));
     }
-    output.get(id).archiveRevision = archiveRevision;
+    output.get(id).archiveRevision = version;
   }
   return { version: 1, package: pack, revision, artRevision, entries: [...output.values()].map(group => ({
     ...group, sections: group.sections.sort((a, b) => a.index - b.index),

@@ -175,21 +175,25 @@ snapshot. Video-only rows have no transcript. When existing chapters gain
 sections, script paths preserve the old indices, including gaps and repeated
 titles. New sections get unused numbers.
 
-The optional `importer/story-catalogue-supplement.json` adds 939 English
+The optional `importer/story-catalogue-supplement.json` adds 945 English
 parts for Story package `cd758bf6`. The first 934 use the unmodified [English
 archive at 40b8daff](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda/en/gamedata).
 It includes 490 module descriptions, 224 earlier Integrated Strategies
 bookmarks and 220 other parts. Five more scripts come from the [archived
 English client at 0d714c54](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/tree/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/story/activities).
 The importer checks the exact Git blob for each of the four `act1sandbox`
-scripts and the `act17d1` opening. The nightly job leaves this file alone. It
+scripts and the `act17d1` opening. Another six `act13mini` stories use the
+[reader's English archive at e51a17c6](https://github.com/akgcc/akgcc.github.io/tree/e51a17c62db332f19f1b031095c3cd6d2472d5c4/gamedata/en_US/story/activities/act13mini).
+Both the archived blob IDs and the script paths and names from the current
+`story_review_table` must match. The nightly job leaves this file alone. It
 has no audio and adds no profiles to People. The app verifies a pinned
 revision and digest before splitting the file into individual episodes.
 
 To reproduce this snapshot, use a matching app checkout with dependencies
 installed and the Story parser from `7a4c9dc0`. Run from the app root with
-`DATA`, `EN` and `ARCHIVE` set to the absolute paths of the data, English and
-archived English source checkouts.
+`DATA` and `EN` set to the absolute paths of the data and English checkouts.
+Point `ARCHIVE` at a directory containing those two archived checkouts,
+each named with its full Git revision. Only the eleven text files are needed.
 
 ~~~sh
 node --import tsx "$DATA/importer/scripts/imports/story-catalogue-supplement.mjs" "$EN" "$ARCHIVE"
