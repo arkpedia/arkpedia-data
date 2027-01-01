@@ -177,7 +177,9 @@ const aliases = {
 };
 const attr = (raw, key) => new RegExp('\\b' + key + '\\s*=\\s*"([^"]*)"', 'i').exec(raw)?.[1];
 const strip = text => text.replace(/<(?:@ttu?\.(?:kw|imp)|@tu\.(?:kw|imp)|\/|\/?i|color=#[a-f0-9]+|\/color)>/gi, '').trim();
-const split = raw => raw.replace(/^\uFEFF/, '').replace(/\\\s*\r?\n/g, ' ').split(/\r?\n/).map(line => line.trim());
+// Only join the immediate next physical line. An empty continuation in
+// TR-28 must not consume the following game action as visible text.
+const split = raw => raw.replace(/^\uFEFF/, '').replace(/[ \t]*\\[ \t]*\r?\n[ \t]*/g, ' ').split(/\r?\n/).map(line => line.trim());
 
 function speakers(input, scripts) {
   const avatars = JSON.parse(input.read('story/story_variables.json'));
@@ -234,7 +236,8 @@ export function transcript(raw, identify) {
     }
     assert.ok(['name', 'popupdialog', 'tutorial', 'avatarid', 'isavatarright', 'plain'].includes(command),
       'Unknown visible command ' + command);
-    assert.ok(!(command === 'plain' && body.startsWith('[')) && !/<@/.test(body), 'Malformed battle text ' + body.slice(0, 36));
+    assert.ok(!/^\[[a-z][\w.]*(?:\(|=|\])/i.test(body) && body !== '\\' && !/<@/.test(body),
+      'Malformed battle text ' + body.slice(0, 36));
     const speaker = command === 'name' ? attr(line, 'name')?.trim() || undefined :
       ['popupdialog', 'tutorial'].includes(command) ? identify(attr(line, 'dialogHead')) : undefined;
     rows.push({ speaker, text:body });

@@ -12,7 +12,7 @@ test('independent stage transcripts preserve published section addresses and exc
   const stages = Object.values(english.chapters).flat();
   const parts = stages.flatMap(stage => stage.parts);
   const rows = parts.flatMap(part => part.rows);
-  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,177,500,1862]);
+  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,177,500,1861]);
   assert.equal(new Set(stages.map(stage => stage.stageId)).size, stages.length);
   assert.equal(new Set(parts.map(part => part.path)).size, parts.length);
   for (const [id, entries] of Object.entries(english.chapters)) for (const stage of entries) {
@@ -62,6 +62,9 @@ test('decision choices are kept separately and unimplemented branches or markup 
   assert.throws(() => transcript(ask + 'Text\n' + join));
   assert.throws(() => transcript('[Unknown] Visible'));
   assert.deepEqual(transcript('[Delay(time=2)]\n[Tutorial(waitForSignal="done")]'), []);
+  assert.deepEqual(transcript('[Tutorial] \\\n\n[battle.unlockfunction(mask="SYSTEM_MENU_INTERACT")]'), []);
+  assert.equal(chapter('main_17', 'TR-28').parts.find(p => p.path.endsWith('_28_f')).rows.length, 1);
+  assert.throws(() => transcript('[Tutorial] [battle.unlockfunction(mask="SYSTEM_MENU_INTERACT")]'));
 });
 
 for (const language of ['en','jp','kr','cn','tw']) {
