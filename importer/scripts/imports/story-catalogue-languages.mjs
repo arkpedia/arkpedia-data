@@ -52,7 +52,18 @@ const archiveDigests = {
 
 const miniRevision = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
 const archiveChina = 'c9e02612fd2129653135c27b6e4409440caf14cf';
+// The TW collaboration scripts were removed after the event. The original
+// zh_TW client in aelurum/ArknightsGameData also includes its review table.
+const archiveTaiwan = '4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc';
 const miniDigests = {
+  tw:[
+    '3a450f463cdad752274dfc402f18b652ee35f7d156ce9559d6edcb55702bcfc8',
+    '7e201002cfe015f52c840a1b44bbbe5741e95d314044c4e760dfa6d56d047b95',
+    '6d7fee5248274a408e1c20a5794d25824005892b31f587fdb77278b43b128c62',
+    '57e2ea3091fb378b1f5311abca94de7836b83f4cc5a2c4622451726f650292c8',
+    '363ce1b282a2b35b0ad8ab54950015fcd3cdd0b63fe5faab5d3a9996bbdc813a',
+    '95e76cfa3b86c45459c28e59b1dbb9aeece0bea242f19712a2c68466463bcb24',
+  ],
   jp:[
     'cc1fc074245fa016d65a18313eda9417d29e30d0edde8651cb18edfe33b4d172',
     'a6bea30cf1a7ab77c8c8d62ed3cf6045bc281ad1a632d5315b12404305615f73',
@@ -94,7 +105,16 @@ export function archiveFiles(root, language) {
   }
   if (Object.hasOwn(miniDigests, language)) {
     const directory = language === 'cn' ? archiveChina + '/zh_CN/gamedata/story'
+      : language === 'tw' ? archiveTaiwan + '/zh_TW/gamedata/story'
       : miniRevision + '/gamedata/' + archiveLocale[language] + '/story';
+    if (language === 'tw') {
+      const bytes = fs.readFileSync(path.join(root, directory, '../excel/story_review_table.json'));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),
+        '4828803a565703350c77ba7832ed0b3fb5832ae99e1aa0dd43a5ed446622b5c3');
+      const book = JSON.parse(bytes).act13mini.infoUnlockDatas;
+      assert.deepEqual(book.map(row => row.storyTxt), miniDigests.tw.map((_, i) =>
+        'activities/act13mini/level_act13mini_st0' + (i + 1)));
+    }
     for (const [i, digest] of miniDigests[language].entries()) {
       add(directory, 'activities/act13mini/level_act13mini_st0' + (i + 1), digest);
     }
@@ -267,7 +287,6 @@ export function compileLanguage(source, language, files, app, archived) {
     const mini = entry.id === 'act13mini';
     if (entry.archiveRevision) {
       assert.equal(entry.archiveRevision, mini ? miniRevision : archiveRevision);
-      if (mini && !Object.hasOwn(miniDigests, language)) continue;
     }
     for (const section of entry.sections) {
       const address = entry.id + '/' + section.index;
@@ -284,7 +303,8 @@ export function compileLanguage(source, language, files, app, archived) {
         issues.push({ address, path:section.path, original:section.lines.length, local:rows.length });
         continue;
       }
-      const localized = language === 'cn' ? archiveChina : language === 'tw' ? version : entry.archiveRevision;
+      const localized = language === 'cn' ? archiveChina :
+        language === 'tw' ? (mini ? archiveTaiwan : version) : entry.archiveRevision;
       episodes[address] = { path:section.path, archiveRevision:entry.archiveRevision && localized,
         ...(translated.reflowed && { reflowed:true }), rows };
     }

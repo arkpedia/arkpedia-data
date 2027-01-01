@@ -343,9 +343,12 @@ must also contain `{ja_JP,ko_KR}/gamedata/story/activities/` with the four
 Chinese texts use `c9e02612…/zh_CN/gamedata/story/activities` and
 `40b8daff…/tw/gamedata/story/activities`. The six `act13mini`
 files `level_act13mini_st01.txt` through `level_act13mini_st06.txt`
-use `e51a17c6…/gamedata/{ja_JP,ko_KR}/story/activities/act13mini`
-and `c9e02612…/zh_CN/gamedata/story/activities/act13mini`. Each file
-is checked against its own SHA-256 before parsing.
+use `e51a17c6…/gamedata/{ja_JP,ko_KR}/story/activities/act13mini`,
+`c9e02612…/zh_CN/gamedata/story/activities/act13mini` and the
+[Traditional Chinese game archive](https://github.com/aelurum/ArknightsGameData/tree/4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc/zh_TW/gamedata/story/activities/act13mini)
+at `4fca9d4b…/zh_TW/gamedata/story/activities/act13mini`. Include its
+`gamedata/excel/story_review_table.json` to verify all six paths and
+their order. Each file is checked against its own SHA-256 before parsing.
 
 ~~~sh
 node --import tsx "$DATA/importer/scripts/imports/story-catalogue-languages.mjs" "$EN" "$OBJECTS" "$ARCHIVE" --check
@@ -360,8 +363,8 @@ with original paragraphs kept in order and divisions at natural sentences
 or the Korean award formula. Such positions are marked approximate.
 Japanese, Korean and Simplified Chinese each supply 946 positions
 including 2,180 lines in eleven archived scripts. Traditional Chinese
-supplies 936, missing the six `act13mini` stories and four modules.
-The five Traditional Chinese texts differ from their Simplified Chinese
+supplies 942, missing only four modules. The eleven archived Traditional
+Chinese texts differ from their Simplified Chinese
 counterparts and match the full English row structure independently.
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the

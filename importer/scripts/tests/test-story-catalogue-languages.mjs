@@ -24,13 +24,13 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
         const key = group.id + '/' + section.index;
         const entry = data.episodes[key];
         const mini = group.id === 'act13mini';
-        if (language === 'tw' && (mini || absent.has(group.id))) {
+        if (language === 'tw' && absent.has(group.id)) {
           assert.equal(entry, undefined);
           continue;
         }
         assert.equal(entry.path, section.path);
         const localized = language === 'cn' ? 'c9e02612fd2129653135c27b6e4409440caf14cf' :
-          language === 'tw' ? english.revision : group.archiveRevision;
+          language === 'tw' ? (mini ? '4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc' : english.revision) : group.archiveRevision;
         assert.equal(entry.archiveRevision, group.archiveRevision && localized);
         if (entry.archiveRevision) {
           if (mini) {
@@ -65,8 +65,8 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
       }
     }
     assert.deepEqual([seen.size, Object.keys(data.episodes).length, reflow, decisions],
-      [language === 'tw' ? 936 : 946, seen.size, reflowCount, 226]);
-    assert.equal(archived, language === 'tw' ? 276 : 2180);
+      [language === 'tw' ? 942 : 946, seen.size, reflowCount, 226]);
+    assert.equal(archived, 2180);
     for (const part of [2,3]) {
       const rows = data.episodes['act17d7/' + part].rows;
       assert.ok(rows.every(row => row.text.length > 1 && !/\\$|<@|<\/>/.test(row.text)));
@@ -81,7 +81,8 @@ test('only the four verified editions can consume historical archives', () => {
   for (const language of ['jp','kr','cn','tw']) assert.throws(() => archiveFiles('absent', language), /ENOENT/);
   const data = language => JSON.parse(fs.readFileSync(new URL('story-catalogue-languages/' + language + '.json', root))).episodes;
   const cn = data('cn'), tw = data('tw');
-  for (const key of ['act17d1/0','act1sandbox/0','act1sandbox/2','act1sandbox/3','act1sandbox/4']) {
+  for (const key of ['act17d1/0','act1sandbox/0','act1sandbox/2','act1sandbox/3','act1sandbox/4',
+    ...[0,1,2,3,4,5].map(index => 'act13mini/' + index)]) {
     assert.notDeepEqual(tw[key].rows.map(row => row.text), cn[key].rows.map(row => row.text));
   }
 });
