@@ -15,33 +15,43 @@ const locales = ['jp', 'kr', 'cn', 'tw'];
 const absentTW = ['uniequip_002_aphris', 'uniequip_002_mcnist', 'uniequip_003_blaze2', 'uniequip_003_reed2'];
 const archiveRevision = '0d714c5426d7f3d947607122eab688fa72d5f4eb';
 const archiveLocale = { jp:'ja_JP', kr:'ko_KR' };
-// The same historical YoStar client as these five English sections.
-// Do not silently substitute a present-day or different-language file.
+// The same historical YoStar client as these five English sections for
+// JP and KR. CN and TW preserve matching scripts in their own archives.
 const archiveDigests = {
   'activities/act1sandbox/level_act1sandbox_entry': {
+    cn:'eb67986dbe2af0f28f9a18307a2e976daaddfd806e5c50a157e254b20a7606ee',
+    tw:'d4f0478dba6110dca67c33358458da0cc70ae35c641d37279da974094f69cc52',
     jp:'c451137b4d468df4cd190a7ad6b6b0c49db26bab10e9b3d8a0a22ed9f88f574f',
     kr:'9341da43188797811d2973c6b21095104bb95ee1fd24ab49d94c0e061130cddb',
   },
   'activities/act1sandbox/level_act1sandbox_ending_1': {
+    cn:'73c49d0430b19d8f0cb35846ad431c5e9f9c893292c0785287df10a86540c797',
+    tw:'53d02af4d39b1d80b77d4322ea64a029c6a27b443bfc80870aa696087b300bc5',
     jp:'9f0e9d24cd3a4b8b9ca737c57a3b617e8636fed974da758bf986a18a235fce39',
     kr:'e16f2ddc4ae2ac10c3b42970482067d9146722bec2fe33fde9b6f69c5b6edccb',
   },
   'activities/act1sandbox/level_act1sandbox_ending_2': {
+    cn:'d20692599749d314c6ee94fad96a3a31d636961ddb2b7155a576425f08cac5b5',
+    tw:'3f0a7234809aafbfebf5930b831142459c71084b1f349169cbfd006a72bde33d',
     jp:'fc374bbc2cadb539eccd2de50423277786e229f12f59de86eedd59b8af860ef8',
     kr:'f058f10cad1b853da54d388520293e3a737da8c08f9002280cd506b0ffe68677',
   },
   'activities/act1sandbox/level_act1sandbox_ending_3': {
+    cn:'664283e3c24e8dd12733d8ccd67f8e0be2cad87f640fe235a5ac42f505bf6a30',
+    tw:'03d0728344f49dadfef3fd85079f255640ad7483b52eaf5a3cbc2b4ecc8c748b',
     jp:'dddc9ed19ce90986dba4f887416ba981b79d391ff0d911786cd333afb87e066d',
     kr:'37cc616a1aee46038a176d959a1da85b83b11ee30121b8affafb6d0e9ee8fcaa',
   },
   'activities/act17d1/level_act17d1_entry': {
+    cn:'c31f08298ee9383db2ad0a580c1485123454a2e1fc298306a3e8e3b23cfcdec4',
+    tw:'f849dfb7318e582fdab1647866a7d6b81e014fe812474f77064670cfb02ec51e',
     jp:'d1537ee7a00f33d615efa9798e979a41df6f630a583c01f8f04cd21eeb7a816e',
     kr:'059b6572053d8e4a88ea1760995a068043ecf13f0c141ea397899703725a934b',
   },
 };
 
 const miniRevision = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
-const miniChina = 'c9e02612fd2129653135c27b6e4409440caf14cf';
+const archiveChina = 'c9e02612fd2129653135c27b6e4409440caf14cf';
 const miniDigests = {
   jp:[
     'cc1fc074245fa016d65a18313eda9417d29e30d0edde8651cb18edfe33b4d172',
@@ -77,12 +87,13 @@ export function archiveFiles(root, language) {
     assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, 'Invalid archive ' + key);
     files.set(key, bytes.toString('utf8').replace(/^\uFEFF/, '').trim());
   }
-  if (Object.hasOwn(archiveLocale, language)) {
-    const directory = path.join(archiveRevision, archiveLocale[language], 'gamedata/story');
+  if (locales.includes(language)) {
+    const directory = language === 'cn' ? archiveChina + '/zh_CN/gamedata/story' :
+      language === 'tw' ? version + '/tw/gamedata/story' : path.join(archiveRevision, archiveLocale[language], 'gamedata/story');
     for (const [key, digest] of Object.entries(archiveDigests)) add(directory, key, digest[language]);
   }
   if (Object.hasOwn(miniDigests, language)) {
-    const directory = language === 'cn' ? miniChina + '/zh_CN/gamedata/story'
+    const directory = language === 'cn' ? archiveChina + '/zh_CN/gamedata/story'
       : miniRevision + '/gamedata/' + archiveLocale[language] + '/story';
     for (const [i, digest] of miniDigests[language].entries()) {
       add(directory, 'activities/act13mini/level_act13mini_st0' + (i + 1), digest);
@@ -256,7 +267,7 @@ export function compileLanguage(source, language, files, app, archived) {
     const mini = entry.id === 'act13mini';
     if (entry.archiveRevision) {
       assert.equal(entry.archiveRevision, mini ? miniRevision : archiveRevision);
-      if (!Object.hasOwn(mini ? miniDigests : archiveLocale, language)) continue;
+      if (mini && !Object.hasOwn(miniDigests, language)) continue;
     }
     for (const section of entry.sections) {
       const address = entry.id + '/' + section.index;
@@ -273,7 +284,8 @@ export function compileLanguage(source, language, files, app, archived) {
         issues.push({ address, path:section.path, original:section.lines.length, local:rows.length });
         continue;
       }
-      episodes[address] = { path:section.path, archiveRevision:mini && language === 'cn' ? miniChina : entry.archiveRevision,
+      const localized = language === 'cn' ? archiveChina : language === 'tw' ? version : entry.archiveRevision;
+      episodes[address] = { path:section.path, archiveRevision:entry.archiveRevision && localized,
         ...(translated.reflowed && { reflowed:true }), rows };
     }
   }

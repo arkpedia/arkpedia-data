@@ -18,19 +18,20 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
     assert.equal(data.package, english.package);
     assert.equal(data.english, digest);
     const seen = new Set();
-    const yostar = language === 'jp' || language === 'kr';
     let reflow = 0, decisions = 0, archived = 0;
     for (const group of english.entries) {
       for (const section of group.sections) {
         const key = group.id + '/' + section.index;
         const entry = data.episodes[key];
         const mini = group.id === 'act13mini';
-        if ((group.archiveRevision && (mini ? language === 'tw' : !yostar)) || (language === 'tw' && absent.has(group.id))) {
+        if (language === 'tw' && (mini || absent.has(group.id))) {
           assert.equal(entry, undefined);
           continue;
         }
         assert.equal(entry.path, section.path);
-        assert.equal(entry.archiveRevision, mini && language === 'cn' ? 'c9e02612fd2129653135c27b6e4409440caf14cf' : group.archiveRevision);
+        const localized = language === 'cn' ? 'c9e02612fd2129653135c27b6e4409440caf14cf' :
+          language === 'tw' ? english.revision : group.archiveRevision;
+        assert.equal(entry.archiveRevision, group.archiveRevision && localized);
         if (entry.archiveRevision) {
           if (mini) {
             assert.equal(group.archiveRevision, 'e51a17c62db332f19f1b031095c3cd6d2472d5c4');
@@ -38,7 +39,7 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
             assert.equal(entry.rows.length, [286,342,412,295,268,301][section.index]);
           } else {
             assert.match(entry.path, /^activities\/(?:act1sandbox|act17d1)\/level_/);
-            assert.equal(entry.archiveRevision, '0d714c5426d7f3d947607122eab688fa72d5f4eb');
+            assert.equal(group.archiveRevision, '0d714c5426d7f3d947607122eab688fa72d5f4eb');
           }
           assert.equal(entry.reflowed, undefined);
           archived += entry.rows.length;
@@ -64,8 +65,8 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
       }
     }
     assert.deepEqual([seen.size, Object.keys(data.episodes).length, reflow, decisions],
-      [yostar ? 946 : language === 'tw' ? 931 : 941, seen.size, reflowCount, 226]);
-    assert.equal(archived, yostar ? 2180 : language === 'cn' ? 1904 : 0);
+      [language === 'tw' ? 936 : 946, seen.size, reflowCount, 226]);
+    assert.equal(archived, language === 'tw' ? 276 : 2180);
     for (const part of [2,3]) {
       const rows = data.episodes['act17d7/' + part].rows;
       assert.ok(rows.every(row => row.text.length > 1 && !/\\$|<@|<\/>/.test(row.text)));
@@ -75,9 +76,14 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
   });
 }
 
-test('only the three verified editions can consume historical archives', () => {
-  for (const language of ['tw','en','constructor']) assert.equal(archiveFiles('absent', language).size, 0);
-  for (const language of ['jp','kr','cn']) assert.throws(() => archiveFiles('absent', language), /ENOENT/);
+test('only the four verified editions can consume historical archives', () => {
+  for (const language of ['en','constructor']) assert.equal(archiveFiles('absent', language).size, 0);
+  for (const language of ['jp','kr','cn','tw']) assert.throws(() => archiveFiles('absent', language), /ENOENT/);
+  const data = language => JSON.parse(fs.readFileSync(new URL('story-catalogue-languages/' + language + '.json', root))).episodes;
+  const cn = data('cn'), tw = data('tw');
+  for (const key of ['act17d1/0','act1sandbox/0','act1sandbox/2','act1sandbox/3','act1sandbox/4']) {
+    assert.notDeepEqual(tw[key].rows.map(row => row.text), cn[key].rows.map(row => row.text));
+  }
 });
 
 test('prose keeps paragraph order, intact graphemes and all content, leaving impossible alignment for review', () => {

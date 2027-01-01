@@ -339,7 +339,9 @@ the 433 distinct script paths, the `text_leave` reply, the Rat King name in
 each region. The app parser must include `storyDoctor.ts` and `readerLanguage.ts`.
 Use the same `ARCHIVE` as the English companion. Its `0d714c54…` directory
 must also contain `{ja_JP,ko_KR}/gamedata/story/activities/` with the four
-`act1sandbox` scripts and the `act17d1` opening. The six `act13mini`
+`act1sandbox` scripts and the `act17d1` opening. The corresponding
+Chinese texts use `c9e02612…/zh_CN/gamedata/story/activities` and
+`40b8daff…/tw/gamedata/story/activities`. The six `act13mini`
 files `level_act13mini_st01.txt` through `level_act13mini_st06.txt`
 use `e51a17c6…/gamedata/{ja_JP,ko_KR}/story/activities/act13mini`
 and `c9e02612…/zh_CN/gamedata/story/activities/act13mini`. Each file
@@ -356,11 +358,11 @@ All four languages preserve each choice and section index. Module prose may
 use different paragraph breaks. Only continuous narration can be regrouped,
 with original paragraphs kept in order and divisions at natural sentences
 or the Korean award formula. Such positions are marked approximate.
-Japanese and Korean each supply 946 positions including 2,180 archived
-lines in eleven complete scripts. Simplified Chinese supplies 941 positions
-including all six `act13mini` stories. Traditional Chinese supplies 931,
-missing these six texts and four modules. The five YoStar scripts remain
-English in both Chinese editions.
+Japanese, Korean and Simplified Chinese each supply 946 positions
+including 2,180 lines in eleven archived scripts. Traditional Chinese
+supplies 936, missing the six `act13mini` stories and four modules.
+The five Traditional Chinese texts differ from their Simplified Chinese
+counterparts and match the full English row structure independently.
 
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
