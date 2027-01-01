@@ -304,6 +304,20 @@ source NPC dialogue order. The retired Fire Within the Sand game has no such
 table. Group its scripts by their source identifiers without assuming an unlock
 path. The chapter menu links to existing entries and never adds numbered slots.
 
+### Optional activity tutorials
+
+The activity stage table and its level actions identify two BF-1 scripts,
+one BF-3 and five UO-TR-1 scripts. The five language files in
+`importer/story-tutorials` preserve 32 spoken turns and 21 instructions
+each. Resolve the four portrait aliases from the localized game variables,
+operator table and named lines in the BF-3 ending. This text has no
+numbered story slots or simulated player actions.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-tutorials.mjs" "$EN" "$LEVELS" "$OBJECTS" --check
+node --test "$DATA/importer/scripts/tests/test-story-tutorials.mjs"
+~~~
+
 ### Optional regional companion text
 
 The four `importer/story-catalogue-languages/*.json` files contain only text
