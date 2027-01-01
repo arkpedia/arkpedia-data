@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { levelScripts, structure, transcript } from '../imports/story-battle.mjs';
+
+const read = file => JSON.parse(fs.readFileSync(new URL(file, import.meta.url)));
+const english = read('../../story-battle/en.json');
+const chapters = read('../../../source/data/story-chapters.json').chapters;
+const chapter = (id, code) => english.chapters[id].find(stage => stage.code === code);
+
+test('independent stage transcripts preserve published section addresses and exclude empty and unrelated scripts', () => {
+  const stages = Object.values(english.chapters).flat();
+  const parts = stages.flatMap(stage => stage.parts);
+  const rows = parts.flatMap(part => part.rows);
+  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,177,500,1862]);
+  assert.equal(new Set(stages.map(stage => stage.stageId)).size, stages.length);
+  assert.equal(new Set(parts.map(part => part.path)).size, parts.length);
+  for (const [id, entries] of Object.entries(english.chapters)) for (const stage of entries) {
+    assert.ok(chapters[id].some(slot => slot[0] === stage.anchor));
+    assert.ok(stage.parts.length && stage.code && stage.title);
+    assert.equal(stage.index, undefined);
+    for (const part of stage.parts) {
+      assert.match(part.oid, /^[a-f0-9]{40}$/);
+      assert.ok(part.rows.length);
+      assert.doesNotMatch(part.path, /(?:\/guide\/|main_15-17_g$|main_17-15_c$|act33side_09_d$)/);
+    }
+  }
+  assert.deepEqual(stages.filter(s => s.source === 'story').map(s => s.code).sort(), ['16-17', 'GT-4']);
+  assert.equal(chapter('main_17', '17-17'), undefined);
+  assert.equal(chapter('main_14', '14-11'), undefined);
+  assert.equal(chapter('main_17', 'H17-1'), undefined);
+});
+
+test('stage identity, named and system text, TR-6 ending and ordered board triggers follow sources', () => {
+  const ambush = chapter('main_7', 'S7-1');
+  assert.equal(ambush.stageId, 'sub_07-1-1');
+  assert.equal(ambush.parts[0].path, 'obt/tutorial/level/sub_07-1-1');
+  assert.equal(ambush.parts[0].rows[0].speaker, '12F');
+  assert.equal(ambush.parts[0].rows[2].speaker, undefined);
+  const training = chapter('main_0', 'TR-6');
+  assert.deepEqual(training.parts.map(part => part.path.split('/').at(-1)), ['training_6_a','training_6_b','training_6_c']);
+  assert.deepEqual(training.parts.map(part => part.rows.length), [2,7,4]);
+  assert.deepEqual(chapter('act38side', 'PV-10').parts.map(p => p.path.split('/').at(-1)),
+    ['act38side_10_w','act38side_10','act38side_10_f']);
+  assert.deepEqual(levelScripts({
+    waves:[{ fragments:[{ actions:[{ actionType:'STORY', key:'Obt\\A.txt' },
+      { actionType:'DIALOG', key:'OBT/B' }, { actionType:'SPAWN', key:'obt/c' }] }] }],
+    runes:[{ blackboard:[{ key:'dialog_after_battle', valueStr:'obt/d' }] }],
+    options:{ configBlackBoard:[{ key:'dialog_before_battle', valueStr:'obt/before' }] },
+  }, () => true), ['obt/before','obt/a','obt/b','obt/d']);
+});
+
+test('decision choices are kept separately and unimplemented branches or markup stop the import', () => {
+  const rows = chapter('main_17', '17-18').parts[0].rows;
+  assert.equal(rows.filter(row => row.choices).length, 13);
+  assert.equal(rows.flatMap(row => row.choices ?? []).length, 18);
+  const ask = '[Decision(options="A;B", values="1;2")]\n';
+  const join = '[Predicate(references="1;2")]';
+  assert.deepEqual(transcript(ask + join), [{ choices:[{ value:'1',label:'A' }, { value:'2',label:'B' }] }]);
+  assert.throws(() => transcript(ask));
+  assert.throws(() => transcript(ask + '[Predicate(references="1")]\nText\n' + join));
+  assert.throws(() => transcript(ask + 'Text\n' + join));
+  assert.throws(() => transcript('[Unknown] Visible'));
+  assert.deepEqual(transcript('[Delay(time=2)]\n[Tutorial(waitForSignal="done")]'), []);
+});
+
+for (const language of ['en','jp','kr','cn','tw']) {
+  test(language + ' follows identical stage and choice addresses, no open commands or guessed links', () => {
+    const data = read('../../story-battle/' + language + '.json');
+    assert.equal(data.language, language);
+    assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
+    assert.deepEqual(structure(data), structure(english));
+    const rows = Object.values(data.chapters).flat().flatMap(stage => stage.parts).flatMap(part => part.rows);
+    assert.equal(rows.filter(row => row.speaker).length, 1636);
+    for (const row of rows) {
+      assert.ok(Object.keys(row).every(key => ['text','speaker','choices'].includes(key)));
+      assert.ok(row.choices?.length || row.text?.trim());
+      assert.doesNotMatch(row.text ?? '', /<@|<\/>|<color|^\/\//);
+      assert.doesNotMatch(row.speaker ?? '', /\$avatar|system_100_mys|^char_|^npc_/i);
+      if (row.choices) assert.ok(row.choices.every(choice => choice.value && choice.label.trim()));
+    }
+  });
+}

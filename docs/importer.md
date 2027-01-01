@@ -211,6 +211,35 @@ Contingency Contract uses the short `crisis_sys` title sequence for Intro
 and the distinct event-loaded training script for System. The mapping is
 inferred from game triggers and titles. No current Timo CC page was available.
 
+### Optional in-battle transcripts
+
+The five `importer/story-battle/*.json` files contain text and response
+options for 177 distinct stages in 70 existing chapters. Each stage keeps
+its own stage ID, game level, source paths and exact regional blob IDs.
+Its anchor is a placement hint in the archived catalogue. Never treat it
+as a numbered episode, marked part or progress address.
+
+From the app root, point `EN` to the pinned `40b8daff` checkout. For a
+complete checkout use `-` for both optional paths. A sparse checkout can
+use a second levels checkout and a Git object pack containing the missing
+blobs. The importer verifies every object against the same tree and
+disables lazy fetching.
+
+~~~sh
+node "$DATA/importer/scripts/imports/story-battle.mjs" "$EN" "$LEVELS" "$OBJECTS" --check
+node --test "$DATA/importer/scripts/tests/test-story-battle.mjs"
+~~~
+
+Level story and dialogue actions follow wave order. Explicit before and
+after keys surround them. The TR-6 closing sequence was checked against
+[the indexed English transcript](https://arknights.timo.beer/main/chapter-0/tr-6-battle)
+on January 1, 2027. GT-4 and 16-17 have exact identifiers in the story
+table and corresponding stage gates. A gate alone is insufficient. The
+AMa-10 terminal names 17-17 as a prerequisite but belongs to the 17-18
+level. Two similarly named Logos files lack a verified trigger. Only
+choices followed by a common predicate are accepted. None of the stage
+data changes the live library, game actions, People or media.
+
 ### Optional regional companion text
 
 The four `importer/story-catalogue-languages/*.json` files contain only text
