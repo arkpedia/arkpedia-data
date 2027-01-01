@@ -31,7 +31,28 @@ const archived = {
     ko_KR:'6ed457d4ef8498a05abe17203abab96e043c1a90d89f72d2e0492f526fb4996d',
   },
 };
-const locale = { en:'en_US', jp:'ja_JP', kr:'ko_KR' };
+// Keep the localized IS1 and RA1 records that were later replaced with
+// identical Simplified Chinese tables across the five primary folders.
+// Each RA1 edition supplies its table and all dialogue at one revision.
+const regionalArchives = {
+  tw: { // aelurum/ArknightsGameData
+    roguelike: {
+      revision:'d410def93ce625273635667a5509073be3dc6b33',
+      zh_TW:'60d44963504c77cdf81382b9552eafcb9153b461da19974693ded793b83e24d1',
+    },
+    sandbox: {
+      revision:'3c14731ed552fe5e86c9684185423734e4e981c8',
+      zh_TW:'2fcfa6fde5cf8ee22b3dc606464391601a145fb69ae6cebbc062c5aa0e4368f5',
+    },
+  },
+  cn: { // Kengxxiao/ArknightsGameData
+    sandbox: {
+      revision:'c9e02612fd2129653135c27b6e4409440caf14cf',
+      zh_CN:'2fe9f464b6cd3f179f616c6fd5c91fb3e0bedce49ba8d1237725cd8724d79d3b',
+    },
+  },
+};
+const locale = { en:'en_US', jp:'ja_JP', kr:'ko_KR', cn:'zh_CN', tw:'zh_TW' };
 // The main mirror has the V3 scripts and items but omits the localized
 // V3 hierarchy in these three editions. Use the stage importer's pinned
 // PuppiizSunniiz/ArknightsGameData_YoStar tables only for that hierarchy.
@@ -45,16 +66,14 @@ const git = args => execFileSync('git', args, {
   env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' }, maxBuffer:64 * 1024 * 1024,
 });
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-function table(repo, pack, history, language, name, historical = archived[name]) {
+function table(repo, pack, history, language, name, historical = regionalArchives[language]?.[name] ?? archived[name]) {
   const file = 'gamedata/excel/' + name + '_table.json';
-  if (historical && locale[language]) {
+  if (historical && Object.hasOwn(historical, locale[language])) {
     const bytes = fs.readFileSync(path.join(history, historical.revision, locale[language], file));
     assert.equal(sha256(bytes), historical[locale[language]], 'Wrong archive for ' + language + '/' + name);
     return { source:historical.revision, table:JSON.parse(bytes) };
   }
-  // In the current archive every legacy IS1/RA1 blob is the same Simplified
-  // Chinese file. It must not appear under the other language labels.
-  if (historical) assert.equal(language, 'cn');
+  if (historical) assert.ok(language === 'cn' && name === 'roguelike');
   const filename = language + '/' + file;
   const hash = git(['-C', repo, 'rev-parse', '--verify', revision + ':' + filename]).toString().trim();
   assert.match(hash, /^[a-f0-9]{40}$/);
@@ -168,17 +187,13 @@ function compile(repo, pack, history, language, levels, operations) {
   const read = name => table(repo, pack, history, language, name);
   const source = battleSource(repo, '-', pack, language);
   const themes = {};
-  if (language !== 'tw') {
-    const first = read('roguelike');
-    themes.rogue_0 = { source:first.source, groups:strategies(first.table) };
-    const desert = read('sandbox');
-    const theme = desert.table.sandboxActTables.act1sandbox;
-    const groups = reclamation(theme, desert.table.itemDatas, 'sandbox_0');
-    if (locale[language]) {
-      Object.assign(groups, originalScripts(source, path.join(history, desert.source), locale[language], theme, cleanLore));
-    }
-    themes.act1sandbox = { source:desert.source, groups, routes:locale[language] ? originalRoutes(groups) : undefined };
-  }
+  const first = read('roguelike');
+  themes.rogue_0 = { source:first.source, groups:strategies(first.table) };
+  const desert = read('sandbox');
+  const theme = desert.table.sandboxActTables.act1sandbox;
+  const groups = reclamation(theme, desert.table.itemDatas, 'sandbox_0');
+  Object.assign(groups, originalScripts(source, path.join(history, desert.source), locale[language], theme, cleanLore));
+  themes.act1sandbox = { source:desert.source, groups, routes:originalRoutes(groups) };
   const topics = read('roguelike_topic').table.details;
   for (let number = 1; number <= 6; number++) {
     const id = 'rogue_' + number;
@@ -189,7 +204,7 @@ function compile(repo, pack, history, language, levels, operations) {
   strategyTranscripts(source, topics, themes, operations);
   const ra = read('sandbox_perm').table;
   for (const id of ['sandbox_1', 'sandbox_2']) {
-    const mirror = id === 'sandbox_2' && locale[language]
+    const mirror = id === 'sandbox_2' && Object.hasOwn(v3Mirror, locale[language])
       ? table(repo, pack, history, language, 'sandbox_perm', v3Mirror) : undefined;
     if (mirror) assert.equal(mirror.table.basicInfo[id].topicName, ra.basicInfo[id].topicName);
     const detail = id === 'sandbox_1' ? ra.detail.SANDBOX_V2[id] :

@@ -275,13 +275,18 @@ of numbered episodes. Each language is a separate artifact. Read only the
 selected theme in the browser. The ten English themes contain 11,235 entries.
 
 Use the same `40b8daff` checkout, level checkout and local object directory as
-the battle importer. Put the nine historical and regional JSONs under
-`$HISTORY/<revision>/{en_US,ja_JP,ko_KR}/gamedata/excel/`. The importer
+the battle importer. Put the twelve historical and regional JSONs under
+`$HISTORY/<revision>/{en_US,ja_JP,ko_KR,zh_CN,zh_TW}/gamedata/excel/`. The importer
 checks their SHA-256 values before projecting each table.
 
 - `roguelike_table.json` uses [Fungimist's 2021 client](https://github.com/Kengxxiao/ArknightsGameData/blob/1be695b5f0b768dc2db6702fa6d0c9d8438ed601/en_US/gamedata/excel/roguelike_table.json),
-  also used by `scripts/build-is1-archive.mjs`.
-- `sandbox_table.json` uses [the Fire Within the Sand client](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/blob/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/excel/sandbox_table.json).
+  also used by `scripts/build-is1-archive.mjs`, for English, Japanese and Korean.
+  Use the [June 2021 Taiwan table](https://github.com/aelurum/ArknightsGameData/blob/d410def93ce625273635667a5509073be3dc6b33/zh_TW/gamedata/excel/roguelike_table.json)
+  for Traditional Chinese. The later Taiwan table at `cbe21b11` contains Simplified Chinese.
+- `sandbox_table.json` uses the Fire Within the Sand client for
+  [YoStar regions](https://github.com/PuppiizSunniiz/ArknightsGameData_YoStar/blob/0d714c5426d7f3d947607122eab688fa72d5f4eb/en_US/gamedata/excel/sandbox_table.json),
+  [Simplified Chinese](https://github.com/Kengxxiao/ArknightsGameData/tree/c9e02612fd2129653135c27b6e4409440caf14cf/zh_CN/gamedata)
+  or [Traditional Chinese](https://github.com/aelurum/ArknightsGameData/tree/3c14731ed552fe5e86c9684185423734e4e981c8/zh_TW/gamedata).
   Include the same revision's `gamedata/story/activities/act1sandbox/`
   directories `battleavg`, `guide` and `training` beside each edition's Excel
   directory. Each locale has 90 scripts with an aggregate digest over their
@@ -290,9 +295,9 @@ checks their SHA-256 values before projecting each table.
   for the missing V3 hierarchy only. V3 dialogue and items, the V2 tables,
   the Chinese V3 hierarchies and the 13 IS4 challenge books use `40b8daff`.
 - The present game archive repeats its Simplified Chinese IS1 and RA1
-  tables for every language. Use these files only for Chinese. Traditional
-  Chinese also lacks IS7 at the current pin. Missing themes use English
-  with an explicit fallback in the reader.
+  tables for every language. Use only the IS1 table for Simplified Chinese.
+  Traditional Chinese lacks IS7 at the current pin. The reader discloses
+  the English fallback for this theme.
 
 ~~~sh
 node "$DATA/importer/scripts/imports/story-lore.mjs" "$EN" "$OBJECTS" "$HISTORY" "$LEVELS" --check

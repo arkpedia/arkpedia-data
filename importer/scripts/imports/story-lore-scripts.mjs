@@ -254,6 +254,8 @@ const original = {
   en_US:'04bfca5f017d591650fb08b02e739238f975fbeb3fc06e2a72df6944725ece58',
   ja_JP:'88fb10f7e0ca99517a0823c7dd3ad96ef9fe0c5294e7e36c0172c305dd9f6b7c',
   ko_KR:'ed65c19087baae8958b876cb270c717e1d4c33a9b937d77286ff065ad7df3cde',
+  zh_CN:'251623d7fec1e496ebe3f1c11ade2b9bb0e77409aae9070b400faa5e676247da',
+  zh_TW:'27ad217a1a987ecc67b59a536f9c0c739e770a8890741b04a09458d529efec4b',
 };
 
 export function originalScripts(source, home, language, theme, clean) {

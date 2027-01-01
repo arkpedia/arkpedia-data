@@ -37,7 +37,14 @@ test('historical IS and RA originals remain distinct from identical Simplified C
   assert.equal(english.themes.act1sandbox.groups.scene[0].title, 'Difference Between Trees');
   assert.equal(read('cn').themes.rogue_0.source, english.revision);
   const tw = read('tw');
-  for (const id of ['rogue_0','rogue_6','act1sandbox']) assert.equal(tw.themes[id], undefined);
+  assert.equal(tw.themes.rogue_6, undefined);
+  assert.equal(tw.themes.rogue_0.source, 'd410def93ce625273635667a5509073be3dc6b33');
+  assert.equal(tw.themes.act1sandbox.source, '3c14731ed552fe5e86c9684185423734e4e981c8');
+  assert.equal(tw.themes.rogue_0.groups.scene[0].title, '紮營');
+  assert.equal(tw.themes.act1sandbox.groups.scene[0].title, '樹林的區別');
+  const cn = read('cn');
+  assert.equal(cn.themes.act1sandbox.source, 'c9e02612fd2129653135c27b6e4409440caf14cf');
+  assert.equal(cn.themes.act1sandbox.groups.scene[0].title, '树林的区别');
   assert.equal(Object.keys(english.themes.sandbox_2.groups)[0], 'item');
   assert.equal(english.themes.sandbox_2.groups.item.length, 381);
 });
@@ -118,7 +125,7 @@ test('Reclamation route IDs match the reference menu, preserving the source dial
 
 for (const [language, themes, count, targets] of [
   ['en',10,11235,2909], ['jp',10,11233,2909], ['kr',10,11234,2909],
-  ['cn',10,11217,2928], ['tw',7,9285,2525],
+  ['cn',10,11301,2928], ['tw',9,10209,2603],
 ]) test(language + ' has independently sourced text and complete in-theme references', () => {
   const data = read(language);
   assert.equal(data.version, 1);
@@ -135,7 +142,6 @@ for (const [language, themes, count, targets] of [
       lookup.set(row.kind + '/' + alias, row);
     }
     for (const row of entries(english.themes[id].groups)) {
-      if (id === 'act1sandbox' && language === 'cn' && row.lines) continue;
       const current = lookup.get(row.kind + '/' + row.id);
       assert.ok(current);
       assert.equal(current.next, row.next);
@@ -167,10 +173,6 @@ for (const [language, themes, count, targets] of [
   assert.equal(tutorial.id, 'tutorial_rogue4_d-tr');
   assert.equal(tutorial.lines.length, 12);
   for (const id of ['act1sandbox','sandbox_1']) {
-    if (id === 'act1sandbox' && ['cn','tw'].includes(language)) {
-      assert.equal(data.themes[id]?.routes, undefined);
-      continue;
-    }
     const shape = theme => theme.routes.map(({ id, after, parts }) => ({ id, after, parts }));
     assert.deepEqual(shape(data.themes[id]), shape(english.themes[id]));
     const remaining = new Set(data.themes[id].groups.dialogue.map(row => row.id));
@@ -183,6 +185,19 @@ for (const [language, themes, count, targets] of [
       assert.equal(historical.flatMap(row => [row.id,...(row.aliases ?? [])]).length, 89);
       assert.equal(historical.filter(row => row.kind === 'guide').length, 17);
       assert.ok(!historical.some(row => row.id === 'dialog_sandbox_0_default'));
+      // Follow every branch, including choices hidden behind game conditions.
+      // Some editions combine identical market records under aliases.
+      const layout = rows => rows.map(line => line.choices
+        ? line.choices.map(choice => [!!choice.conditional, layout(choice.lines)]) : !!line.speaker);
+      const byId = new Map(historical.flatMap(row => [row.id, ...(row.aliases ?? [])].map(key => [key, row])));
+      for (const row of entries(english.themes[id].groups).filter(row => row.lines)) {
+        for (const key of [row.id, ...(row.aliases ?? [])]) {
+          assert.equal(byId.get(key)?.kind, row.kind);
+          assert.deepEqual(layout(byId.get(key).lines), layout(row.lines), language + '/' + key);
+        }
+      }
+      const speaker = { en:'Liaison', jp:'連絡員', kr:'연락책', cn:'联络员', tw:'聯絡員' }[language];
+      assert.equal(byId.get('dialog_sandbox_0_main_1_click').lines[0].speaker, speaker);
     }
   }
   const first = data.themes.sandbox_1.groups;
