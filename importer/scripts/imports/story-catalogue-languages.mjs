@@ -6,11 +6,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chatLines } from './story-catalogue-supplement.mjs';
+import { chatLines, popupLines } from './story-catalogue-supplement.mjs';
 
 const folder = fileURLToPath(new URL('../../', import.meta.url));
 const version = '40b8daff438a09f3b560b807a8b1c69f16545fda';
-const primary = '70ea2f49ddc127b5018b486e6b0697ed9541152ac74c964953c8aae807178d2c';
+const primary = 'f354962b9f7efd446988d5656224ea81d3c688a6a8d11cb2c922ecc750a5a558';
 const locales = ['jp', 'kr', 'cn', 'tw'];
 const absentTW = ['uniequip_002_aphris', 'uniequip_002_mcnist', 'uniequip_003_blaze2', 'uniequip_003_reed2'];
 const git = (args, input) => execFileSync('git', args, {
@@ -166,9 +166,7 @@ function translate(section, language, tables, app) {
   }
   if (key.startsWith('obt/rogue/month_chat_')) return chatLines(raw.replace(/^\/\/.*$/gm, ''), actors, line);
   if (key.startsWith('activities/act17d7/act17d7_01')) {
-    const popup = [...raw.matchAll(/^\[PopupDialog\(dialogHead="\$avatar_(\w+)".*?\]\s*(.+)$/gmi)];
-    assert.equal(popup.length, raw.match(/^\[PopupDialog/gmi)?.length);
-    return popup.map(([, head, text]) => line(text, avatars[head]));
+    return popupLines(raw, avatars, line);
   }
   return /^\[header\b/i.test(raw) ? app.parseNativeStory(raw) : plain(raw);
 }

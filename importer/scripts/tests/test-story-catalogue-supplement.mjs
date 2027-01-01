@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { chatLines, legacyRogue } from '../imports/story-catalogue-supplement.mjs';
+import { chatLines, legacyRogue, popupLines } from '../imports/story-catalogue-supplement.mjs';
+import { normalizeStoryCommand } from '../imports/story-command.mjs';
 
 const data = JSON.parse(fs.readFileSync(new URL('../../story-catalogue-supplement.json', import.meta.url)));
 const groups = new Map(data.entries.map(row => [row.id, row]));
@@ -43,6 +44,86 @@ test('the archived sources supply only the three absent event groups and keep th
   assert.deepEqual(groups.get('act1sandbox').sections.map(s => s.index), [0,2,3,4]);
   assert.equal(section('act1sandbox', 4).path, 'activities/act1sandbox/level_act1sandbox_ending_3');
   assert.equal(section('act17d1', 0).path, 'activities/act17d1/level_act17d1_entry');
+});
+
+test('the archived Luo cutaways reuse the first illustration, and retain both misspelled cast fades', () => {
+  let background;
+  const expressions = new Set();
+  for (const episode of groups.get('act13mini').sections) {
+    for (const line of episode.lines) {
+      const changes = [...line.cues ?? [], ...line.endCues ?? []];
+      for (const frame of [line.frame, ...changes.map(c => c.kind === 'tableau' ? c : c.frame)]) {
+        for (const slot of ['l','m','r']) {
+          const file = frame?.[slot];
+          if (/^avg_npc_(?:598|604)_1#/.test(file)) expressions.add(file);
+        }
+      }
+    }
+  }
+  assert.equal(expressions.size, 17);
+  for (const [id, count] of [[598,10],[604,7]]) {
+    for (let i = 1; i <= count; i++) assert.ok(expressions.has('avg_npc_' + id + '_1#' + i + '$1.png'));
+  }
+  const art = section('act13mini', 0).lines.map(row => {
+    if (row.frame) background = row.frame.bg;
+    return background;
+  });
+  for (const index of [238,244,247]) assert.equal(art[index], 'images/31_luo_i1.png');
+  const episode = section('act13mini', 4).lines;
+  assert.equal(episode[6].frame.bg, 'images/31_luo_i2.png');
+  assert.deepEqual(episode[44].cues.filter(c => c.kind === 'scene' && c.plane === 'cast')
+    .slice(0, 2).map(c => c.duration), [.3, .5]);
+  assert.equal(normalizeStoryCommand('[Character(fadeime=0.3)]'), '[Character(fadetime=0.3)]');
+  for (const raw of ['[Character(fadeime=0.3,fadetime=1)]', '[name="X"]fadeime=0.3', '[Character(name="fadeime=1")]']) {
+    assert.equal(normalizeStoryCommand(raw), raw);
+  }
+});
+
+test('popup continuations retain their own speaker, emphasis, waits and addresses', () => {
+  const names = { user:'Reader' };
+  const line = (text, speaker) => ({ text, speaker });
+  const popup = '[PopupDialog(dialogHead="$avatar_user", animStyle="NoWait")]';
+  const input = [popup + 'First.', '[Delay(time=2)]', popup + '\\', 'Second.', '[Delay(time=2)]'].join('\r\n');
+  assert.deepEqual(popupLines(input, names, line), [
+    { text:'First.', speaker:'Reader' },
+    { text:'Second.', speaker:'Reader', textAt:2, endCues:[{ kind:'textEnd', at:2 }] },
+  ]);
+  assert.throws(() => popupLines(popup + '\\\n[Delay(time=1)]', names, line), /Malformed/);
+  assert.throws(() => popupLines(popup + '\\\n\nText.', names, line), /Malformed/);
+  assert.throws(() => popupLines(popup + 'Text.', {}, line), /speaker/);
+  for (const [part, n] of [[2,12],[3,2]]) {
+    const rows = section('act17d7', part).lines;
+    assert.equal(rows.length, n);
+    assert.equal(rows[0].textAt, undefined);
+    assert.ok(rows.slice(1).every(row => row.textAt === 2));
+    assert.deepEqual(rows.at(-1).endCues, [{ kind:'textEnd', at:2 }]);
+    assert.ok(rows.every(row => row.text.length > 1 && !/\\$|<@|<\/>/.test(row.text)));
+    for (const row of part === 2 ? rows.slice(4, 8) : rows) assert.equal(row.speaker, 'Rat King');
+    if (part === 2) for (const row of rows.slice(-2)) assert.ok(row.stageText[0].ink[0].bold);
+  }
+  const module = section('uniequip_003_lumen', 0).lines[8];
+  assert.ok(!module.text.includes('</>'));
+  assert.deepEqual(module.stageText[0].ink, [{ start:258, end:260, italic:true }]);
+});
+
+test('chat and award delays apply once per displayed row, including the selected reply', () => {
+  const line = (text, speaker) => ({ text, speaker });
+  const options = { first:{ optionScript:'intro', optionDesc:'Open', optionGoToScript:'activities/act21side/task/text_result' } };
+  const script = () => '[Obtain(id="key", delay=1.5)]';
+  const source = ['[Dialog(head="a",delay=0)]Next.', '[VoiceWithin(head="a",delay=0.5)]Here.',
+    '[Narration(delay=1)]Then.', '[OptionBranch(option0="first",delay=2)]'].join('\n');
+  const rows = chatLines(source, { a:'A' }, line, { item:{ key:'Key' }, options, script, key:'intro' });
+  assert.deepEqual(rows.map(row => row.textAt), [undefined, .5, 1, 2, undefined, 1.5]);
+  assert.ok(rows.every(row => !row.stageText));
+  for (const value of ['6', '-1', 'NaN']) {
+    assert.throws(() => chatLines('[Dialog(delay=' + value + ')]Wait.', {}, line));
+  }
+  const delays = data.entries.flatMap(group => group.sections)
+    .filter(row => /^(obt\/rogue\/month_chat_|activities\/(?:act29side\/chat_|act21side\/task\/))/.test(row.path))
+    .flatMap(row => row.lines).filter(row => row.textAt);
+  assert.equal(delays.length, 2415);
+  assert.ok(delays.every(row => row.textAt > 0 && row.textAt <= 5 && !row.branch));
+  assert.equal(delays.filter(row => row.decision).length, 17);
 });
 
 test('catalogue labels and holes retain their original indices', () => {

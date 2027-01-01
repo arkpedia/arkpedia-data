@@ -50,6 +50,12 @@ for (const [language, reflowCount] of [['jp',210], ['kr',53], ['cn',18], ['tw',2
     }
     assert.deepEqual([seen.size, Object.keys(data.episodes).length, reflow, decisions],
       [language === 'tw' ? 931 : 935, seen.size, reflowCount, 226]);
+    for (const part of [2,3]) {
+      const rows = data.episodes['act17d7/' + part].rows;
+      assert.ok(rows.every(row => row.text.length > 1 && !/\\$|<@|<\/>/.test(row.text)));
+      assert.ok(rows.every(row => !row.textAt && !row.endCues));
+      if (part === 2) for (const row of rows.slice(-2)) assert.ok(row.stageText[0].ink[0].bold);
+    }
   });
 }
 

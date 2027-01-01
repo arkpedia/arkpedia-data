@@ -4,7 +4,7 @@ const aliases = {
   character: {
     nameage:'name', foucs:'focus', fpcus:'focus', blo:'block', blok:'block', blockl:'block',
     fedetime:'fadetime', fadeitme:'fadetime', fadetim:'fadetime', fadtime:'fadetime',
-    fadetiem:'fadetime', fatetime:'fadetime', faetime:'fadetime',
+    fadetiem:'fadetime', fatetime:'fadetime', faetime:'fadetime', fadeime:'fadetime',
   },
   charslot: {
     bstrart:'bstart', ocus:'focus', foucs:'focus', pfrom:'posfrom', poasfrom:'posfrom', posform:'posfrom',

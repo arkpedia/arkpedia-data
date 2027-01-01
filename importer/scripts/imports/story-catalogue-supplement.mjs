@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { storyCues } from './story-cues.mjs';
 import { storySource } from './story-source.mjs';
+import { characterFile } from './story-illustrations.mjs';
 import { timoEntries } from '../lib/timo-chapters.mjs';
 import { timoSandboxRows } from '../lib/timo-library.mjs';
 
@@ -69,6 +70,44 @@ export function legacyRogue(id, topic, detail, reviewMeta, exists) {
   return groups;
 }
 
+// The chat delay also appears on choices and awards. Apply it once to
+// the whole row, independent of the text reveal speed. All five clients
+// use values in the same 0–5 second range.
+function chatWait(value) {
+  if (value === undefined) return {};
+  assert.match(value, /^(?:\d+(?:\.\d+)?|\.\d+)$/);
+  const textAt = Number(value);
+  assert.ok(textAt <= 5, 'Review unusually long chat delay');
+  return textAt ? { textAt } : {};
+}
+
+/** Popup bodies may continue on the next physical line. A continuation
+ * must never swallow a blank line, a delay or the next speaker. The
+ * explicit Delay after a popup belongs to the next row or to the outro. */
+export function popupLines(raw, names, line) {
+  const rows = [];
+  let wait = 0;
+  for (const input of raw.replace(/\\[ \t]*\r?\n[ \t]*(?=[^\s\[])/gu, ' ').split(/\r?\n/)) {
+    const value = input.trim();
+    if (!value || /^\[header\b/i.test(value)) continue;
+    const delay = /^\[delay\(time=([\d.]+)\)\]$/i.exec(value);
+    if (delay) {
+      wait += chatWait(delay[1]).textAt ?? 0;
+      assert.ok(wait <= 5, 'Review consecutive popup delays');
+      continue;
+    }
+    const popup = /^\[PopupDialog\(dialogHead="\$avatar_(\w+)"[^\]]*\)\][ \t]*(.+)$/i.exec(value);
+    assert.ok(popup && Object.hasOwn(names, popup[1]) && names[popup[1]], 'Unexpected popup command or speaker');
+    const text = popup[2].replace(/<@tu\.kw>([^<>]+)<\/>/gi, '<b>$1</b>');
+    assert.ok(!text.endsWith('\\') && !/<@|<\/>/.test(text), 'Malformed popup text');
+    rows.push({ ...line(text, names[popup[1]]), ...(wait && { textAt:wait }) });
+    wait = 0;
+  }
+  assert.ok(rows.length);
+  if (wait) rows.at(-1).endCues = [{ kind:'textEnd', at:wait }];
+  return rows;
+}
+
 export function chatLines(raw, names, line, { options, item, script, key } = {}) {
   const rows = [];
   for (const rawLine of raw.split(/\r?\n/)) {
@@ -76,7 +115,8 @@ export function chatLines(raw, names, line, { options, item, script, key } = {})
     if (!value) continue;
     const [, command, fields, text] = /^\[(\w+)(?:\((.*?)\))?\]\s*(.*)$/i.exec(value) ?? [];
     if (!command) { rows.push(line(value)); continue; }
-    const attr = Object.fromEntries(Array.from((fields ?? '').matchAll(/(\w+)\s*=\s*"([^"]*)"/g), m => [m[1], m[2]]));
+    const attr = Object.fromEntries(Array.from((fields ?? '').matchAll(/(\w+)\s*=\s*(?:"([^"]*)"|([^,\s]+))/g), m => [m[1], m[2] ?? m[3]]));
+    const wait = chatWait(attr.delay);
     switch (command.toLowerCase()) {
       case 'title':
         // IS2 uses an internal log key here. A witness statement is prose.
@@ -88,12 +128,12 @@ export function chatLines(raw, names, line, { options, item, script, key } = {})
       case 'dialog':
       case 'voicewithin':
       case 'narration':
-        if (text) rows.push(line(text, names[attr.head] ?? names[attr.style]));
+        if (text) rows.push({ ...line(text, names[attr.head] ?? names[attr.style]), ...wait });
         break;
       case 'obtain': {
         const name = item?.[attr.id];
         assert.ok(name, 'Unknown item ' + attr.id);
-        rows.push(line(name));
+        rows.push({ ...line(name), ...wait });
         break;
       }
       case 'optionbranch': {
@@ -102,7 +142,7 @@ export function chatLines(raw, names, line, { options, item, script, key } = {})
         assert.ok(choices.length && choices.every(c => c?.optionDesc && normalize(c.optionScript) === key));
         const decision = choices.map((c, i) => ({ value: String(i + 1), label: c.optionDesc }));
         const at = rows.length;
-        rows.push({ kind: 'choice', text: decision.map(c => c.value + '. ' + c.label).join('\n'), decision });
+        rows.push({ kind: 'choice', text: decision.map(c => c.value + '. ' + c.label).join('\n'), decision, ...wait });
         for (const [i, choice] of choices.entries()) {
           if (!choice.optionGoToScript) continue;
           const next = normalize(choice.optionGoToScript);
@@ -131,6 +171,19 @@ export function buildSupplement(root, app, archive) {
   const { backgrounds, revision: artRevision } = read(new URL('./story-art-index.json', import.meta.url));
   const characters = read(new URL('./story-characters.json', import.meta.url)).paths;
   const pictures = new Set(backgrounds);
+  // The six archived Luo scripts predate the current AVG tree. The app
+  // resolves exactly these two CGs from the NPC archive's fixed revision.
+  const miniPictures = new Set([...pictures, 'images/31_luo_i1.png', 'images/31_luo_i2.png']);
+  // These expressions are absent from both portrait trees. Preserve each
+  // original identifier in the slot and its motions. For this revision
+  // the reader maps them to two static portraits from its NPC archive.
+  const miniCharacters = [...characters];
+  for (const [npc, faces] of [[598,10], [604,7]]) {
+    for (let n = 1; n <= faces; n++) {
+      const key = 'avg_npc_' + npc + '_1#' + n + '$1';
+      if (!characterFile(key)) miniCharacters.push(key + '.png');
+    }
+  }
   const cue = storyCues(read(path.join(game, 'story/story_variables.json')));
   const meta = table('story_review_meta');
   const operators = table('character');
@@ -153,7 +206,8 @@ export function buildSupplement(root, app, archive) {
       const result = cue(command);
       return result && !/music|sound/i.test(result.kind) ? result : undefined;
     };
-    const source = storySource(raw, key, pictures, characters, visual);
+    const mini = key.startsWith('activities/act13mini/');
+    const source = storySource(raw, key, mini ? miniPictures : pictures, mini ? miniCharacters : characters, visual);
     assert.ok(source, 'Empty or video-only script ' + key);
     return app.parseNativeStory(source.text, source.frames, source.cues);
   }
@@ -174,7 +228,8 @@ export function buildSupplement(root, app, archive) {
     assert.equal(mod.uniEquipId, id);
     assert.deepEqual(chapters[id], [[0, '', mod.uniEquipName, '']]);
     // Bracketed text is part of module prose, never an AVG instruction.
-    put(id, chapters[id][0], id, plain(mod.uniEquipDesc));
+    // Lumen's third module ends one italic span with the short close.
+    put(id, chapters[id][0], id, plain(mod.uniEquipDesc.replace(/(<i>[^<>\r\n]*)<\/>/gi, '$1</i>')));
   }
 
   const rogue = table('roguelike_topic');
@@ -283,9 +338,7 @@ export function buildSupplement(root, app, archive) {
         put(id, slot, key, episode(key));
       } else if (id === 'act17d7' && name === 'Part ' + (index - 1)) {
         const key = 'activities/act17d7/act17d7_01' + (index === 2 ? 'a' : 'b');
-        const popup = [...script(key).matchAll(/^\[PopupDialog\(dialogHead="\$avatar_(\w+)".*?\]\s*(.+)$/gmi)];
-        assert.ok(popup.length && popup.length === script(key).match(/^\[PopupDialog/gmi)?.length);
-        put(id, slot, key, popup.map(([, head, text]) => line(text, { emperor:'Emperor', mousek:'Rat King' }[head])));
+        put(id, slot, key, popupLines(script(key), { emperor:'Emperor', mousek:'Rat King' }, line));
       } else throw Error('Unexpected extra ' + id + '/' + index);
     }
   }
