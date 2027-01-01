@@ -394,6 +394,38 @@ node scripts/content/seed-story-offline.mjs "$DATA"
 STORY_LOCAL_DATA_ROOT="$DATA" node --test scripts/content/seed-story-offline.test.mjs
 ~~~
 
+**Regional Story titles.** `importer/story-language-titles.json` contains
+only chapter and section labels for the English reader addresses in
+`cd758bf6`. The importer checks the original Git blob ID of each regional
+table against the [game tree](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda).
+Review titles require the same chapter ID, story ID and script path. The
+English code, name and before/after tag determine the original sparse
+address. All equivalent pairs must agree. Other labels come from archive
+IDs and paths, activity and sandbox topics, operator and equipment IDs,
+Integrated Strategies ending and monthly records, and the confirmed mode
+name in the Stationary Security Service dialogue. The first Integrated
+Strategies season uses historical client titles from `importer/story-lore`,
+including the Traditional Chinese endings, to avoid a duplicated source.
+
+Run the following from the data worktree with an existing game checkout
+`$EN` containing the pinned tree. The optional bare object store
+`$OBJECTS` supplies regional blobs. Use `-` for a complete checkout.
+`$TABLES` may contain exact local blobs named
+`<region>-<table>_table.json`, for example `tw-story_review_table.json`.
+The importer disables Git lazy fetching. Omit `--check` only to regenerate.
+
+~~~sh
+node importer/scripts/imports/story-language-titles.mjs "$EN" "$OBJECTS" "$TABLES" --check
+node --test importer/scripts/tests/test-story-language-titles.mjs
+~~~
+
+After a verified local data commit, record the commit, source and package
+in the app's `config/story-language-titles.json`. Use the SHA-256 of the
+exact source file and each compact `JSON.stringify(editions[region])`
+plus one newline as the four output digests. Run the offline seed and cold
+and warm test above. A title alone gives no assurance of a playable script.
+English navigation labels with no verified name remain in English.
+
 The live app refreshes `story-library.json` and `story-chapters.json` for the
 external reader. Leave those files untouched. The native importer starts with
 that catalogue and restores its own published section numbers for each ID in
