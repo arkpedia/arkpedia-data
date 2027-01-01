@@ -87,16 +87,19 @@ for (const language of ['en','jp','kr','cn','tw']) {
     assert.equal(data.language, language);
     assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
     const expected = structure(english);
-    if (language === 'tw') delete expected.act13mini;
-    else {
-      const stage = data.chapters.act13mini[0];
-      assert.ok(stage.parts.every(part => part.archiveRevision === (language === 'cn'
-        ? 'c9e02612fd2129653135c27b6e4409440caf14cf' : 'e51a17c62db332f19f1b031095c3cd6d2472d5c4')));
-      assert.equal(stage.parts[0].rows[1].speaker, { en:'Ink Spirit', jp:'墨魎', kr:'묵량', cn:'墨魉' }[language]);
+    const stage = data.chapters.act13mini[0];
+    const archive = language === 'tw' ? '4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc' :
+      language === 'cn' ? 'c9e02612fd2129653135c27b6e4409440caf14cf' : 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
+    assert.ok(stage.parts.every(part => part.archiveRevision === archive));
+    assert.equal(stage.parts[0].rows[1].speaker, { en:'Ink Spirit', jp:'墨魎', kr:'묵량', cn:'墨魉', tw:'墨魎' }[language]);
+    if (language === 'tw') {
+      assert.deepEqual(stage.parts.map(part => part.oid),
+        ['5558af766300f4ee8bc49a4137dc771575992d0f','e331024bfdaca8ca7cb28a4de8809a1e8d12feb2']);
+      assert.deepEqual(stage.parts.flatMap(part => part.rows.map(row => row.speaker)), ['羅小黑','墨魎','夕','羅小黑','夕']);
     }
     assert.deepEqual(structure(data), expected);
     const rows = Object.values(data.chapters).flat().flatMap(stage => stage.parts).flatMap(part => part.rows);
-    assert.equal(rows.filter(row => row.speaker).length, language === 'tw' ? 1668 : 1673);
+    assert.equal(rows.filter(row => row.speaker).length, 1673);
     const babel = data.chapters.act33side.find(s => s.stageId === 'act33side_09');
     assert.deepEqual([babel.anchor, babel.code], [18, 'BB-9']);
     assert.deepEqual(babel.parts.map(p => p.path.split('_').at(-1)), ['a1','a2','b','c','e','s','f']);

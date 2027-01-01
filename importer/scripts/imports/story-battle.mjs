@@ -292,11 +292,13 @@ export function transcript(raw, identify) {
 // Require the exact level, trigger sequence and both files for an edition.
 const bwArchive = 'e51a17c62db332f19f1b031095c3cd6d2472d5c4';
 const bwChinese = 'c9e02612fd2129653135c27b6e4409440caf14cf';
+const bwTaiwan = '4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc';
 const bwFiles = {
   en:[bwArchive, 'gamedata/en_US', 'e48fbab6a1575eebaa594f59de9dc2a459ca236b', '9aa20bcb496c540f215a225e31abada34f89060b'],
   jp:[bwArchive, 'gamedata/ja_JP', 'a4bf24ac05e01e4c308f13f667afbb4aa6e422b3', 'fbe4ca8761d4afd57463c5379bea39765f55ebb6'],
   kr:[bwArchive, 'gamedata/ko_KR', '9fbc5e93189fb61dcbc4f4a4843fa7adc53a5a7e', '055c672d4493ebc691d9bd9f014733597472cfb6'],
   cn:[bwChinese, 'zh_CN/gamedata', 'a2a1c6adcd36a4bebfe9d7131c35f56f37238397', '084c2877d713aadc6984ddc28c39fccf565ba190'],
+  tw:[bwTaiwan, 'zh_TW/gamedata', '5558af766300f4ee8bc49a4137dc771575992d0f', 'e331024bfdaca8ca7cb28a4de8809a1e8d12feb2'],
 };
 function checkedArchive(directory, file, oid) {
   const bytes = fs.readFileSync(path.join(directory, file));
@@ -310,13 +312,17 @@ export function archivedStage(en, directory) {
   assert.deepEqual([stageId, zoneId, code, title, level], ['act13mini_s01', 'act13mini_zone1',
     'BW-S-1', 'Protect Ah Gen', 'activities/act13mini/level_act13mini_sub-1-1']);
   assert.ok(!en.index.has('levels/' + level + '.json'));
-  const file = bwChinese + '/zh_CN/gamedata/levels/' + level + '.json';
-  const raw = checkedArchive(directory, file, 'd4d79b706ab3c54c43b1ef35d40e910379bcf6c4');
-  // The archived Kengxxiao level uses numeric action kinds. This exact
-  // file has two type-2 actions in wave 0, fragments 2 and 5.
-  const paths = JSON.parse(raw).waves.flatMap(wave => wave.fragments.flatMap(fragment =>
-    fragment.actions.filter(action => action.actionType === 2).map(action => action.key)));
-  assert.deepEqual(paths, ['activities/act13mini/level/act13mini_sub1-1_a', 'activities/act13mini/level/act13mini_sub1-1_b']);
+  // Both archived levels independently call the same scripts. Require
+  // matching wave and fragment indices before accepting either locale.
+  const paths = ['activities/act13mini/level/act13mini_sub1-1_a', 'activities/act13mini/level/act13mini_sub1-1_b'];
+  for (const [language, oid] of [['cn','d4d79b706ab3c54c43b1ef35d40e910379bcf6c4'],
+    ['tw','7b1a6e9fa71d4229b3f45b6faf520122baf61d6e']]) {
+    const [commit, locale] = bwFiles[language];
+    const raw = checkedArchive(directory, commit + '/' + locale + '/levels/' + level + '.json', oid);
+    const calls = JSON.parse(raw).waves.flatMap((wave, w) => wave.fragments.flatMap((fragment, f) =>
+      fragment.actions.filter(action => action.actionType === 2).map(action => [w, f, action.key])));
+    assert.deepEqual(calls, [[0,2,paths[0]], [0,5,paths[1]]]);
+  }
   const book = en.table('story_review').act13mini.infoUnlockDatas;
   assert.deepEqual(book.map(item => item.storyTxt), [1,2,3,4,5,6].map(i => 'activities/act13mini/level_act13mini_st0' + i));
   // Timo ends this vignette with Chill Out, eight battle-only entries
@@ -355,16 +361,14 @@ function compile(input, stages, language, archive, bw) {
     if (stage.source === 'TA-11') assert.deepEqual(parts.map(part => part.rows.length), [25]);
     if (parts.length) (chapters[id] ??= []).push({ ...stage, parts });
   }
-  if (Object.hasOwn(bwFiles, language)) {
-    assert.ok(!chapters.act13mini);
-    // The NPC portrait is followed by an explicitly named Ink Spirit
-    // line in each matching region's Invitation to Wine 04 before-story.
-    const reference = input.read('story/activities/act15side/level_act15side_04_beg.txt');
-    const spirit = /\[Character\(name="avg_npc_143#1",[^\]]+\]\s*\[delay\([^\]]+\]\s*\[name="([^"]+)"\]/i.exec(reference);
-    assert.ok(spirit && JSON.parse(input.read('story/story_variables.json')).avatar_spsbr === 'npc_143');
-    const name = head => head === '$avatar_spsbr' ? spirit[1] : identify(head);
-    chapters.act13mini = [archiveTranscript(bw, archive, language, name, input)];
-  }
+  assert.ok(!chapters.act13mini);
+  // The NPC portrait is followed by an explicitly named Ink Spirit
+  // line in each matching region's Invitation to Wine 04 before-story.
+  const reference = input.read('story/activities/act15side/level_act15side_04_beg.txt');
+  const spirit = /\[Character\(name="avg_npc_143#1",[^\]]+\]\s*\[delay\([^\]]+\]\s*\[name="([^"]+)"\]/i.exec(reference);
+  assert.ok(spirit && JSON.parse(input.read('story/story_variables.json')).avatar_spsbr === 'npc_143');
+  const name = head => head === '$avatar_spsbr' ? spirit[1] : identify(head);
+  chapters.act13mini = [archiveTranscript(bw, archive, language, name, input)];
   return { version:1, revision, language, chapters };
 }
 
@@ -387,11 +391,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     const data = compile(language === 'en' ? en : source(repo, levels, pack, language), stages, language, archive, bw);
     const shape = structure(data);
     if (!primary) primary = shape;
-    else {
-      const expected = { ...primary };
-      if (!Object.hasOwn(bwFiles, language)) delete expected.act13mini;
-      assert.deepEqual(shape, expected, 'Battle scripts must retain the English stage and choice addresses');
-    }
+    else assert.deepEqual(shape, primary, 'Battle scripts must retain the English stage and choice addresses');
     const bytes = JSON.stringify(data) + '\n';
     const file = path.join(directory, language + '.json');
     if (option === '--check') assert.equal(fs.readFileSync(file, 'utf8'), bytes);

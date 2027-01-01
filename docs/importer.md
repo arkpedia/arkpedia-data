@@ -214,8 +214,8 @@ inferred from game triggers and titles. No current Timo CC page was available.
 ### Optional in-battle transcripts
 
 The five `importer/story-battle/*.json` files contain text and response
-options for 180 distinct stages in 71 existing chapters. Traditional Chinese
-has 179 stages in 70 chapters. Each stage keeps
+options for 180 distinct stages in 71 existing chapters in each language.
+Each stage keeps
 its own stage ID, game level, source paths and exact regional blob IDs.
 Its anchor is a placement hint in the archived catalogue. Never treat it
 as a numbered episode, marked part or progress address.
@@ -226,13 +226,14 @@ use a second levels checkout and a Git object pack containing the missing
 blobs. The importer verifies every primary object against the same tree
 and disables lazy fetching. Set `ARCHIVE` as for the catalogue below.
 BW-S-1 also requires the [archived level and Chinese text](https://github.com/Kengxxiao/ArknightsGameData/tree/c9e02612fd2129653135c27b6e4409440caf14cf/zh_CN/gamedata)
-at `c9e02612…/zh_CN/gamedata`. Its level is
+at `c9e02612…/zh_CN/gamedata` and the [Taiwan client](https://github.com/aelurum/ArknightsGameData/tree/4fca9d4bb1fe0e7594e3004b9bb7326a19939ffc/zh_TW/gamedata)
+at `4fca9d4b…/zh_TW/gamedata`. Use both copies of
 `levels/activities/act13mini/level_act13mini_sub-1-1.json`.
 Under the corresponding English, Japanese, Korean and Chinese roots,
 include `story/activities/act13mini/level/act13mini_sub1-1_{a,b}.txt`.
-Every archived object has its own Git blob ID. Wave zero calls the two
-scripts in fragments 2 and 5. No Taiwanese script was verified for this
-stage. The menu keeps Chill Out as its final numbered episode.
+Every archived object has its own Git blob ID. Both levels must call
+the two scripts in wave zero, fragments 2 and 5. The menu keeps Chill
+Out as its final numbered episode.
 
 ~~~sh
 node "$DATA/importer/scripts/imports/story-battle.mjs" "$EN" "$LEVELS" "$OBJECTS" "$ARCHIVE" --check
