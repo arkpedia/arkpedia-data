@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { battleSource } from './story-battle.mjs';
+import { challengeBooks, levelBindings, reclamationScripts } from './story-lore-scripts.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
@@ -29,12 +31,20 @@ const archived = {
   },
 };
 const locale = { en:'en_US', jp:'ja_JP', kr:'ko_KR' };
+// The main mirror has the V3 scripts and items but omits the localized
+// V3 hierarchy in these three editions. Use the stage importer's pinned
+// PuppiizSunniiz/ArknightsGameData_YoStar tables only for that hierarchy.
+const v3Mirror = {
+  revision:'57c5d4b7459e0ea015fe3a106a3a89fdbda7d98b',
+  en_US:'c103028b3673c7c5640aaf77222738f6b068b0e9efd2dc84a911ee38a5cccad5',
+  ja_JP:'a9b5df14cc785c44d3058d51c47dc4f084099d25ec28161fac4ed340c8a3f9ff',
+  ko_KR:'a18231f60a58851ca3f3c9d82c58d6411296ae43f1b90ee83cda7d4b91421aa0',
+};
 const git = args => execFileSync('git', args, {
   env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' }, maxBuffer:64 * 1024 * 1024,
 });
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-function table(repo, pack, history, language, name) {
-  const historical = archived[name];
+function table(repo, pack, history, language, name, historical = archived[name]) {
   const file = 'gamedata/excel/' + name + '_table.json';
   if (historical && locale[language]) {
     const bytes = fs.readFileSync(path.join(history, historical.revision, locale[language], file));
@@ -131,8 +141,8 @@ export function reclamation(theme, items, prefix) {
   const { add, finish } = records();
   const entrances = new Set(values(theme?.eventData ?? theme?.eventDatas).map(event => event.enterSceneId ?? event.eventSceneId));
   for (const v of values(theme?.eventSceneData ?? theme?.eventSceneDatas)) {
-    const id = v.eventSceneId ?? v.choiceSceneId;
-    const choices = v.choiceIds ?? v.choices;
+    const id = v.eventSceneId ?? v.choiceSceneId ?? v.sceneId;
+    const choices = v.choiceIds ?? v.choices ?? v.choiceIdList;
     add('scene', id, v.title, v.desc ?? v.description, null, {
       choices:choices?.length ? choices : undefined, entrance:entrances.has(id) || undefined,
     });
@@ -153,8 +163,9 @@ export function reclamation(theme, items, prefix) {
   return finish();
 }
 
-function compile(repo, pack, history, language) {
+function compile(repo, pack, history, language, levels) {
   const read = name => table(repo, pack, history, language, name);
+  const source = battleSource(repo, '-', pack, language);
   const themes = {};
   if (language !== 'tw') {
     const first = read('roguelike');
@@ -169,27 +180,37 @@ function compile(repo, pack, history, language) {
     if (language === 'tw' && number === 6) { assert.equal(topics[id], undefined); continue; }
     themes[id] = { source:revision, groups:strategies(topics[id]) };
   }
+  themes.rogue_3.groups.challenge = challengeBooks(source, topics.rogue_3, cleanLore);
   const ra = read('sandbox_perm').table;
   for (const id of ['sandbox_1', 'sandbox_2']) {
-    const detail = ra.detail.SANDBOX_V2?.[id];
-    const groups = reclamation(detail, ra.itemData, id);
-    if (!Object.keys(groups).length) continue;
+    const mirror = id === 'sandbox_2' && locale[language]
+      ? table(repo, pack, history, language, 'sandbox_perm', v3Mirror) : undefined;
+    if (mirror) assert.equal(mirror.table.basicInfo[id].topicName, ra.basicInfo[id].topicName);
+    const detail = id === 'sandbox_1' ? ra.detail.SANDBOX_V2[id] :
+      (mirror?.table ?? ra).detail.SANDBOX_V3[id];
+    const archive = reclamation(detail, ra.itemData, id);
+    // Preserve the existing first page of the Relaunch Anchor archive.
+    const groups = id === 'sandbox_2' ? { item:archive.item, ...archive } : archive;
     assert.equal(ra.basicInfo[id].topicId, id);
-    themes[id] = { source:revision, groups };
+    const scripts = reclamationScripts(source, id, detail, levels, cleanLore);
+    Object.assign(groups, scripts);
+    themes[id] = { source:revision, metadata:mirror?.source, groups };
   }
   return { version:1, revision, language, themes };
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  const [repo, pack, history, option] = process.argv.slice(2);
+  const [repo, pack, history, ...options] = process.argv.slice(2);
   assert.ok(repo && pack && history, 'Pass source checkout, regional object directory or -, and historical table folder');
+  const check = options.includes('--check');
+  const levels = levelBindings(battleSource(repo, options.find(arg => arg !== '--check') ?? '-', pack, 'en'));
   const folder = path.join(root, 'story-lore');
-  if (option !== '--check') fs.mkdirSync(folder, { recursive:true });
+  if (!check) fs.mkdirSync(folder, { recursive:true });
   for (const language of languages) {
-    const data = compile(repo, pack, history, language);
+    const data = compile(repo, pack, history, language, levels);
     const bytes = JSON.stringify(data) + '\n';
     const file = path.join(folder, language + '.json');
-    if (option === '--check') assert.ok(fs.readFileSync(file, 'utf8') === bytes, 'Stale lore projection ' + language);
+    if (check) assert.ok(fs.readFileSync(file, 'utf8') === bytes, 'Stale lore projection ' + language);
     else fs.writeFileSync(file, bytes);
     console.log(language, Object.keys(data.themes).length, Buffer.byteLength(bytes), sha256(bytes));
   }

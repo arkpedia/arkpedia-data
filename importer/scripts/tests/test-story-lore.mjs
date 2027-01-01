@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { cleanLore, reclamation, strategies } from '../imports/story-lore.mjs';
+import { fieldBindings, fieldTranscript } from '../imports/story-lore-scripts.mjs';
 
 const read = language => JSON.parse(fs.readFileSync(new URL('../../story-lore/' + language + '.json', import.meta.url)));
 const english = read('en');
@@ -37,7 +38,7 @@ test('historical IS and RA originals remain distinct from identical Simplified C
   assert.equal(read('cn').themes.rogue_0.source, english.revision);
   const tw = read('tw');
   for (const id of ['rogue_0','rogue_6','act1sandbox']) assert.equal(tw.themes[id], undefined);
-  assert.deepEqual(Object.keys(english.themes.sandbox_2.groups), ['item']);
+  assert.equal(Object.keys(english.themes.sandbox_2.groups)[0], 'item');
   assert.equal(english.themes.sandbox_2.groups.item.length, 381);
 });
 
@@ -53,16 +54,50 @@ test('empty boss and blank scene and choice are excluded, unique records and aut
       related += scene.choices?.length ?? 0;
     } else assigned += scene.choices?.length ?? 0;
   }
-  assert.deepEqual([related, assigned, events], [149,415,65]);
+  assert.deepEqual([related, assigned, events], [149,523,65]);
   const phantom = english.themes.rogue_1.groups;
   const scene = phantom.scene.find(row => row.id === 'scene_ent3_enter');
   assert.ok(scene.choices.includes('choice_ent3_1'));
   assert.equal(phantom.choice.find(row => row.id === 'choice_ent3_1').next, 'scene_ent3_1');
 });
 
+test('field replies attach to explicit references, with conditional and nested replies kept distinct', () => {
+  const raw = [
+    '[name="???"]Hello.',
+    '[decision(option1="Ask", value1="1.1", option2="Leave", value2="1.2")]',
+    '[predicate(references="1.1", visibleCondition="c0")]',
+    '[decision(option1="Why?", value1="v11_0")]',
+    '[predicate(references="v11_0", selectableCondition="c1")]',
+    '[dialog]A rustle.',
+    '[end]',
+    '[predicate(references="1.2")]',
+    '[isAvatarRight="TRUE"]Later.',
+    '[end]',
+  ].join('\n');
+  const rows = fieldTranscript(raw, cleanLore);
+  assert.deepEqual(rows[0], { speaker:'???', text:'Hello.' });
+  const [ask, leave] = rows[1].choices;
+  assert.ok(ask.conditional && ask.lines[0].choices[0].conditional);
+  assert.deepEqual(ask.lines[0].choices[0].lines, [{ text:'A rustle.' }]);
+  assert.deepEqual(leave, { label:'Leave', lines:[{ text:'Later.' }] });
+  assert.throws(() => fieldTranscript(raw.replace('references="1.2"', 'references="1.3"'), cleanLore), /Unmatched reply/);
+  assert.throws(() => fieldTranscript(raw.split('[predicate')[0], cleanLore), /lost its response/);
+  assert.throws(() => fieldTranscript('[unknown]A visible line', cleanLore), /Unmapped/);
+  assert.throws(() => fieldBindings({ dialogData:[{ dialogId:'test' }] }, []), /Unassigned NPC/);
+});
+
+test('the 13 IS4 challenge books follow the archive sort IDs, not lexicographic filenames', () => {
+  const rows = english.themes.rogue_3.groups.challenge;
+  assert.deepEqual(rows.map(row => row.id), Array.from({ length:13 }, (_,index) =>
+    'rogue_3_challenge_story_' + String(index + 1).padStart(2,'0')));
+  assert.equal(rows[0].text, 'Failed Expedition Record');
+  assert.match(rows[0].detail, /Rhine Lab Scientific Investigation Section/);
+  assert.equal(rows.at(-1).text, 'Vision of Endings');
+});
+
 for (const [language, themes, count, targets] of [
-  ['en',10,10690,2909], ['jp',10,10690,2909], ['kr',10,10690,2909],
-  ['cn',10,10756,2928], ['tw',7,8824,2525],
+  ['en',10,11150,2909], ['jp',10,11148,2909], ['kr',10,11150,2909],
+  ['cn',10,11216,2928], ['tw',7,9284,2525],
 ]) test(language + ' has independently sourced text and complete in-theme references', () => {
   const data = read(language);
   assert.equal(data.version, 1);
@@ -74,6 +109,10 @@ for (const [language, themes, count, targets] of [
     const rows = entries(theme.groups);
     const lookup = new Map(rows.map(row => [row.kind + '/' + row.id, row]));
     assert.equal(lookup.size, rows.length);
+    for (const row of rows) for (const alias of row.aliases ?? []) {
+      assert.ok(!lookup.has(row.kind + '/' + alias));
+      lookup.set(row.kind + '/' + alias, row);
+    }
     for (const row of entries(english.themes[id].groups)) {
       const current = lookup.get(row.kind + '/' + row.id);
       assert.ok(current);
@@ -84,6 +123,7 @@ for (const [language, themes, count, targets] of [
       total++;
       assert.ok(row.title.trim());
       assert.doesNotMatch([row.title, row.text, row.detail].join(' '), /<@|<\/>|<color|<\/color>|\\n/i);
+      if (row.lines) assert.doesNotMatch(JSON.stringify(row.lines), /<@|<\/>|<color|<\/color>|\{nickname\}|\[name=/i);
       if (row.choices) for (const choice of row.choices) assert.ok(lookup.has('choice/' + choice));
       if (row.next) {
         assert.equal(row.kind, 'choice');
@@ -93,4 +133,31 @@ for (const [language, themes, count, targets] of [
     }
   }
   assert.deepEqual([total, next], [count,targets]);
+  const first = data.themes.sandbox_1.groups;
+  const second = data.themes.sandbox_2.groups;
+  assert.equal(data.themes.sandbox_2.metadata, ['cn','tw'].includes(language) ? undefined :
+    '57c5d4b7459e0ea015fe3a106a3a89fdbda7d98b');
+  assert.deepEqual(['scene','choice','route','quest','stage','item'].map(k => second[k].length), [36,108,8,37,29,381]);
+  assert.deepEqual(second.other.map(row => row.id), ['dialog_sandbox2_11_a']);
+  assert.equal(second.other[0].lines.length, 2);
+  const scripts = [...entries(first), ...entries(second)].filter(row => row.lines);
+  const keys = scripts.flatMap(row => [row.id, ...(row.aliases ?? [])]);
+  assert.equal(keys.length, 180 + 53);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(scripts.length, language === 'jp' ? 227 : 229);
+  assert.equal(new Set(scripts.map(row => JSON.stringify(row.lines))).size, scripts.length);
+  const counts = [0,0,0,0];
+  function countLines(lines, weight) {
+    for (const line of lines) {
+      if (line.speaker) counts[0] += weight;
+      if (line.text && !line.speaker) counts[1] += weight;
+      if (line.choices) counts[2] += weight;
+      for (const option of line.choices ?? []) {
+        counts[3] += weight;
+        countLines(option.lines, weight);
+      }
+    }
+  }
+  for (const row of scripts) if (row.kind !== 'guide') countLines(row.lines, 1 + (row.aliases?.length ?? 0));
+  assert.deepEqual(counts, [1066,148,206,313]);
 });
