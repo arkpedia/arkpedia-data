@@ -1,5 +1,5 @@
 /** Optional Story text metadata. Run offline with a local ArknightsGamedata checkout,
- * an optional regional object store and optional directory of <lang>-story_review_table.json.
+ * an optional regional object store and optional directory of <lang>-<name>_table.json.
  * Verify each input against the pinned tree. Only labels are emitted, without scripts or media. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sandboxDetail } from './story-lore.mjs';
 
 const root = new URL('../../../', import.meta.url);
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
@@ -71,11 +72,86 @@ export function reviewTitles(id, parts, source, local) {
   return result;
 }
 
+// Codes can repeat across events and an operation may have a different name
+// from its before/after episode. Join the stage ID and actual level instead.
+export function battleTitles(chapters, english, local) {
+  const result = new Map();
+  const seen = new Set();
+  // Original and rerun clients can attach the same level to different zones.
+  const zone = value => value?.replace(/^(act\d+)sre_zone/, '$1side_zone');
+  for (const [chapter, rows] of Object.entries(chapters)) {
+    result.set(chapter, rows.map(({ stageId, code, title:original, level }) => {
+      const source = english[stageId], target = local[stageId];
+      assert.ok(!seen.has(stageId) && source?.stageId === stageId && target?.stageId === stageId &&
+        source.code === code && target.code === code && source.name === original &&
+        level && norm(source.levelId) === level && norm(target.levelId) === level &&
+        source.zoneId && zone(source.zoneId) === zone(target.zoneId) && target.name?.trim(),
+      'Unverified battle title ' + chapter + '/' + stageId);
+      seen.add(stageId);
+      return { stageId, code, original, title:target.name.trim() };
+    }));
+  }
+  return result;
+}
+
+/** RA quest order differs from the sparse shelf order. Use the precise
+ * story paths within each quest for the five RA2 and seven RA3 titles. */
+export function questTitles(english, local) {
+  const result = new Map();
+  for (const [id, quest] of Object.entries(english)) {
+    const rows = values(quest.avgDataList);
+    const candidates = values(local[id]?.avgDataList);
+    assert.equal(candidates.length, rows.length);
+    for (const row of rows) {
+      const file = norm(row.avgId);
+      const [other, duplicate] = candidates.filter(value => norm(value.avgId) === file);
+      assert.ok(file && row.avgName?.trim() && !result.has(file) && !duplicate && other?.avgName?.trim(),
+        'Unverified Reclamation quest ' + id + '/' + file);
+      result.set(file, other.avgName.trim());
+    }
+  }
+  return result;
+}
+
+/** Only the second node title is localized. Some records carry only the
+ * operation code, which cannot replace an episode name. */
+export function zoneTitles(english, local) {
+  const result = new Map();
+  const before = english.mainlineAdditionInfo.main_9, after = local.mainlineAdditionInfo.main_9;
+  assert.ok(before.zoneId === 'main_9' && before.zoneId === after.zoneId &&
+    before.buttonStyle === 'RECAP' && before.buttonStyle === after.buttonStyle &&
+    before.buttonName === 'Recap' && after.buttonName?.trim() && before.recapId &&
+    norm(before.recapId) === norm(after.recapId));
+  result.set('main_9', new Map([[norm(before.recapId), after.buttonName.trim()]]));
+  for (const id of ['main_10','main_11','main_12','main_13']) {
+    const source = english.zoneRecordGroupedData[id], target = local.zoneRecordGroupedData[id];
+    assert.ok(source.zoneId === id && target.zoneId === id);
+    const matches = unique(target.records, 'recordId');
+    const names = new Map();
+    for (const [key, row] of unique(source.records, 'recordId')) {
+      if (!row.nodeTitle2) continue;
+      const other = matches.get(key);
+      const [first, more] = row.rewards.filter(reward => reward.textPath);
+      const [second, extra] = other?.rewards.filter(reward => reward.textPath) ?? [];
+      assert.ok(row.zoneId === id && other?.zoneId === id && other.nodeTitle2?.trim() &&
+        row.recordTitleName === other.recordTitleName && first?.bindStageId && !more && !extra &&
+        first.bindStageId === second?.bindStageId && norm(first.textPath) === norm(second.textPath) &&
+        !names.has(norm(first.textPath)), 'Unverified archive note ' + key);
+      names.set(norm(first.textPath), other.nodeTitle2.trim());
+    }
+    result.set(id, names);
+  }
+  return result;
+}
+
 function pinnedData() {
   const { entries } = read('source/data/story-reader-library');
   const { chapters } = read('source/data/story-reader-chapters');
   const related = read('importer/story-related');
   const supplement = read('importer/story-catalogue-supplement');
+  const battles = read('importer/story-battle/en');
+  assert.equal(battles.language, 'en');
+  assert.equal(battles.revision, revision);
   for (const source of [supplement, related]) {
     assert.equal(source.package, pack);
     assert.equal(source.revision, revision);
@@ -94,9 +170,15 @@ function pinnedData() {
   for (const id of ['rogue_6','rogue_6_month_team_1']) {
     for (const [i, section] of read('source/data/story-reader/' + id).sections.entries()) add(id, i, section);
   }
+  const manifest = read('importer/story-supplement/manifest');
+  assert.equal(manifest.package, pack);
+  assert.equal(manifest.revision, revision);
+  const chapter = fs.readFileSync(new URL('importer/story-supplement/sandbox_2.json', root));
+  assert.equal(createHash('sha256').update(chapter).digest('hex'), manifest.files['sandbox_2.json']);
+  for (const section of JSON.parse(chapter).sections) add('sandbox_2', section.index, section);
   const legion = supplement.entries.find(row => row.id === 'legion').sections[0];
   assert.equal(legion.path, 'obt/legion/system_legion_01');
-  return { entries, chapters, paths, operators:related.operators, legion };
+  return { entries, chapters, paths, operators:related.operators, legion, battles:battles.chapters };
 }
 
 // Stationary Security Service has no activity entry. Its only reply on this
@@ -118,14 +200,14 @@ function legionTitle(legion, englishTitle, language) {
   return name;
 }
 
-function compile({ entries, chapters, paths, operators, legion }, english, table, language) {
+function compile({ entries, chapters, paths, operators, legion }, english, table, language, stages, quests) {
   const review = table('story_review');
   const characters = table('character');
   const equipment = table('uniequip');
   const activity = table('activity');
   const meta = table('story_review_meta');
   const rogue = table('roguelike_topic');
-  const sandbox = table('sandbox_perm').basicInfo;
+  const zone = zoneTitles(english.zone, table('zone'));
   const lore = read('importer/story-lore/' + language);
   assert.ok(lore.language === language && lore.revision === revision);
   const groups = {};
@@ -166,7 +248,21 @@ function compile({ entries, chapters, paths, operators, legion }, english, table
       if (event?.id === key) title = event.name + (/ 20\d{2}$/.exec(englishTitle)?.[0] ?? '');
     }
     if (id === 'legion') title = legionTitle(legion, englishTitle, language);
-    if (sandbox[id]?.topicId === id) title = sandbox[id].topicName;
+    for (const [file, name] of zone.get(id) ?? []) fromPath(file, name);
+    if (quests.has(id)) {
+      const quest = quests.get(id);
+      title = quest.title;
+      const rows = questTitles(english.quests.get(id).rows, quest.rows);
+      assert.equal(rows.size, parts.length);
+      for (const [file, name] of rows) fromPath(file, name);
+    }
+    // The standalone Dossoles tutorial debrief lists only the operation
+    // code. Keep it visible alongside the verified matching level title.
+    if (id === 'act12side') {
+      const stage = stages.get(id).find(row => row.stageId === 'act12side_tr01');
+      assert.ok(stage?.code === 'DH-TR-1' && parts.some(([i, code, name]) => i === 20 && !code && name === stage.code));
+      fromPath('activities/act12side/level_' + stage.stageId + '_end', stage.code + ' · ' + stage.title);
+    }
     if (id === 'rogue_0') {
       // Keep the historical client provenance from the lore importer. The current
       // mirror repeats the same Simplified Chinese file in all five directories.
@@ -253,13 +349,31 @@ function compile({ entries, chapters, paths, operators, legion }, english, table
   return { version:1, revision, language, groups };
 }
 
-export function buildLanguageTitles(repo, objects, cache) {
+function questData(language, table, history) {
+  const sandbox = table('sandbox_perm');
+  return new Map(['sandbox_1','sandbox_2'].map(id => {
+    const { detail } = sandboxDetail(sandbox, id, language, history);
+    assert.equal(sandbox.basicInfo[id].topicId, id);
+    return [id, { title:sandbox.basicInfo[id].topicName, rows:detail.archiveQuestData }];
+  }));
+}
+
+export function buildLanguageTitles(repo, objects, cache, history) {
   const base = tables(repo, objects, cache, 'en');
-  const english = { ...base('story_review'), avgs:base('story_review_meta').actArchiveResData.avgs };
+  const english = { ...base('story_review'), avgs:base('story_review_meta').actArchiveResData.avgs,
+    quests:questData('en', base, history), zone:base('zone') };
+  const stages = base('stage').stages;
   const data = pinnedData();
   const editions = {};
   for (const language of ['jp','kr','cn','tw']) {
-    editions[language] = compile(data, english, tables(repo, objects, cache, language), language);
+    const table = tables(repo, objects, cache, language);
+    const localized = battleTitles(data.battles, stages, table('stage').stages);
+    const edition = compile(data, english, table, language, localized, questData(language, table, history));
+    for (const [chapter, rows] of localized) {
+      assert.ok(edition.groups[chapter], 'Missing battle chapter ' + chapter);
+      edition.groups[chapter].battles = rows;
+    }
+    editions[language] = edition;
   }
   return { version:1, revision, package:pack, editions };
 }
@@ -272,6 +386,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   if (args.includes('--check')) assert.ok(fs.readFileSync(file, 'utf8') === bytes, 'Stale Story language titles');
   else fs.writeFileSync(file, bytes);
   for (const { language, groups } of values(data.editions)) {
-    console.log(language, Object.keys(groups).length, values(groups).flatMap(group => group.sections).length);
+    console.log(language, Object.keys(groups).length, values(groups).flatMap(group => group.sections).length,
+      values(groups).flatMap(group => group.battles ?? []).length);
   }
 }

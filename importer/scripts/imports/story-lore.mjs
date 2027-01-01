@@ -66,12 +66,16 @@ const git = args => execFileSync('git', args, {
   env:{ ...process.env, GIT_NO_LAZY_FETCH:'1' }, maxBuffer:64 * 1024 * 1024,
 });
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+function archivedTable(history, language, file, historical) {
+  const bytes = fs.readFileSync(path.join(history, historical.revision, locale[language], file));
+  assert.equal(sha256(bytes), historical[locale[language]], 'Wrong archive for ' + language + '/' + file);
+  return { source:historical.revision, table:JSON.parse(bytes) };
+}
+
 function table(repo, pack, history, language, name, historical = regionalArchives[language]?.[name] ?? archived[name]) {
   const file = 'gamedata/excel/' + name + '_table.json';
   if (historical && Object.hasOwn(historical, locale[language])) {
-    const bytes = fs.readFileSync(path.join(history, historical.revision, locale[language], file));
-    assert.equal(sha256(bytes), historical[locale[language]], 'Wrong archive for ' + language + '/' + name);
-    return { source:historical.revision, table:JSON.parse(bytes) };
+    return archivedTable(history, language, file, historical);
   }
   if (historical) assert.ok(language === 'cn' && name === 'roguelike');
   const filename = language + '/' + file;
@@ -183,6 +187,17 @@ export function reclamation(theme, items, prefix) {
   return finish();
 }
 
+/** Keep optional chapter names and the field archive on the same hierarchy. */
+export function sandboxDetail(ra, id, language, history) {
+  const mirror = id === 'sandbox_2' && Object.hasOwn(v3Mirror, locale[language])
+    ? archivedTable(history, language, 'gamedata/excel/sandbox_perm_table.json', v3Mirror) : undefined;
+  if (mirror) assert.equal(mirror.table.basicInfo[id].topicName, ra.basicInfo[id].topicName);
+  const detail = id === 'sandbox_1' ? ra.detail.SANDBOX_V2[id] :
+    (mirror?.table ?? ra).detail.SANDBOX_V3[id];
+  assert.equal(ra.basicInfo[id].topicId, id);
+  return { detail, metadata:mirror?.source };
+}
+
 function compile(repo, pack, history, language, levels, operations) {
   const read = name => table(repo, pack, history, language, name);
   const source = battleSource(repo, '-', pack, language);
@@ -204,19 +219,14 @@ function compile(repo, pack, history, language, levels, operations) {
   strategyTranscripts(source, topics, themes, operations);
   const ra = read('sandbox_perm').table;
   for (const id of ['sandbox_1', 'sandbox_2']) {
-    const mirror = id === 'sandbox_2' && Object.hasOwn(v3Mirror, locale[language])
-      ? table(repo, pack, history, language, 'sandbox_perm', v3Mirror) : undefined;
-    if (mirror) assert.equal(mirror.table.basicInfo[id].topicName, ra.basicInfo[id].topicName);
-    const detail = id === 'sandbox_1' ? ra.detail.SANDBOX_V2[id] :
-      (mirror?.table ?? ra).detail.SANDBOX_V3[id];
+    const { detail, metadata } = sandboxDetail(ra, id, language, history);
     const archive = reclamation(detail, ra.itemData, id);
     // Preserve the existing first page of the Relaunch Anchor archive.
     const groups = id === 'sandbox_2' ? { item:archive.item, ...archive } : archive;
-    assert.equal(ra.basicInfo[id].topicId, id);
     const scripts = reclamationScripts(source, id, detail, levels, cleanLore);
     Object.assign(groups, scripts);
     const routes = id === 'sandbox_1' ? desertRoutes(detail, groups) : undefined;
-    themes[id] = { source:revision, metadata:mirror?.source, groups, routes };
+    themes[id] = { source:revision, metadata, groups, routes };
   }
   return { version:1, revision, language, themes };
 }

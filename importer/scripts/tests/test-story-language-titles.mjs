@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { reviewTitles } from '../imports/story-language-titles.mjs';
+import { battleTitles, questTitles, reviewTitles, zoneTitles } from '../imports/story-language-titles.mjs';
 
 const root = new URL('../../../', import.meta.url);
 const read = name => JSON.parse(fs.readFileSync(new URL(name + '.json', root)));
 const data = read('importer/story-language-titles');
+const battles = read('importer/story-battle/en').chapters;
 const { chapters } = read('source/data/story-reader-chapters');
 for (const { id, sections } of read('importer/story-catalogue-supplement').entries) {
   for (const row of sections) {
@@ -32,6 +33,53 @@ test('localized titles bind to exact client identities, including reordered and 
   assert.throws(() => reviewTitles('group',pair,duplicate,{ ...other, infoUnlockDatas:[row('a','One')] }), /Incomplete/);
 });
 
+test('battle titles require a unique matching level, stage ID, code and event despite rerun zones', () => {
+  const source = { stageId:'a', code:'TR-1', levelId:'Activities/Act1side/Level_A', zoneId:'act1side_zone1', name:'One' };
+  const local = { ...source, zoneId:'act1sre_zone1', name:' Uno ' };
+  const row = { stageId:'a', code:'TR-1', title:'One', level:'activities/act1side/level_a' };
+  const match = (other, rows = [row]) => battleTitles({ chapter:rows }, { a:source }, { a:other });
+  assert.deepEqual(match(local).get('chapter'), [{ stageId:'a', code:'TR-1', original:'One', title:'Uno' }]);
+  for (const wrong of [{ stageId:'b' },{ code:'TR-2' },{ levelId:'other' },{ zoneId:'act2sre_zone1' },{ name:' ' }]) {
+    assert.throws(() => match({ ...local, ...wrong }), /Unverified battle title/);
+  }
+  assert.throws(() => match(local, [row,row]), /Unverified battle title/);
+  assert.throws(() => match(local, [{ ...row, title:'Different' }]), /Unverified battle title/);
+});
+
+test('Reclamation episode names follow unique script paths and quest IDs regardless of order', () => {
+  const a = { avgId:'Obt/A', avgName:'One' }, b = { avgId:'Obt/B', avgName:'Two' };
+  const en = { story:{ avgDataList:[a,b] } };
+  const other = { avgId:'obt/a', avgName:'Uno' };
+  const match = (rows, key = 'story') => questTitles(en, { [key]:{ avgDataList:rows } });
+  assert.equal(match([b,other]).get('obt/a'), 'Uno');
+  for (const invalid of [[b],[b,b],[b,{ ...other, avgName:' ' }],[b,{ ...other, avgId:'other' }]]) {
+    assert.throws(() => match(invalid));
+  }
+  assert.throws(() => match([b,other],'another'));
+});
+
+test('zone titles require the original recap and exact archive record, stage and script', () => {
+  const recap = { zoneId:'main_9', buttonStyle:'RECAP', buttonName:'Recap', recapId:'Obt/recap' };
+  const zone = { mainlineAdditionInfo:{ main_9:recap }, zoneRecordGroupedData:{} };
+  for (const zoneId of ['main_10','main_11','main_12','main_13']) {
+    zone.zoneRecordGroupedData[zoneId] = { zoneId, records:[{ zoneId, recordId:'note', nodeTitle2:'First',
+      recordTitleName:'11-1', rewards:[{ bindStageId:'main_11-01', textPath:'Obt/Note' }] }] };
+  }
+  const local = structuredClone(zone);
+  local.mainlineAdditionInfo.main_9.buttonName = 'Summary';
+  const row = local.zoneRecordGroupedData.main_11.records[0];
+  row.nodeTitle2 = 'Local';
+  assert.equal(zoneTitles(zone,local).get('main_9').get('obt/recap'), 'Summary');
+  assert.equal(zoneTitles(zone,local).get('main_11').get('obt/note'), 'Local');
+  row.rewards[0].bindStageId = 'main_11-02';
+  assert.throws(() => zoneTitles(zone,local), /archive note/);
+  row.rewards[0].bindStageId = 'main_11-01';
+  row.rewards[0].textPath = 'obt/other';
+  assert.throws(() => zoneTitles(zone,local), /archive note/);
+  local.mainlineAdditionInfo.main_9.recapId = 'other';
+  assert.throws(() => zoneTitles(zone,local));
+});
+
 test('all regional titles preserve the English address and label, without unrelated prose or generic guesses', () => {
   assert.equal(data.version,1);
   assert.equal(data.package, 'cd758bf6e2f24b61805c019f63c70f64c2940dc2');
@@ -45,7 +93,7 @@ test('all regional titles preserve the English address and label, without unrela
     assert.equal(groups.limbus_pilgrimage, undefined);
     let total = 0;
     for (const [id, group] of Object.entries(groups)) {
-      assert.deepEqual(Object.keys(group), ['title','sections']);
+      assert.deepEqual(Object.keys(group), battles[id] ? ['title','sections','battles'] : ['title','sections']);
       assert.ok(Object.hasOwn(chapters,id) && group.title.trim());
       const seen = new Set();
       for (const row of group.sections) {
@@ -57,9 +105,16 @@ test('all regional titles preserve the English address and label, without unrela
         total++;
       }
     }
-    assert.equal(total, language === 'tw' ? 2813 : 2843);
+    assert.equal(total, language === 'tw' ? 2850 : 2880);
+    assert.equal(groups.main_9.sections[0].title, { jp:'振り返り', kr:'지난 줄거리', cn:'前情提要', tw:'前情提要' }[language]);
     assert.equal(groups.main_10.sections.some(s => /^Note \d+$/.test(s.original)), false);
-    assert.equal(groups.sandbox_2.sections.length, 0);
+    assert.deepEqual(['main_11','main_12','main_13'].map(id =>
+      groups[id].sections.filter(s => /^Note \d+$/.test(s.original)).length), [5,9,9]);
+    assert.deepEqual(groups.sandbox_1.sections.map(row => row.index), [0,1,3,5,7]);
+    assert.deepEqual(groups.sandbox_2.sections.map(row => row.index), [0,1,2,3,4,5,6]);
+    assert.equal(groups.act1sandbox.sections.length, 0);
+    assert.equal(groups.act12side.sections.find(row => row.index === 20).title,
+      'DH-TR-1 · ' + groups.act12side.battles.find(row => row.stageId === 'act12side_tr01').title);
     assert.equal(groups.rogue_0.sections.length, 3);
     assert.equal(groups.rogue_1_month_team_2.sections.length, 3);
     assert.equal(groups.act13mini.sections.length, 6);
@@ -67,6 +122,25 @@ test('all regional titles preserve the English address and label, without unrela
     assert.equal(groups.act29side.sections.filter(row => row.index >= 24).length, 35);
     assert.equal(groups.main_14.sections.find(row => row.index === 39).code, '14-22');
   }
+});
+
+test('every chapter binds all and only its battle labels, including repeated codes and chapter-specific titles', () => {
+  assert.equal(Object.keys(battles).length,71);
+  for (const { groups, language } of Object.values(data.editions)) {
+    for (const [id, rows] of Object.entries(battles)) {
+      assert.deepEqual(groups[id].battles.map(({ stageId, code, original, title }) => {
+        assert.ok(title && title.trim() === title);
+        return [stageId, code, original];
+      }), rows.map(row => [row.stageId,row.code,row.title]));
+    }
+    const titles = Object.values(groups).flatMap(group => group.battles ?? []);
+    assert.equal(new Set(titles.map(row => row.stageId)).size,180);
+    assert.equal(new Set(titles.filter(row => row.code === 'TR-1').map(row => row.title)).size,2);
+    if (language === 'jp') assert.equal(titles.find(row => row.stageId === 'main_17-17').title, '魂はひっそりと');
+    if (language === 'cn' || language === 'tw') assert.notEqual(titles.find(row => row.stageId === 'act24side_tr01').title,
+      groups.act24side.sections.find(row => row.code === 'CF-TR-1').title);
+  }
+  assert.equal(data.editions.kr.groups.sandbox_1.sections[1].title, '과거 목격');
 });
 
 test('Traditional Chinese keeps its own client titles and absences', () => {

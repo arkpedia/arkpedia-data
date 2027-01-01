@@ -395,7 +395,7 @@ STORY_LOCAL_DATA_ROOT="$DATA" node --test scripts/content/seed-story-offline.tes
 ~~~
 
 **Regional Story titles.** `importer/story-language-titles.json` contains
-only chapter and section labels for the English reader addresses in
+only chapter, section and in-battle labels for the English reader addresses in
 `cd758bf6`. The importer checks the original Git blob ID of each regional
 table against the [game tree](https://github.com/ArknightsAssets/ArknightsGamedata/tree/40b8daff438a09f3b560b807a8b1c69f16545fda).
 Review titles require the same chapter ID, story ID and script path. The
@@ -407,15 +407,29 @@ name in the Stationary Security Service dialogue. The first Integrated
 Strategies season uses historical client titles from `importer/story-lore`,
 including the Traditional Chinese endings, to avoid a duplicated source.
 
+For the 180 battles in 71 chapters, stage IDs, codes and exact level paths
+must match the English transcript. A rerun zone may name the same event.
+Derive each label from its own stage record, including the two different
+`TR-1` operations. The separate `DH-TR-1` debrief retains its code and
+matching level title. The chapter 9 recap uses the linked recap path.
+The 23 named notes in chapters 11–13 match the zone, record, bound stage
+and reward text path. Twelve code-only notes have no localized node title.
+The twelve Reclamation Algorithm episodes match their quest IDs and
+script paths. For the third season the importer reuses the checked lore
+metadata at `57c5d4b7` for EN, JP and KR, plus the seven script addresses
+in `importer/story-supplement/sandbox_2.json`.
+
 Run the following from the data worktree with an existing game checkout
 `$EN` containing the pinned tree. The optional bare object store
 `$OBJECTS` supplies regional blobs. Use `-` for a complete checkout.
 `$TABLES` may contain exact local blobs named
-`<region>-<table>_table.json`, for example `tw-story_review_table.json`.
+`<region>-<table>_table.json`, including `tw-story_review_table.json`,
+`tw-stage_table.json` and `tw-zone_table.json`. Supply the same
+`$HISTORY` root as for the historical lore tables above.
 The importer disables Git lazy fetching. Omit `--check` only to regenerate.
 
 ~~~sh
-node importer/scripts/imports/story-language-titles.mjs "$EN" "$OBJECTS" "$TABLES" --check
+node importer/scripts/imports/story-language-titles.mjs "$EN" "$OBJECTS" "$TABLES" "$HISTORY" --check
 node --test importer/scripts/tests/test-story-language-titles.mjs
 ~~~
 
