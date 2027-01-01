@@ -214,7 +214,7 @@ inferred from game triggers and titles. No current Timo CC page was available.
 ### Optional in-battle transcripts
 
 The five `importer/story-battle/*.json` files contain text and response
-options for 177 distinct stages in 70 existing chapters. Each stage keeps
+options for 178 distinct stages in 70 existing chapters. Each stage keeps
 its own stage ID, game level, source paths and exact regional blob IDs.
 Its anchor is a placement hint in the archived catalogue. Never treat it
 as a numbered episode, marked part or progress address.
@@ -236,9 +236,18 @@ after keys surround them. The TR-6 closing sequence was checked against
 on January 1, 2027. GT-4 and 16-17 have exact identifiers in the story
 table and corresponding stage gates. A gate alone is insufficient. The
 AMa-10 terminal names 17-17 as a prerequisite but belongs to the 17-18
-level. Two similarly named Logos files lack a verified trigger. Only
-choices followed by a common predicate are accepted. None of the stage
-data changes the live library, game actions, People or media.
+level. Only choices followed by a common predicate are accepted. None
+of the stage data changes the live library, game actions, People or media.
+
+The [14-11 operation transcript](https://arknights.wiki.gg/wiki/14-11)
+and [PRTS](https://prts.wiki/w/14-11) corroborate one opening line by
+Logos and three by Nezzsalem when he is
+the remaining enemy. The output uses only the pinned regional game files
+`obt/tutorial/level/main_14-10_a` and `main_14-10_b`. A dedicated guard
+checks the chapter, before-episode anchor 20, level, predefined operator,
+enemies, English blob IDs and line counts. This exception establishes
+reading order for that pair alone. The level has no ordinary dialogue
+call, and game trigger timing remains unverified.
 
 ### Optional Integrated Strategies and Reclamation Algorithm reading
 

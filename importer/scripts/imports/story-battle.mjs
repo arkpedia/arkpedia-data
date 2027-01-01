@@ -140,11 +140,26 @@ function stageList(en) {
       if (prior) assert.deepEqual([code, title], [prior.code, prior.title], 'Ambiguous level ' + level);
       continue;
     }
-    const paths = levelScripts(JSON.parse(en.read(name)), isScript);
+    const detail = JSON.parse(en.read(name));
+    const paths = levelScripts(detail, isScript);
     let source = 'level';
     if (!paths.length && storyOnly.has(stageId)) {
       paths.push(storyOnly.get(stageId));
       source = 'story';
+    }
+    if (stageId === 'main_14-10') {
+      // The level has no ordinary DIALOG action. The published 14-11
+      // operation tables corroborate these four lines in order. Bind
+      // only this verified level and pair, never a filename convention.
+      assert.deepEqual([owners, code, title, level, anchor, paths], [['main_14'], '14-11', 'Of Heroes',
+        'obt/main/level_main_14-10', [20, '14-11', 'Of Heroes', 'before'], []]);
+      assert.ok(detail.predefines.characterInsts.some(row => row.inst.characterKey === 'char_4133_logos'));
+      assert.ok(detail.enemyDbRefs.some(row => row.id === 'enemy_1555_lrking'));
+      assert.ok(detail.enemyDbRefs.some(row => row.id === 'enemy_1427_lrnazg_2'));
+      paths.push('obt/tutorial/level/main_14-10_a', 'obt/tutorial/level/main_14-10_b');
+      assert.deepEqual(paths.map(key => en.index.get('story/' + key + '.txt')),
+        ['9dbb3334064cdec0a81defb96536ccc3b0d662d3', 'bb2d7467efcdf19f800b93081c7b06d7923c9d14']);
+      source = '14-11';
     }
     if (!paths.length) { seen.set(level, null); continue; }
     assert.equal(owners.length, 1, 'Check competing chapter owners ' + stageId);
@@ -257,6 +272,7 @@ function compile(input, stages, language) {
       const rows = transcript(scripts.get(key), identify);
       return rows.length ? [{ path:key, oid:input.index.get('story/' + key + '.txt'), rows }] : [];
     });
+    if (stage.source === '14-11') assert.deepEqual(parts.map(part => part.rows.length), [1,3]);
     if (parts.length) (chapters[id] ??= []).push({ ...stage, parts });
   }
   return { version:1, revision, language, chapters };

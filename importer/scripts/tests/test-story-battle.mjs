@@ -12,7 +12,7 @@ test('independent stage transcripts preserve published section addresses and exc
   const stages = Object.values(english.chapters).flat();
   const parts = stages.flatMap(stage => stage.parts);
   const rows = parts.flatMap(part => part.rows);
-  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,177,500,1861]);
+  assert.deepEqual([Object.keys(english.chapters).length, stages.length, parts.length, rows.length], [70,178,502,1865]);
   assert.equal(new Set(stages.map(stage => stage.stageId)).size, stages.length);
   assert.equal(new Set(parts.map(part => part.path)).size, parts.length);
   for (const [id, entries] of Object.entries(english.chapters)) for (const stage of entries) {
@@ -27,7 +27,8 @@ test('independent stage transcripts preserve published section addresses and exc
   }
   assert.deepEqual(stages.filter(s => s.source === 'story').map(s => s.code).sort(), ['16-17', 'GT-4']);
   assert.equal(chapter('main_17', '17-17'), undefined);
-  assert.equal(chapter('main_14', '14-11'), undefined);
+  assert.deepEqual(stages.filter(s => s.source === '14-11').map(s => [s.stageId,s.code,s.anchor]),
+    [['main_14-10','14-11',20]]);
   assert.equal(chapter('main_17', 'H17-1'), undefined);
 });
 
@@ -74,7 +75,18 @@ for (const language of ['en','jp','kr','cn','tw']) {
     assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
     assert.deepEqual(structure(data), structure(english));
     const rows = Object.values(data.chapters).flat().flatMap(stage => stage.parts).flatMap(part => part.rows);
-    assert.equal(rows.filter(row => row.speaker).length, 1636);
+    assert.equal(rows.filter(row => row.speaker).length, 1640);
+    const operation = data.chapters.main_14.find(s => s.stageId === 'main_14-10');
+    assert.deepEqual(operation.parts.map(p => [p.path, p.rows.length]), [
+      ['obt/tutorial/level/main_14-10_a', 1], ['obt/tutorial/level/main_14-10_b', 3],
+    ]);
+    const speakers = operation.parts.flatMap(p => p.rows.map(r => r.speaker));
+    assert.equal(new Set(speakers).size, 2);
+    assert.equal(new Set(speakers.slice(1)).size, 1);
+    if (language === 'en') {
+      assert.equal(speakers[0], 'Logos');
+      assert.match(speakers[1], /^Nezzsalem/);
+    }
     for (const row of rows) {
       assert.ok(Object.keys(row).every(key => ['text','speaker','choices'].includes(key)));
       assert.ok(row.choices?.length || row.text?.trim());
