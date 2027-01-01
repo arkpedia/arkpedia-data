@@ -71,3 +71,31 @@ test('all reviewed roles are unambiguous by both story and name', () => {
   assert.ok(!sources.Dario.roles.Dario);
   assert.equal(sources['Midnight (Houei)'].focus.Midnight, 'avg_npc_2101_1');
 });
+
+test('named NPC aliases are scoped to the scenes that establish who speaks', () => {
+  assert.deepEqual(sources['Islam Witte'].roles.Witte, ['act18d0', 'act51side', 'main_16', 'main_17']);
+  assert.deepEqual(sources['Ioleta Russell'].roles.Russell, ['act13side', 'main_17']);
+  assert.deepEqual(sources['Jara Wilson'].roles.Marianne, ['act25side', 'act43side']);
+  assert.deepEqual(sources['Rat King'].roles['Master Lin'], ['story_ethan_set_1']);
+  assert.deepEqual(sources.Faust.roles.Sasha, ['main_6', 'main_8']);
+  assert.deepEqual(sources.Theresis.roles.Regent, ['main_7', 'main_9']);
+  assert.deepEqual(sources['Mark Max'].roles, { "'President'": ['act25side'], President: ['rogue_6'] });
+  assert.deepEqual(sources['The First Saint'].roles["'Matriarch'"], ['act42side']);
+  assert.equal(sources['The First Saint'].roles.Matriarch, undefined); // Keph
+  assert.deepEqual(sources['Guard (NPC)'].roles.Guard, ['act10mini', 'main_13', 'main_9']);
+  assert.deepEqual(sources.Butler.roles.Butler, ['act27side', 'act5d0', 'story_bison_set_1']);
+  assert.deepEqual(sources.Lydia.roles, { Lydia: ['act48side'], 'Young Lydia': ['act48side'] });
+  // Other Confessarii hold the same title. A matching title by itself
+  // cannot assign their dialogue to the individual in this portrait.
+  assert.deepEqual(sources["Qui'sartuštaj"].roles.Confessarius, ['act33side', 'main_11', 'main_13']);
+});
+
+test('Relaunch Anchor Part 1 uses the two existing archive portraits', () => {
+  const claims = Object.entries(sources).flatMap(([name, row]) =>
+    Object.entries(row.roles ?? {}).filter(([, chapters]) => chapters.includes('sandbox_2'))
+      .map(([label]) => [name, label, row.art]));
+  assert.deepEqual(claims, [
+    ['Sharp', 'Sharp', ['avg_npc_252.png']],
+    ['Stormeye', 'Stormeye', ['avg_npc_167.png']],
+  ]);
+});

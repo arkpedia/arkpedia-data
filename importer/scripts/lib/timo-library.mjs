@@ -1,5 +1,20 @@
 import { chapterSections, timoEntries } from './timo-chapters.mjs';
 
+// Part numbers follow the catalogue's script order. A lexical sort would
+// reverse Relaunch Anchor's two parts (xb2smy precedes xb2amy).
+export function timoSandboxRows(id, storyKeys) {
+  const prefix = `Obt/SandboxPerm/${id}/`;
+  const own = storyKeys.filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));
+  const ordered = [`${id}_entry`, `${id}_1`, ...own.filter(key => /_ending_\d+$/.test(key)).sort((a, b) => Number(a.split('_').at(-1)) - Number(b.split('_').at(-1)))];
+  ordered.push(...own.filter(key => !ordered.includes(key) && !/guide|tutorial|uiavg/i.test(key)));
+  let part = 0;
+  return ordered.filter(key => own.includes(key)).map(key => ({
+    storyTxt: (prefix + key).toLowerCase(),
+    storyName: key.endsWith('_entry') ? 'Prologue' : key === `${id}_1` ? 'Arrival' :
+      /_ending_(\d+)$/.test(key) ? `Ending ${key.split('_').at(-1)}` : `Part ${++part}`,
+  }));
+}
+
 /** Timo's public catalog.js category rules, read as data; no remote code is executed.
  * Keep the library independent of the community board and retain the reader's group IDs. */
 export function timoLibrary(catalog) {
@@ -62,13 +77,7 @@ export function timoLibrary(catalog) {
     }
   }
   for (const [id, info] of Object.entries(catalog.sandbox?.basicInfo ?? {})) {
-    const prefix = `Obt/SandboxPerm/${id}/`;
-    const own = (catalog.storyKeys ?? []).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));
-    const ordered = [`${id}_entry`, `${id}_1`, ...own.filter(key => /_ending_\d+$/.test(key)).sort((a, b) => Number(a.split('_').at(-1)) - Number(b.split('_').at(-1)))];
-    ordered.push(...own.filter(key => !ordered.includes(key) && !/guide|tutorial|uiavg/i.test(key)));
-    let part = 0;
-    const rows = ordered.filter(key => own.includes(key)).map(key => row(`${prefix}${key}`.toLowerCase(), key.endsWith('_entry') ? 'Prologue' : key === `${id}_1` ? 'Arrival' : /_ending_(\d+)$/.test(key) ? `Ending ${key.split('_').at(-1)}` : `Part ${++part}`));
-    add(id, 'sandbox', info.topicName, rows);
+    add(id, 'sandbox', info.topicName, timoSandboxRows(id, catalog.storyKeys ?? []));
   }
   for (const [id, act] of Object.entries(catalog.extras ?? {})) {
     if (!act.scripts?.length) continue;

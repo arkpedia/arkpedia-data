@@ -164,8 +164,9 @@ tables and scripts. Selecting just `story-reader` also selects `pin-upstream` an
 independently of the map and Timo's catalogue. It adds released main chapters,
 side stories, vignettes and obtainable operators' records. Main chapters using
 `startTime: -1` open at `startShowTime`. Events use `startTime`. Records require
-a Global operator release. The app still handles module entries and external
-catalogue content such as Reclamation Algorithm and side content.
+a Global operator release. The reader also imports Relaunch Anchor from the
+permanent Reclamation Algorithm archive. The app still handles module entries
+and other external catalogue content.
 
 A new group with English dialogue gets its scripts, library link and section
 numbers in one import. Missing scripts hold new groups in quarantine and a
@@ -186,11 +187,194 @@ To check discovery and bookmark preservation, run
 The reviewed chronology keeps the scene evidence in `source` and any
 additional dating citation in `sourceRef`.
 
+The same reader import groups story IDs by first Global release day in
+`story-release-dates.json`. Main episodes use the English `stages-content`
+episode labels, including the later event zones. Side stories and vignettes
+use review `startTime`. Records use handbook `storyGetTime` and modules use
+`uniEquipGetTime`. The English tables retain six early CN module batches and
+two mistimed record batches. `story-release-dates.mjs` matches those to their
+Global event or episode using the 2022 dual-region schedule and unlock medals.
+IS uses topic and monthly squad openings, including launch for the first
+squad. Ceobe's Fungimist uses activity `act12d6`. RA and side content use
+their own topic, activity or stage opening. Unknown days stay absent.
+
+The separate manga refresh writes `story-manga-dates.json` after verifying
+the English viewer's complete chapter list. Use chapter 1's UTC publication
+day only if it is earliest and agrees with that chapter's update day. The
+publisher's July 2025 migration replaced older publication timestamps, so
+these series remain undated unless a reliable original date is available.
+
 The reader uses the pinned English AVG directory listings for illustrations.
 A verified update to the bundled inventory is stored in
 `data/story-reader/art.json`. An unavailable or shortened listing keeps the
 last good art revision. A story may arrive before its artwork. The curated
 chronology and NPC roster stay separate from automatic chapter discovery.
+
+The importer’s `scripts/imports/story-portraits.json` lists secondary images
+from the pinned `akgcc/arkdata` character directory. Its `files` list supplies
+missing expressions. Its separate `replacements` list identifies exact
+expression and pose pairs where English artwork revision `c3e445e6` has
+only the face layer. This affects Mon3tr and `avg_npc_2052_1`. The app uses
+the complete matching portrait when displaying those files. The original
+paths remain in both old and newly imported episodes. Inspect the English
+portraits again before moving these replacements to a different revision.
+
+From `importer/`, check the inventory offline with
+`node scripts/imports/sync-story-portraits.mjs <EN-checkout> <unpacked-story-reader> <characters-tree.json> --check`.
+Use the complete Git tree for `assets/avg/characters` at the mirror revision
+in the manifest. Remove `--check` to regenerate the inventory. The app’s
+`scripts/build/build-story-effects.ts` copies that manifest into the reader.
+
+The script importer keeps authored waits on the next numbered row. Pending
+actions flushed at a predicate belong to the branch that ran before that
+test. Keep explicit cast changes across a branch boundary even when the last
+alternative ended on the same pose. For a focus or partial slot change,
+`inheritPortraits` lists the slots the app should retain from the chosen
+path. Test the importer with `node --test scripts/tests/test-story-stage.mjs`.
+The app's `scripts/audits/story-choice-paths.ts` also compares packaged
+reader paths to the raw English commands filtered before import.
+
+### Reviewed story commands
+
+`story-command.mjs` handles unambiguous spellings. `story-repairs.mjs`
+holds scene-specific inferences reviewed against English revision
+`40b8daff`. The CN, JP, KR and TW scripts at this revision carry the
+same malformed commands. Match the precise script, command and nearby
+evidence so upstream corrections take precedence even when choice
+filtering changes line numbers. `storySource` reports the original
+line, effective command and repair name to the offline audit. The
+reader receives only the ordinary text, frames and cues.
+
+For example, the missing waits in `level_act16d5_05_end` and
+`level_act17side_10_end` repeat entrances or exits with known timing.
+Breeze's detached fade belongs to the preceding cast replacement and
+must run exactly once. The estimated 0.7 rain gain and 0.5 soup gain
+come from the same loops fading from silence over two seconds in
+`level_act38side_05_beg` (447–448) and `level_act40side_06_end`
+(393–394).
+
+Keep the original fields and the applied decision visible in the
+audit. These are reader policies for malformed input. Native timing
+and author intent remain uncertain.
+
+- Seven further bare waits and three negative waits have no usable
+  interval. Their reviewed boundaries use `[delay(time=0)]`, keeping
+  both the existing elapsed time and the next text address. Never
+  negate a duration, subtract a prior wait or bypass a blocking action.
+  `[duration]` in `level_st_14-03` and `[]` in Cement's record have
+  no target or value. The observer records `ignored:true` for both.
+- In `level_act15d0_08_beg` (355–358), the blank-duration shake has
+  no strength. Ignore it so the preceding half-second shield impact
+  remains visible. A zero-duration shake would stop the impact. Keep
+  the jump, sound and wait. Six other empty fields retain usable
+  actions. The transparent reset in `level_act16d5_04_beg` (208)
+  remains immediate. The cast swap in `level_act17side_01_end` (578)
+  closes to black before the explicit reveal. A horizontal move keeps
+  its height, the blade and illustration use their centered axes, and
+  the fight sound shares the shake's onset.
+- For the 36 conflicting commands in this review, the final declaration
+  supplies the effective field. This includes zero gain, zero-duration
+  cuts, the second subtitle coordinate pair and the center focus in
+  `level_act49side_03_beg` (416–418). The two `key` fields in
+  `level_act35side_09_end` (183) select the loop. There is no explicit
+  `intro` field. Earlier scene-specific corrections still take precedence.
+- `level_act14side_06_beg` (727–728) pans the current `24_i07`
+  illustration from (490, −270) to (490, −400) over 20 seconds. The
+  reviewed tween omits the stray `image="lungmen"` argument. A
+  corrected source or a newly matching inventory bypasses that repair.
+
+Two reference implementations informed this review. The [scroll parser
+credited by Timo](https://github.com/akgcc/akgcc.github.io/blob/master/js/story.js#L1694-L1709)
+(file blob `381fac1e`) keeps the last repeated key. At revision
+`f4a9a572`, [Myrtle's parser](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/backend/crates/engine-story/src/parser.rs#L198-L221)
+does the same for identical spellings and [drops commands with an empty
+value](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/backend/crates/engine-story/src/parser.rs#L128-L136).
+Arkpedia retains the six usable actions described above. Myrtle's
+[delay handler](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1391-L1394)
+ends a command batch even for a zero wait. Its
+[image tween](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1539-L1558)
+acts on the current image. Treat these as source comparisons only.
+
+For omitted durations, `story-cues.mjs` uses the
+[Blocker](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1347-L1351)
+and [Curtain](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1704-L1721)
+default of 0.4 seconds. Both wait only on an explicit blocking request.
+A curtain clear without a direction always runs alongside the next
+command. The reader format implicitly waits on fades, so the importer
+emits `block:false` for concurrent ones. This lets the 40-second dim in
+`level_main_15-01_end` run with its zoom and dialogue. Keep explicit
+zeroes, including the reviewed reveal in `level_act16d5_04_beg`.
+[FocusOut](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1756-L1758)
+and [picture tweens](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1526-L1567)
+without a duration take effect immediately. Camera effects keep the
+reader's existing visual smoothing.
+
+### Legacy movement and explicit waits
+
+The [Character](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1027-L1035)
+and [CharacterAction](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1575-L1591)
+handlers in that Myrtle revision read `isblock`. Its
+[Dialog](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L826-L839)
+handler clears the text box immediately. Some English scenes rely on the
+order of successive actions. Removing every legacy `block=true` wait
+would erase the exit in `level_act20side_04_end` and the closing dialogue
+fade in `level_main_06-08_beg`.
+
+`story-overlap.mjs` keeps each visual duration. When an explicit delay
+covers a legacy cast change, named action or dialogue fade, the two run
+together. A single immediate sound may accompany the action if the turn
+has no previous audio. A cast clear may share a longer opaque fade. A
+named portrait may continue fading in through the next speaker's line.
+Keep the hold before a shorter wait that leads to another action, or
+when a new portrait inherits a longer move. For a named
+[CharSlot sequence](https://github.com/Eltik/myrtle/blob/f4a9a572f370fef265f4b65886be0ac03998fabc/frontend/src/lib/story/engine.ts#L1120-L1126),
+`isblock=true,end=false` lets the partner move on the same beat.
+
+The observer keeps the source command and records the reason, duration
+and wait under `overlap`. Only the redundant `block` flag is omitted
+from the serialized cue. Run
+`node --test scripts/tests/test-story-repairs.mjs scripts/tests/test-story-cues.mjs scripts/tests/test-story-overlap.mjs`
+from `importer/`.
+For a complete check, rebuild the reader and compare its section
+paths, row addresses, text, branches and speakers to the previous
+snapshot. A wait can shift the timing of an existing sound, so check
+the app's pinned sound corrections as well as the visual timeline.
+
+### Relaunch Anchor
+
+The Global opening for `sandbox_2` comes from
+`sandbox_perm_table.json` under `basicInfo.sandbox_2.topicStartTime`.
+The seven direct entries in `excel/story_table.json` under
+`Obt/SandboxPerm/sandbox_2/` match the existing
+[Relaunch Anchor](https://arknights.timo.beer/reclamation/relaunch-anchor)
+bookmarks. Keep the prologue, endings 1–4 and parts 1–2 at indices 0–6
+with their existing labels and external links. At English revision
+`40b8daff`, the archive puts `sandbox_2_xb2smy` first (83 words) and
+`sandbox_2_xb2amy` second (177 words). Alphabetizing these keys swaps
+the two parts. Nested guides, training and battle scripts stay separate.
+
+Check the archive order, script IDs, release, chapter and all seven
+bookmarks before importing. A changed mapping or incomplete first import
+leaves the external reader available and holds the group for review.
+A missing or reassigned published script stops the import before writing.
+Run `node --test scripts/tests/test-native-sandbox.mjs` from `importer/`.
+
+The immutable Story package at `cd758bf6` has the external slots but lacks
+the native chapter. The app can use the eight compact reader records under
+`importer/story-supplement/` while that package remains pinned. The same
+directory includes the two date tables for snapshots that lack them. Any
+newer native date table takes precedence over that copy. The English
+source at `e8da5de2` and the package's English revision `40b8daff` produce
+identical `story-reader/sandbox_2.json` records. The manifest records both
+revisions, hashes of the reader records and the original visit counts used
+to place the new chapter in 30 existing profiles.
+
+To reproduce the supplement, import the native chapter and date tables at
+`e8da5de2`, build the full app reader from the reviewed `40b8daff` import and run
+`node scripts/imports/story-supplement.mjs "$COMPILED_READER"` from
+`importer/`. Point `COMPILED_READER` at that build's `public/story-reader`
+directory. The nightly import leaves the supplement alone. It includes
+no media files, source bundles or executable assets.
 
 ### Integrated Strategies
 
