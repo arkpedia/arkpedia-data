@@ -11,7 +11,7 @@ test('a pinned companion contains readable, silent sections without modifying Pe
   assert.equal(data.package, 'cd758bf6e2f24b61805c019f63c70f64c2940dc2');
   assert.equal(data.revision, '40b8daff438a09f3b560b807a8b1c69f16545fda');
   assert.equal(data.artRevision, 'c3e445e67f358120b445f98e9f59cc3ca65d0a5d');
-  assert.equal(groups.size, 555);
+  assert.equal(groups.size, 557);
   assert.equal(data.entries.length, groups.size);
   const counts = {};
   for (const { id, category, sections } of data.entries) {
@@ -31,7 +31,16 @@ test('a pinned companion contains readable, silent sections without modifying Pe
       }
     }
   }
-  assert.deepEqual(counts, { module:490, rogue:224, sandbox:5, main:36, side:149, extra:30 });
+  assert.deepEqual(counts, { module:490, rogue:224, sandbox:9, main:36, side:149, extra:31 });
+});
+
+test('the archived source supplies only the two absent event groups and keeps their sparse bookmarks', () => {
+  const archived = data.entries.filter(group => group.archiveRevision);
+  assert.deepEqual(archived.map(group => group.id), ['act1sandbox', 'act17d1']);
+  for (const group of archived) assert.equal(group.archiveRevision, '0d714c5426d7f3d947607122eab688fa72d5f4eb');
+  assert.deepEqual(groups.get('act1sandbox').sections.map(s => s.index), [0,2,3,4]);
+  assert.equal(section('act1sandbox', 4).path, 'activities/act1sandbox/level_act1sandbox_ending_3');
+  assert.equal(section('act17d1', 0).path, 'activities/act17d1/level_act17d1_entry');
 });
 
 test('catalogue labels and holes retain their original indices', () => {

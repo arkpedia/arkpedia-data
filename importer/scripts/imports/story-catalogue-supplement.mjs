@@ -15,6 +15,18 @@ const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const pack = 'cd758bf6e2f24b61805c019f63c70f64c2940dc2';
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
+// These expired events have no source scripts at the primary revision.
+// Git blob IDs from PuppiizSunniiz/ArknightsGameData_YoStar, en_US.
+const archiveRevision = '0d714c5426d7f3d947607122eab688fa72d5f4eb';
+const archived = {
+  act1sandbox: [
+    ['Intro', 'entry', '13d028d4184ea33ce2e4a45d24eea068781f72ed'],
+    ['Ending 1', 'ending_1', '189b07289bb4d550950aa0edcb9744483e2dd456'],
+    ['Ending 2', 'ending_2', '00e93a052566970ff4068d038b8f3ad4f99e2fe2'],
+    ['Ending 3', 'ending_3', 'dee46f46aca9f82f4f98ad5955b181498f266d58'],
+  ],
+  act17d1: [['Intro', 'entry', '4d764888946198937ca29460be74f1f0de6e9664']],
+};
 const normalize = key => key?.toLowerCase();
 
 export function legacyRogue(id, topic, detail, reviewMeta, exists) {
@@ -98,7 +110,7 @@ export function chatLines(raw, names, line, { options, item, script, key } = {})
   return rows;
 }
 
-export function buildSupplement(root, app) {
+export function buildSupplement(root, app, archive) {
   const game = path.resolve(root, 'en/gamedata');
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).trim();
   assert.equal(git('rev-parse', 'HEAD'), revision);
@@ -125,8 +137,7 @@ export function buildSupplement(root, app) {
     return { text, kind: speaker ? 'dialogue' : 'narration', ...(speaker && { speaker }), ...(ink && { stageText: [ink] }) };
   };
   const plain = raw => raw.split(/\r?\n/).map(s => line(s)).filter(row => row.text);
-  function episode(key) {
-    const raw = script(key);
+  function episode(key, raw = script(key)) {
     if (!/^\[header\b/i.test(raw)) return plain(raw);
     // Keep the reviewed compiler's timing, choices, scene and portrait
     // pipeline. A new supplement supplies no music, sounds or film URLs.
@@ -273,6 +284,19 @@ export function buildSupplement(root, app) {
   for (const [id, index, key] of [['act5d1', 1, 'activities/act5d1/ui_act5d1_cc'], ['legion', 0, 'obt/legion/system_legion_01']]) {
     put(id, chapters[id][index], key, episode(key));
   }
+  for (const [id, rows] of Object.entries(archived)) {
+    assert.ok(!output.has(id));
+    assert.deepEqual(chapters[id].map(slot => slot[2]), rows.map(row => row[0]));
+    for (const [i, [, suffix, blob]] of rows.entries()) {
+      const key = 'activities/' + id + '/level_' + id + '_' + suffix;
+      assert.ok(!fs.existsSync(path.join(game, 'story', key + '.txt')), 'Use the primary source for ' + key);
+      const file = path.resolve(archive, 'en_US/gamedata/story', key + '.txt');
+      const raw = fs.readFileSync(file);
+      assert.equal(execFileSync('git', ['hash-object', '--stdin'], { input: raw, encoding: 'utf8' }).trim(), blob, key);
+      put(id, chapters[id][i], key, episode(key, raw.toString('utf8').replace(/^\uFEFF/, '').trim()));
+    }
+    output.get(id).archiveRevision = archiveRevision;
+  }
   return { version: 1, package: pack, revision, artRevision, entries: [...output.values()].map(group => ({
     ...group, sections: group.sections.sort((a, b) => a.index - b.index),
   })) };
@@ -282,7 +306,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // The path is always the local app checkout in which this command runs.
   const load = name => import(pathToFileURL(path.resolve('lib/story', name + '.ts')));
   const app = { ...await load('nativeStory'), ...await load('storyText') };
-  const result = buildSupplement(process.argv[2], app);
+  const result = buildSupplement(process.argv[2], app, process.argv[3]);
   fs.writeFileSync(path.join(repo, 'importer/story-catalogue-supplement.json'), JSON.stringify(result) + '\n');
   console.log('Wrote', result.entries.length, 'groups and', result.entries.flatMap(e => e.sections).length, 'additional English parts.');
 }
