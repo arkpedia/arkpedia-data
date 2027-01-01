@@ -117,8 +117,8 @@ test('Reclamation route IDs match the reference menu, preserving the source dial
 });
 
 for (const [language, themes, count, targets] of [
-  ['en',10,11234,2909], ['jp',10,11232,2909], ['kr',10,11233,2909],
-  ['cn',10,11216,2928], ['tw',7,9284,2525],
+  ['en',10,11235,2909], ['jp',10,11233,2909], ['kr',10,11234,2909],
+  ['cn',10,11217,2928], ['tw',7,9285,2525],
 ]) test(language + ' has independently sourced text and complete in-theme references', () => {
   const data = read(language);
   assert.equal(data.version, 1);
@@ -155,6 +155,17 @@ for (const [language, themes, count, targets] of [
     }
   }
   assert.deepEqual([total, next], [count,targets]);
+  const bosses = data.themes.rogue_1.groups.boss.filter(row => row.lines);
+  assert.deepEqual(bosses.map(row => row.id), ['ro1_b_6','ro1_b_7','ro1_b_8','ro1_b_9']);
+  assert.deepEqual(bosses.map(row => row.lines.length), [6,6,5,7]);
+  const phantom = { en:'Phantom', jp:'ファントム', kr:'팬텀', cn:'傀影', tw:'傀影' }[language];
+  const host = bosses[0].lines[0].speaker;
+  assert.ok(host && host !== phantom);
+  assert.deepEqual(bosses[2].lines.map(line => line.speaker), [phantom,host,phantom,phantom,phantom]);
+  assert.ok(bosses[3].lines.every(line => line.speaker && line.speaker !== host && line.speaker !== phantom));
+  const tutorial = data.themes.rogue_4.groups.guide[0];
+  assert.equal(tutorial.id, 'tutorial_rogue4_d-tr');
+  assert.equal(tutorial.lines.length, 12);
   for (const id of ['act1sandbox','sandbox_1']) {
     if (id === 'act1sandbox' && ['cn','tw'].includes(language)) {
       assert.equal(data.themes[id]?.routes, undefined);

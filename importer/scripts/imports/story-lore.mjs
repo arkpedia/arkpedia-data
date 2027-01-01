@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { battleSource } from './story-battle.mjs';
-import { challengeBooks, desertRoutes, levelBindings, originalRoutes, originalScripts, reclamationScripts } from './story-lore-scripts.mjs';
+import { challengeBooks, desertRoutes, levelBindings, originalRoutes, originalScripts,
+  reclamationScripts, strategyLinks, strategyTranscripts } from './story-lore-scripts.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const revision = '40b8daff438a09f3b560b807a8b1c69f16545fda';
@@ -163,7 +164,7 @@ export function reclamation(theme, items, prefix) {
   return finish();
 }
 
-function compile(repo, pack, history, language, levels) {
+function compile(repo, pack, history, language, levels, operations) {
   const read = name => table(repo, pack, history, language, name);
   const source = battleSource(repo, '-', pack, language);
   const themes = {};
@@ -185,6 +186,7 @@ function compile(repo, pack, history, language, levels) {
     themes[id] = { source:revision, groups:strategies(topics[id]) };
   }
   themes.rogue_3.groups.challenge = challengeBooks(source, topics.rogue_3, cleanLore);
+  strategyTranscripts(source, topics, themes, operations);
   const ra = read('sandbox_perm').table;
   for (const id of ['sandbox_1', 'sandbox_2']) {
     const mirror = id === 'sandbox_2' && locale[language]
@@ -208,11 +210,13 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   const [repo, pack, history, ...options] = process.argv.slice(2);
   assert.ok(repo && pack && history, 'Pass source checkout, regional object directory or -, and historical table folder');
   const check = options.includes('--check');
-  const levels = levelBindings(battleSource(repo, options.find(arg => arg !== '--check') ?? '-', pack, 'en'));
+  const english = battleSource(repo, options.find(arg => arg !== '--check') ?? '-', pack, 'en');
+  const levels = levelBindings(english);
+  const operations = strategyLinks(english);
   const folder = path.join(root, 'story-lore');
   if (!check) fs.mkdirSync(folder, { recursive:true });
   for (const language of languages) {
-    const data = compile(repo, pack, history, language, levels);
+    const data = compile(repo, pack, history, language, levels, operations);
     const bytes = JSON.stringify(data) + '\n';
     const file = path.join(folder, language + '.json');
     if (check) assert.ok(fs.readFileSync(file, 'utf8') === bytes, 'Stale lore projection ' + language);

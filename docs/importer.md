@@ -262,7 +262,7 @@ from the pinned regional game files.
 
 `importer/story-lore/*.json` contains text and table relationships, independent
 of numbered episodes. Each language is a separate artifact. Read only the
-selected theme in the browser. The ten English themes contain 11,234 entries.
+selected theme in the browser. The ten English themes contain 11,235 entries.
 
 Use the same `40b8daff` checkout, level checkout and local object directory as
 the battle importer. Put the nine historical and regional JSONs under
@@ -288,6 +288,11 @@ checks their SHA-256 values before projecting each table.
 node "$DATA/importer/scripts/imports/story-lore.mjs" "$EN" "$OBJECTS" "$HISTORY" "$LEVELS" --check
 node --test "$DATA/importer/scripts/tests/test-story-lore.mjs"
 ~~~
+
+The four IS2 boss operations use their exact level references. Resolve each
+speaker from the matching portrait followed immediately by its explicit name
+in the regional endings. The IS5 guide uses the DUEL node title and Nymph's
+avatar. Both are transcript additions with no gameplay actions.
 
 IS results come only from `nextSceneId`. When an ending report names an
 event and choice IDs, show those as related choices. Do not reconstruct

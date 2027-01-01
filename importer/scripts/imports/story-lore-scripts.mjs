@@ -4,11 +4,66 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { battleLines, transcript } from './story-battle.mjs';
+import { battleLines, levelScripts, transcript } from './story-battle.mjs';
 
 const values = group => Object.values(group ?? {});
 const pathKey = path => path.replaceAll('\\', '/').toLowerCase().replace(/\.txt$/, '');
 const attr = (line, name) => new RegExp('\\b' + name + '="([^"]*)"', 'i').exec(line)?.[1];
+
+export function strategyLinks(source) {
+  const stages = source.table('roguelike_topic').details.rogue_1.stages;
+  const stories = source.table('story');
+  const story = key => {
+    const record = values(stories).find(row => pathKey(row.id) === key);
+    assert.ok(record && !record.disabled && record.trigger.type === 'CUSTOM_OPERATION');
+    assert.ok(source.index.has('story/' + key + '.txt'));
+    return key;
+  };
+  const bosses = ['ro1_b_6','ro1_b_7','ro1_b_8','ro1_b_9'].map(id => {
+    const level = pathKey(stages[id].levelId);
+    const json = JSON.parse(source.read('levels/' + level + '.json'));
+    const keys = levelScripts(json, key => source.index.has('story/' + key + '.txt'));
+    assert.equal(keys.length, 1);
+    return { id, level, key:story(keys[0]) };
+  });
+  return { bosses, guide:story('obt/roguelike/ro4/tutorial_rogue4_d-tr') };
+}
+
+// Match each exact avatar key to an adjacent named Character turn in the
+// same edition of the four IS2 endings.
+export function strategyTranscripts(source, topics, themes, links) {
+  const variables = JSON.parse(source.read('story/story_variables.json'));
+  assert.deepEqual([variables.avatar_cshost, variables.avatar_cswrtr, variables.avatar_csphtm],
+    ['npc_291','npc_292','npc_293']);
+  const labels = new Map();
+  const endings = [1,2,3,4].map(index => 'obt/roguelike/ro1/level_rogue1_ending_' + index);
+  for (const text of source.scripts(endings).values()) {
+    const lines = battleLines(text);
+    for (const [index, line] of lines.entries()) {
+      const key = /^\[character\(name="avg_(npc_29[123])(?:_|#|")/i.exec(line)?.[1];
+      const name = /^\[name="([^"]+)"/i.exec(lines[index+1])?.[1];
+      if (!key || !name) continue;
+      if (labels.has(key)) assert.equal(labels.get(key), name, 'Ambiguous IS2 speaker ' + key);
+      labels.set(key, name);
+    }
+  }
+  assert.equal(labels.size, 3);
+  const scripts = source.scripts([...links.bosses.map(link => link.key), links.guide]);
+  for (const { id, key, level } of links.bosses) {
+    assert.equal(pathKey(topics.rogue_1.stages[id].levelId), level);
+    const boss = themes.rogue_1.groups.boss.find(row => row.id === id);
+    boss.lines = transcript(scripts.get(key), head => labels.get(variables[head.slice(1)]));
+    assert.ok(boss.lines.length && boss.lines.every(line => line.speaker));
+  }
+  const nymph = source.table('character').char_4146_nymph.name;
+  const guide = transcript(scripts.get(links.guide), head => {
+    assert.equal(variables[head.slice(1)], 'char_4146_nymph');
+    return nymph;
+  });
+  assert.equal(guide.length, 12);
+  themes.rogue_4.groups.guide = [{ id:links.guide.split('/').at(-1),
+    title:topics.rogue_4.nodeTypeData.DUEL.name, lines:guide }];
+}
 
 export function challengeBooks(source, topic, clean) {
   const { actArchiveData, actArchiveResData } = source.table('story_review_meta');
